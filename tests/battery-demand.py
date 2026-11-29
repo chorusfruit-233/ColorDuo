@@ -64,6 +64,7 @@ public class BatteryDemandTest {
   check(c.battery.calls==1&&ColorOsHooks.normalized==1,"enabling power samples immediately");
   int paints=TrioHooks.repaints;c.battery.current++;Handler.advance(3000);
   check(TrioHooks.repaints==paints,"power noise below display precision does not repaint");
+  checkPowerDropouts(c);
   s.perfPower=false;s.perfTemp=true;TrioConfig.changed();Handler.advance(0);int reads=c.battery.calls;
   check(TrioState.sBatteryTempC==32,"temperature remains available without current reads");
   Handler.advance(3000);check(c.battery.calls==reads,"temperature-only sampling skips power IPC");
@@ -75,7 +76,66 @@ public class BatteryDemandTest {
   s.enabled=false;TrioConfig.changed();Handler.advance(0);status=ColorOsHooks.statuses;
   c.send(Intent.ACTION_BATTERY_CHANGED);Handler.advance(60000);
   check(Handler.tasks.isEmpty()&&ColorOsHooks.statuses==status,"disabled module leaves no callbacks or sampling");
-  System.out.println("Battery demand, power precision, sleep/resume and disabled-module regression passed");
+  System.out.println("Battery demand, transient zero power, sleep/resume and disabled-module regression passed");
+ }
+
+ static String shownPower(){return TrioHooks.perfText(TrioConfig.appearance());}
+
+ static void batteryEvent(Context c){c.send(Intent.ACTION_BATTERY_CHANGED);Handler.advance(0);}
+
+ static void checkPowerDropouts(Context c){
+  int paints=TrioHooks.repaints;
+  c.battery.current=0;
+  Handler.advance(3000);
+  check(shownPower().equals("2.0W")&&TrioHooks.repaints==paints,
+        "a single zero must not erase a recent charging reading");
+  c.battery.current=11000;
+  batteryEvent(c);
+  check(shownPower().equals("2.0W"),"a short reading that rounds to zero is held too");
+  c.battery.current=750000;
+  Handler.advance(1000);
+  check(shownPower().equals("3.0W"),"the next useful reading updates power immediately");
+
+  c.battery.current=11000;
+  Handler.advance(3000);
+  check(shownPower().equals("3.0W"),"a dip within one normal poll keeps the last value");
+  Handler.advance(3000);
+  check(shownPower().equals("0.0W"),"sustained low power stays visible once the hold expires");
+  c.battery.current=15000;
+  Handler.advance(3000);
+  check(shownPower().equals("0.1W"),"valid trickle readings above display precision are never delayed");
+  c.battery.current=Integer.MIN_VALUE;
+  Handler.advance(3000);
+  check(shownPower().equals("0.1W"),"a single unavailable sample does not make power flicker");
+  Handler.advance(3000);
+  check(shownPower().isEmpty(),"sustained unavailable current clears the reading");
+
+  c.battery.current=500000;
+  batteryEvent(c);
+  c.battery.current=0;
+  c.sticky.values.put("plug",2);
+  batteryEvent(c);
+  check(shownPower().equals("0.0W"),"a change of power source cannot inherit the old reading");
+  c.battery.current=500000;
+  batteryEvent(c);
+  c.sticky.values.put("status",4);
+  batteryEvent(c);
+  check(shownPower().isEmpty(),"explicit charging pause clears power immediately");
+  c.battery.current=0;
+  c.sticky.values.put("status",2);
+  batteryEvent(c);
+  check(shownPower().equals("0.0W"),"resuming a pause cannot reuse the pre-pause reading");
+  c.battery.current=500000;
+  batteryEvent(c);
+  c.sticky.values.put("status",3);
+  c.sticky.values.put("plug",0);
+  batteryEvent(c);
+  check(shownPower().isEmpty(),"unplugging clears power immediately");
+  c.battery.current=0;
+  c.sticky.values.put("status",2);
+  c.sticky.values.put("plug",2);
+  batteryEvent(c);
+  check(shownPower().equals("0.0W"),"plugging the same type back in starts with a new reading");
  }
 }'''
 with tempfile.TemporaryDirectory(prefix='colorduo-battery-demand-') as directory:

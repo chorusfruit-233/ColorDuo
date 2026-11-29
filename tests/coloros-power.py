@@ -85,6 +85,9 @@ public final class ColorOsPowerTest {
 
 @METHODS@
 
+    // This fixture checks publication of the snapshot. battery-demand.py runs the display hold.
+    private static float displayedPower(float watts, int chargingPlug) { return watts; }
+
     private static void check(boolean value, String message) {
         if (!value) throw new AssertionError(message);
     }
@@ -326,19 +329,19 @@ public final class ColorOsPowerTest {
         TrioState.sChargePowerW = 0;
         TrioState.sBatteryTempC = 0;
         ColorOsHooks.worker = true;
-        publish(true, 5.9f, 32);
+        publish(true, 5.9f, 32, 0);
         check(!TrioState.sChargingAttached && TrioState.sChargePowerW == 0 && TrioState.sBatteryTempC == 0,
                 "background sampling queues the entire UI snapshot without partially publishing it");
         ColorOsHooks.worker = false;
         ColorOsHooks.publish.run();
         check(TrioState.sChargingAttached && TrioState.sChargePowerW == 5.9f && TrioState.sBatteryTempC == 32
                 && TrioHooks.invalidations == 1, "the production publisher applies the snapshot on the UI side");
-        publish(true, 5.9f, 32);
+        publish(true, 5.9f, 32, 0);
         check(TrioHooks.invalidations == 1, "an unchanged sample does not cause another redraw");
-        publish(true,5.90001f,32);check(TrioHooks.invalidations==1,"sub-display power noise does not repaint");
+        publish(true,5.90001f,32,0);check(TrioHooks.invalidations==1,"sub-display power noise does not repaint");
         TrioConfig.config.perfPower=false;
-        publish(true,12.0f,34);check(TrioHooks.invalidations==1,"hidden power and temperature do not repaint");
-        publish(false,Float.NaN,34);check(TrioHooks.invalidations==2,"charger detach still repaints independently of readouts");
+        publish(true,12.0f,34,0);check(TrioHooks.invalidations==1,"hidden power and temperature do not repaint");
+        publish(false,Float.NaN,34,0);check(TrioHooks.invalidations==2,"charger detach still repaints independently of readouts");
 
         System.out.println("ColorOS current units, series-cell detection, pack-voltage selection and upstream rendering passed");
     }

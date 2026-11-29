@@ -9,7 +9,7 @@ fixtures = {
  public static final Looper MAIN=new Looper(); public static boolean onMain=true;
  public static Looper getMainLooper(){return MAIN;} public static Looper myLooper(){return onMain?MAIN:null;}
 }""",
-    "android/os/SystemClock.java": "package android.os; public class SystemClock {public static long now; public static long uptimeMillis(){return now;}}",
+    "android/os/SystemClock.java": "package android.os; public class SystemClock {public static long now; public static long uptimeMillis(){return now;}public static long elapsedRealtime(){return now;}}",
     "android/os/Handler.java": """package android.os; import java.util.*; public class Handler {
  public record Task(Handler owner,Runnable run,long due){} public static final List<Task> tasks=new ArrayList<>();
  public Handler(Looper l){} public boolean post(Runnable r){return postDelayed(r,0);}

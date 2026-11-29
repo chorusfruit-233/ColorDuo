@@ -4,6 +4,12 @@
 
 离线检查与构建结果、参考固件数据和真机反馈分别记录，具体边界见 [适配与验证记录](COLOROS17.md)。
 
+## 0.4.6-test1
+
+- 减少 ColorOS 充电功率短暂跳到 `0.0W` 或消失的情况。短时低读数可沿用最近一笔非零显示值，持续接近零时仍显示 `0.0W`。拔线或暂停充电时清除旧读数。
+
+提供 modern 和 legacy 测试包，可覆盖安装并保留配置。安装后重启 SystemUI 或手机。
+
 ## 0.4.5
 
 修复胶囊模式下未满电时圆弧端点露出灰色底轨的问题。静态电量和充电流光都能填满圆头，直线与圆弧的接缝只绘制一次。反馈者已在一加 15 上确认测试版显示正常。[#25 实机反馈](https://github.com/chorusfruit-233/ColorDuo/issues/25#issuecomment-7080088455) · [64% 电量对比图](https://github.com/chorusfruit-233/ColorDuo/blob/v0.4.5/docs/images/capsule-endpoints-64.png)

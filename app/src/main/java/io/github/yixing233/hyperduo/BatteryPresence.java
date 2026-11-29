@@ -43,6 +43,11 @@ final class BatteryPresence {
     private static boolean registered;
     private static boolean watchdogStarted;
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
+    private static final long READOUT_INTERVAL_MILLIS = 3000L;
+    private static final long POWER_HOLD_MILLIS = 2 * READOUT_INTERVAL_MILLIS;
+    // Main-thread display state. A zero plug type means there is no value to hold.
+    private static int powerHoldPlug;
+    private static long powerHoldUntil;
     // ColorDuo reload lifecycle.
     static { ColorOsReload.watch(MAIN); }
     // End ColorDuo reload lifecycle.
@@ -51,7 +56,7 @@ final class BatteryPresence {
     private static long nextSampleAt,scheduledAt=-1,lastInterval;
     private static int lastDemand=-1;
     private static final Runnable WATCHDOG=()->{scheduledAt=-1;refreshNow();};
-    static void pause(){schedule(-1);nextSampleAt=0;}
+    static void pause(){schedule(-1);nextSampleAt=0;powerHoldPlug=0;}
     private static void schedule(long at) {
         if(scheduledAt==at)return;
         MAIN.removeCallbacks(WATCHDOG);scheduledAt=at;
@@ -62,14 +67,15 @@ final class BatteryPresence {
         if(Looper.myLooper()!=Looper.getMainLooper()){MAIN.post(BatteryPresence::refreshNow);return;}
         Context context=samplingContext;
         if(!PowerSampling.active(context)) {
-            schedule(-1);nextSampleAt=0;lastDemand=-1;
+            schedule(-1);nextSampleAt=0;lastDemand=-1;powerHoldPlug=0;
             if(pendingRefresh!=null){MAIN.removeCallbacks(pendingRefresh);pendingRefresh=null;}
             return;
         }
         TrioAppearance a=TrioConfig.appearance();
+        if (!a.perfPower) powerHoldPlug = 0;
         boolean readouts=a.perfPower&&TrioState.sChargingAttached
                 ||a.perfTemp&&(!a.perfTempChargingOnly||TrioState.sChargingAttached);
-        long interval=readouts?3000L:15000L;
+        long interval=readouts?READOUT_INTERVAL_MILLIS:15000L;
         int demand=(a.perfPower?1:0)|(a.perfTemp?2:0)|(a.perfTempChargingOnly?4:0);
         if(interval!=lastInterval||demand!=lastDemand){nextSampleAt=0;lastInterval=interval;lastDemand=demand;}
         long now=SystemClock.uptimeMillis();
@@ -168,7 +174,8 @@ final class BatteryPresence {
                     || status == BatteryManager.BATTERY_STATUS_CHARGING
                     || status == BatteryManager.BATTERY_STATUS_FULL;
             // ColorOS readouts follow actual charging, not merely an attached cable.
-            final boolean readoutActive = ColorOsHooks.isInstalled()
+            final boolean colorOs = ColorOsHooks.isInstalled();
+            final boolean readoutActive = colorOs
                     ? ColorOsHooks.batteryStatus(status, plugged) : attached;
             final int whole = (temperature == Integer.MIN_VALUE)
                     ? TrioState.TEMP_UNKNOWN
@@ -179,14 +186,15 @@ final class BatteryPresence {
             int current=powerWanted?currentNow(context):Integer.MIN_VALUE;
             int powerVoltage = voltage;
             // Normalize ROM input units and pack voltage before the shared calculation.
-            if (powerWanted && ColorOsHooks.isInstalled()) {
+            if (powerWanted && colorOs) {
                 ColorOsBattery.Sample sample = ColorOsHooks.batterySample(current, voltage);
                 current = sample.currentMicroAmps;
                 powerVoltage = sample.voltageMilliVolts;
             }
             final float watts = wattsOf(current, powerVoltage);
             boolean tempWanted=visible&&appearance.perfTemp&&(!appearance.perfTempChargingOnly||readoutActive);
-            publish(readoutActive, watts, tempWanted?whole:TrioState.TEMP_UNKNOWN);
+            publish(readoutActive, watts, tempWanted ? whole : TrioState.TEMP_UNKNOWN,
+                    colorOs && powerWanted ? plugged : 0);
         } catch (RuntimeException ignored) {
             // Permissions/ROM differences must not crash SystemUI.
         }
@@ -242,12 +250,30 @@ final class BatteryPresence {
         return Math.abs(currentMicroAmps) * (voltageMilliVolts / 1000f) / 1000000f;
     }
 
-    private static void publish(boolean attached, float watts, int temperature) {
-        if (ColorOsHooks.dispatchBatteryPublish(() -> publish(attached, watts, temperature))) return;
+    private static float displayedPower(float watts, int chargingPlug) {
+        final long now = SystemClock.elapsedRealtime();
+        // Follow the same rounding as the label. A missing or near-zero sample
+        // can reuse the last visible value within the same charging session.
+        // Only a useful sample renews the deadline, even during broadcast bursts.
+        if (chargingPlug != 0 && Math.round(watts * 10f) > 0) {
+            powerHoldPlug = chargingPlug;
+            powerHoldUntil = now + POWER_HOLD_MILLIS;
+        } else if (chargingPlug != 0 && chargingPlug == powerHoldPlug && now < powerHoldUntil) {
+            return TrioState.sChargePowerW;
+        } else {
+            powerHoldPlug = 0;
+        }
+        return watts;
+    }
+
+    private static void publish(boolean attached, float watts, int temperature, int chargingPlug) {
+        if (ColorOsHooks.dispatchBatteryPublish(() -> publish(attached, watts, temperature, chargingPlug))) return;
         final boolean beforeAttached = TrioState.sChargingAttached;
         final TrioAppearance appearance=TrioConfig.appearance();
         final String before=TrioHooks.perfText(appearance);
-        TrioState.sChargingAttached=attached;TrioState.sChargePowerW=watts;TrioState.sBatteryTempC=temperature;
+        TrioState.sChargingAttached = attached;
+        TrioState.sChargePowerW = displayedPower(watts, appearance.perfPower ? chargingPlug : 0);
+        TrioState.sBatteryTempC = temperature;
         if(beforeAttached!=attached||!before.equals(TrioHooks.perfText(appearance)))TrioHooks.invalidateHosts();
     }
 }
