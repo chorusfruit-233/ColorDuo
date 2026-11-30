@@ -45,9 +45,11 @@ final class BatteryPresence {
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private static final long READOUT_INTERVAL_MILLIS = 3000L;
     private static final long POWER_HOLD_MILLIS = 2 * READOUT_INTERVAL_MILLIS;
+    private static final long POWER_AWAITING_WAKE = -1L;
     // Main-thread display state. A zero plug type means there is no value to hold.
     private static int powerHoldPlug;
     private static long powerHoldUntil;
+    private static long powerWokeAt = Long.MIN_VALUE;
     // ColorDuo reload lifecycle.
     static { ColorOsReload.watch(MAIN); }
     // End ColorDuo reload lifecycle.
@@ -56,7 +58,12 @@ final class BatteryPresence {
     private static long nextSampleAt,scheduledAt=-1,lastInterval;
     private static int lastDemand=-1;
     private static final Runnable WATCHDOG=()->{scheduledAt=-1;refreshNow();};
-    static void pause(){schedule(-1);nextSampleAt=0;powerHoldPlug=0;}
+    static void pause() {
+        schedule(-1);
+        nextSampleAt = 0;
+        powerHoldPlug = 0;
+        powerWokeAt = Long.MIN_VALUE;
+    }
     private static void schedule(long at) {
         if(scheduledAt==at)return;
         MAIN.removeCallbacks(WATCHDOG);scheduledAt=at;
@@ -68,11 +75,20 @@ final class BatteryPresence {
         Context context=samplingContext;
         if(!PowerSampling.active(context)) {
             schedule(-1);nextSampleAt=0;lastDemand=-1;powerHoldPlug=0;
+            if (ColorOsHooks.isInstalled()) {
+                powerWokeAt = POWER_AWAITING_WAKE;
+                clearDisplayedPower();
+            }
             if(pendingRefresh!=null){MAIN.removeCallbacks(pendingRefresh);pendingRefresh=null;}
             return;
         }
         TrioAppearance a=TrioConfig.appearance();
-        if (!a.perfPower) powerHoldPlug = 0;
+        if (!a.perfPower) {
+            powerHoldPlug = 0;
+            powerWokeAt = Long.MIN_VALUE;
+        } else if (powerWokeAt == POWER_AWAITING_WAKE) {
+            beginPowerWakeWindow();
+        }
         boolean readouts=a.perfPower&&TrioState.sChargingAttached
                 ||a.perfTemp&&(!a.perfTempChargingOnly||TrioState.sChargingAttached);
         long interval=readouts?READOUT_INTERVAL_MILLIS:15000L;
@@ -97,9 +113,20 @@ final class BatteryPresence {
         }
         if (registered) return;
         final IntentFilter filter = new IntentFilter(Intent.ACTION_BATTERY_CHANGED);
+        filter.addAction(Intent.ACTION_USER_PRESENT);
         final BroadcastReceiver receiver = new BroadcastReceiver() {
             @Override
             public void onReceive(Context ignored, Intent intent) {
+                if (Intent.ACTION_USER_PRESENT.equals(intent.getAction())) {
+                    // The display can already be interactive on the lock screen.
+                    if (ColorOsHooks.isInstalled() && PowerSampling.active(samplingContext)
+                            && TrioConfig.appearance().perfPower) {
+                        beginPowerWakeWindow();
+                        nextSampleAt = 0;
+                        refreshNow();
+                    }
+                    return;
+                }
                 // Re-read the sticky intent rather than trust this delivery's
                 // extras: the two must not be able to disagree.
                 refresh(context);
@@ -108,11 +135,7 @@ final class BatteryPresence {
         };
         try {
             if (Build.VERSION.SDK_INT >= 33) {
-                // ACTION_BATTERY_CHANGED is a protected broadcast, so only the
-                // system can send it; the flag is required for every receiver
-                // registered on a modern SDK and does not gate this delivery.
-                // Nothing is taken from the extras of a received broadcast, so a
-                // forged one could not move the reading either.
+                // BATTERY_CHANGED and USER_PRESENT are protected system broadcasts.
                 context.registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED);
             } else {
                 context.registerReceiver(receiver, filter);
@@ -182,7 +205,8 @@ final class BatteryPresence {
                     : Math.round(temperature / 10f);
             TrioAppearance appearance=TrioConfig.appearance();
             boolean visible=PowerSampling.active(context);
-            boolean powerWanted=visible&&appearance.perfPower&&readoutActive;
+            boolean powerWanted = visible && appearance.perfPower && readoutActive && (!colorOs || plugged != 0);
+            long sampledAt = powerWanted && colorOs ? SystemClock.elapsedRealtime() : 0;
             int current=powerWanted?currentNow(context):Integer.MIN_VALUE;
             int powerVoltage = voltage;
             // Normalize ROM input units and pack voltage before the shared calculation.
@@ -194,7 +218,7 @@ final class BatteryPresence {
             final float watts = wattsOf(current, powerVoltage);
             boolean tempWanted=visible&&appearance.perfTemp&&(!appearance.perfTempChargingOnly||readoutActive);
             publish(readoutActive, watts, tempWanted ? whole : TrioState.TEMP_UNKNOWN,
-                    colorOs && powerWanted ? plugged : 0);
+                    colorOs && powerWanted ? plugged : 0, sampledAt);
         } catch (RuntimeException ignored) {
             // Permissions/ROM differences must not crash SystemUI.
         }
@@ -240,8 +264,8 @@ final class BatteryPresence {
      * answers {@code Integer.MIN_VALUE} when the platform does not implement the
      * property, and the voltage is absent on a device that does not report it;
      * folding either into 0 would put a "0.0W" next to the temperature that
-     * claims a reading the platform never gave. A real zero stays a real zero:
-     * no current flowing is 0 W and is drawn as such.
+     * claims a reading the platform never gave. A measured zero stays distinct
+     * from an unavailable sample.
      */
     private static float wattsOf(int currentMicroAmps, int voltageMilliVolts) {
         if (currentMicroAmps == Integer.MIN_VALUE || voltageMilliVolts <= 0) {
@@ -250,29 +274,50 @@ final class BatteryPresence {
         return Math.abs(currentMicroAmps) * (voltageMilliVolts / 1000f) / 1000000f;
     }
 
-    private static float displayedPower(float watts, int chargingPlug) {
-        final long now = SystemClock.elapsedRealtime();
-        // Follow the same rounding as the label. A missing or near-zero sample
-        // can reuse the last visible value within the same charging session.
-        // Only a useful sample renews the deadline, even during broadcast bursts.
-        if (chargingPlug != 0 && Math.round(watts * 10f) > 0) {
-            powerHoldPlug = chargingPlug;
-            powerHoldUntil = now + POWER_HOLD_MILLIS;
-        } else if (chargingPlug != 0 && chargingPlug == powerHoldPlug && now < powerHoldUntil) {
-            return TrioState.sChargePowerW;
-        } else {
-            powerHoldPlug = 0;
+    private static void clearDisplayedPower() {
+        if (!Float.isNaN(TrioState.sChargePowerW)) {
+            TrioState.sChargePowerW = TrioState.POWER_UNKNOWN;
+            if (TrioState.sChargingAttached) TrioHooks.invalidateHosts();
         }
-        return watts;
     }
 
-    private static void publish(boolean attached, float watts, int temperature, int chargingPlug) {
-        if (ColorOsHooks.dispatchBatteryPublish(() -> publish(attached, watts, temperature, chargingPlug))) return;
+    private static void beginPowerWakeWindow() {
+        powerWokeAt = SystemClock.elapsedRealtime();
+        if (Math.round(TrioState.sChargePowerW * 10f) == 0) clearDisplayedPower();
+    }
+
+    private static float displayedPower(float watts, int chargingPlug, long sampledAt) {
+        if (chargingPlug == 0) {
+            powerHoldPlug = 0;
+            return watts;
+        }
+        // Ignore an in-flight sample from before sampling was resumed.
+        if (powerWokeAt == POWER_AWAITING_WAKE || sampledAt < powerWokeAt) {
+            return TrioState.sChargePowerW;
+        }
+        final long now = SystemClock.elapsedRealtime();
+        // Follow the same rounding as the label. Reuse a recent reading when
+        // available, or leave the power blank while the gauge wakes up.
+        // Only a useful sample renews the deadline, even during broadcast bursts.
+        if (Math.round(watts * 10f) > 0) {
+            powerHoldPlug = chargingPlug;
+            powerHoldUntil = now + POWER_HOLD_MILLIS;
+            return watts;
+        }
+        if (chargingPlug == powerHoldPlug && now < powerHoldUntil) {
+            return TrioState.sChargePowerW;
+        }
+        powerHoldPlug = 0;
+        return now < powerWokeAt + POWER_HOLD_MILLIS ? TrioState.POWER_UNKNOWN : watts;
+    }
+
+    private static void publish(boolean attached, float watts, int temperature, int chargingPlug, long sampledAt) {
+        if (ColorOsHooks.dispatchBatteryPublish(() -> publish(attached, watts, temperature, chargingPlug, sampledAt))) return;
         final boolean beforeAttached = TrioState.sChargingAttached;
         final TrioAppearance appearance=TrioConfig.appearance();
         final String before=TrioHooks.perfText(appearance);
         TrioState.sChargingAttached = attached;
-        TrioState.sChargePowerW = displayedPower(watts, appearance.perfPower ? chargingPlug : 0);
+        TrioState.sChargePowerW = displayedPower(watts, appearance.perfPower ? chargingPlug : 0, sampledAt);
         TrioState.sBatteryTempC = temperature;
         if(beforeAttached!=attached||!before.equals(TrioHooks.perfText(appearance)))TrioHooks.invalidateHosts();
     }

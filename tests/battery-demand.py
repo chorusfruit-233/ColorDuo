@@ -7,7 +7,7 @@ ROOT=Path(__file__).resolve().parents[1]
 SOURCE=ROOT/'app/src/main/java/io/github/yixing233/hyperduo'
 fixtures=dict(sampler_fixtures)
 fixtures['android/content/Intent.java']=r'''package android.content;public class Intent {
- public static final String ACTION_SCREEN_ON="on",ACTION_SCREEN_OFF="off",ACTION_BATTERY_CHANGED="battery";
+ public static final String ACTION_SCREEN_ON="on",ACTION_SCREEN_OFF="off",ACTION_BATTERY_CHANGED="battery",ACTION_USER_PRESENT="unlocked";
  final String action;public java.util.Map<String,Integer> values=new java.util.HashMap<>();
  public Intent(String a){action=a;}public String getAction(){return action;}
  public int getIntExtra(String name,int fallback){return values.getOrDefault(name,fallback);}
@@ -33,8 +33,10 @@ fixtures['android/content/Context.java']=r'''package android.content;public clas
  public void send(String action){for(var entry:receivers.entrySet())if(entry.getValue().actions.contains(action))entry.getKey().onReceive(this,new Intent(action));}
 }'''
 fixtures['io/github/yixing233/hyperduo/ColorOsHooks.java']=r'''package io.github.yixing233.hyperduo;class ColorOsHooks {
- static int normalized,statuses;static boolean isAodShowing(){return false;}static boolean isInstalled(){return true;}
- static boolean dispatchBatteryRefresh(Runnable r){return false;}static boolean dispatchBatteryPublish(Runnable r){return false;}
+ static int normalized,statuses;static boolean aod;static boolean isAodShowing(){return aod;}static boolean isInstalled(){return true;}
+ static boolean deferPublish;static Runnable deferredSample;
+ static boolean dispatchBatteryRefresh(Runnable r){return false;}
+ static boolean dispatchBatteryPublish(Runnable r){if(!deferPublish)return false;deferredSample=r;return true;}
  static boolean batteryStatus(int status,int plug){statuses++;return status==2;}
  static ColorOsBattery.Sample batterySample(int current,int voltage){normalized++;return new ColorOsBattery.Sample(current,voltage);}
 }'''
@@ -65,6 +67,7 @@ public class BatteryDemandTest {
   int paints=TrioHooks.repaints;c.battery.current++;Handler.advance(3000);
   check(TrioHooks.repaints==paints,"power noise below display precision does not repaint");
   checkPowerDropouts(c);
+  checkPowerAfterUnlock(c);
   s.perfPower=false;s.perfTemp=true;TrioConfig.changed();Handler.advance(0);int reads=c.battery.calls;
   check(TrioState.sBatteryTempC==32,"temperature remains available without current reads");
   Handler.advance(3000);check(c.battery.calls==reads,"temperature-only sampling skips power IPC");
@@ -76,7 +79,7 @@ public class BatteryDemandTest {
   s.enabled=false;TrioConfig.changed();Handler.advance(0);status=ColorOsHooks.statuses;
   c.send(Intent.ACTION_BATTERY_CHANGED);Handler.advance(60000);
   check(Handler.tasks.isEmpty()&&ColorOsHooks.statuses==status,"disabled module leaves no callbacks or sampling");
-  System.out.println("Battery demand, transient zero power, sleep/resume and disabled-module regression passed");
+  System.out.println("Battery demand, charging dropouts, wake and unlock, and disabled-module regressions passed");
  }
 
  static String shownPower(){return TrioHooks.perfText(TrioConfig.appearance());}
@@ -127,15 +130,69 @@ public class BatteryDemandTest {
   check(shownPower().equals("0.0W"),"resuming a pause cannot reuse the pre-pause reading");
   c.battery.current=500000;
   batteryEvent(c);
-  c.sticky.values.put("status",3);
   c.sticky.values.put("plug",0);
   batteryEvent(c);
-  check(shownPower().isEmpty(),"unplugging clears power immediately");
+  check(shownPower().isEmpty(),"unplugging clears power even if status still says charging");
   c.battery.current=0;
   c.sticky.values.put("status",2);
   c.sticky.values.put("plug",2);
   batteryEvent(c);
   check(shownPower().equals("0.0W"),"plugging the same type back in starts with a new reading");
+ }
+
+ static void checkPowerAfterUnlock(Context c){
+  c.battery.current=500000;
+  batteryEvent(c);
+  c.battery.current=900000;
+  ColorOsHooks.deferPublish=true;
+  Handler.advance(1000);
+  ColorOsHooks.deferPublish=false;
+  Runnable oldSample=ColorOsHooks.deferredSample;
+  c.power.interactive=false;
+  c.send(Intent.ACTION_SCREEN_OFF);
+  Handler.advance(0);
+  int reads=c.battery.calls, vendorReads=ColorOsHooks.normalized;
+  Handler.advance(60000);
+  batteryEvent(c);
+  check(c.battery.calls==reads&&ColorOsHooks.normalized==vendorReads,"locked screen suspends power sampling even on a battery broadcast");
+
+  c.battery.current=0;
+  c.power.interactive=true;
+  c.send(Intent.ACTION_SCREEN_ON);
+  Handler.advance(0);
+  check(shownPower().isEmpty(),"first zero after waking does not flash or reuse pre-lock power");
+  oldSample.run();
+  check(shownPower().isEmpty(),"a worker result started before sleep cannot replace fresh wake state");
+  Handler.advance(3000);
+  check(shownPower().isEmpty(),"a second early zero after wake does not flash either");
+  Handler.advance(3000);
+  check(shownPower().equals("0.0W"),"persistent zero returns after the wake window");
+
+  reads=c.battery.calls;
+  c.battery.current=11000;
+  c.send(Intent.ACTION_USER_PRESENT);
+  Handler.advance(0);
+  check(shownPower().isEmpty()&&c.battery.calls==reads+1,"unlocking an already lit screen clears zero and requests a fresh reading");
+  c.battery.current=750000;
+  Handler.advance(3000);
+  check(shownPower().equals("3.0W"),"valid power returns on the first fresh nonzero sample after unlock");
+
+  ColorOsHooks.aod=true;
+  PowerSampling.changed();
+  Handler.advance(0);
+  check(shownPower().isEmpty(),"entering AOD clears the old displayed power");
+  reads=c.battery.calls;
+  c.battery.current=0;
+  c.send(Intent.ACTION_SCREEN_ON);
+  Handler.advance(0);
+  check(c.battery.calls==reads,"screen-on while AOD still shows does not resume power reads");
+  ColorOsHooks.aod=false;
+  PowerSampling.changed();
+  Handler.advance(0);
+  check(shownPower().isEmpty(),"leaving AOD starts the same wake window");
+  c.battery.current=15000;
+  Handler.advance(3000);
+  check(shownPower().equals("0.1W"),"real trickle power appears during the wake window");
  }
 }'''
 with tempfile.TemporaryDirectory(prefix='colorduo-battery-demand-') as directory:
