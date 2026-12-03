@@ -112,6 +112,7 @@
     <string name="charging_shows_value_summary">Puts the number in the ring’s middle while charging and restores the previous content on unplug. Ring style only.</string>
     <string name="show_value_title">Show battery number</string>
     <string name="show_value_summary">Shows the current battery percentage in the selected slot.</string>
+    <string name="show_value_capsule_summary">In Layout, select a capsule slot and add Battery number.</string>
 
     <string name="show_bolt_title">Charging bolt</string>
     <string name="bolt_scale_placed_hint">the charging bolt in the component order</string>

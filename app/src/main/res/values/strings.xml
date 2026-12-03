@@ -130,6 +130,7 @@
     <string name="charging_shows_value_summary">充电时中间显示电量百分比，拔线后恢复原来的内容。仅环形样式。</string>
     <string name="show_value_title">显示电量数字</string>
     <string name="show_value_summary">在所选区域显示当前电池电量百分比。</string>
+    <string name="show_value_capsule_summary">在布局页选一个胶囊格，添加「电量数字」。</string>
 
     <string name="show_bolt_title">充电闪电</string>
     <string name="bolt_scale_placed_hint">组件排序里的充电闪电</string>

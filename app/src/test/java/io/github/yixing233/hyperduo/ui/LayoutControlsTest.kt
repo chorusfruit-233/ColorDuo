@@ -38,6 +38,16 @@ class LayoutControlsTest {
         assertEquals(3,settings().memoryIntervalSeconds)
     }
 
+    @Test fun chargingPercentageOverrideIsOnlyOfferedForRingStyles() {
+        for (splitMode in 0..1) {
+            val ring = settings().apply { this.splitMode = splitMode }
+            assertTrue(contentControlsFor(TrioSettingsPart.Value, ring)
+                .contains(ContentControl.ChargingShowsValue))
+        }
+        val capsuleFromRing = settings(Prefs.STYLE_CAPSULE).apply { chargingShowsValue = true }
+        assertEquals(listOf(ContentControl.Value), contentControlsFor(TrioSettingsPart.Value, capsuleFromRing))
+    }
+
     private fun settings(style: Int = Prefs.STYLE_RING) = TrioSettings.defaults().apply {
         trioStyle = style
         enabled = true

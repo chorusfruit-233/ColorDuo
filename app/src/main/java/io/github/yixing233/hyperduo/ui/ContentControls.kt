@@ -114,7 +114,7 @@ internal fun contentControlsFor(part: TrioSettingsPart, settings: TrioSettings):
     return ContentControl.entries.filter { control ->
         control.owner == part && control !in listOf(ContentControl.Enabled, ContentControl.Style) && when (control) {
             ContentControl.CapsuleColumns -> a.capsule
-            ContentControl.SplitMode -> a.ring
+            ContentControl.SplitMode, ContentControl.ChargingShowsValue -> a.ring
             ContentControl.SplitLink, ContentControl.SplitCap -> a.ring && a.splitMode == 1
             ContentControl.ChargeFlowDirection -> settings.chargeFlow
             ContentControl.SignalLayout -> inside
@@ -251,7 +251,7 @@ internal fun ContentControlRow(
                 update { it.setPausedGrayAll(value == 1) }
             }
         ContentControl.Value -> ContentToggle(a.value, R.string.show_value_title,
-            null,
+            if (a.capsule) R.string.show_value_capsule_summary else null,
             master) { value -> update { it.setShowValue(value) } }
         // A charger puts the number in the ring's middle, whatever the layout arranged
         // there; the centre returns to its own content on unplug. Ring style only - the
