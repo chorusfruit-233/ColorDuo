@@ -79,6 +79,10 @@ public class ViewGroup extends View {
         public int leftMargin,topMargin,rightMargin,bottomMargin;
         public MarginLayoutParams(int width,int height){super(width,height);}
     }
+    public void invalidate(){}
+    private boolean overlapping=true;
+    public boolean getHasOverlappingRendering(){return overlapping;}
+    public void forceHasOverlappingRendering(boolean value){overlapping=value;}
     public boolean clipChildren=true,clipPadding=true;
     public boolean getClipChildren(){return clipChildren;}
     public boolean getClipToPadding(){return clipPadding;}
@@ -387,6 +391,11 @@ public final class ColorOsSizingTest {
               "the seamless path allows overflow through the outer animation row");
         check(replaySourceBar.params.height==-2 && replaySource.minimumHeight==0,
               "mirror allocation does not resize the real fixed status bar");
+        // #28: alpha compositing an overlapping view into a native-sized
+        // offscreen layer clips the 30px ring even with a larger clipRect.
+        check(!replayFrame.getHasOverlappingRendering() && replayHolder.getHasOverlappingRendering()
+                && replayRoot.getHasOverlappingRendering() && replaySource.getHasOverlappingRendering(),
+              "only the overflowing replay frame needs unbounded alpha compositing");
         int cached=View.MeasureSpec.makeMeasureSpec(20,View.MeasureSpec.EXACTLY);
         int retained=ColorOsSizing.retainMeasureSpec(replayFrame,cached);
         check(retained==cached,"cached native replay measurements retain the original animation geometry");
@@ -415,6 +424,8 @@ public final class ColorOsSizingTest {
         replayOwner.measure(replayBattery,replayImage,TrioAppearance.of(s));
         check(replayRoot.getClipBounds().top==-6 && replayRoot.getClipBounds().bottom==40,
               "parent clips include scaled overflow around the native frame pivot");
+        check(!replayHolder.getHasOverlappingRendering() && !replayRoot.getHasOverlappingRendering(),
+              "scaled overflow also escapes the intermediate fade layers");
         replayFrame.scaleY=1;replayFrame.top=10;
         replayOwner.measure(replayBattery,replayImage,TrioAppearance.of(s));
         check(replayRoot.getClipBounds().top==0 && replayRoot.getClipBounds().bottom==35,
@@ -424,6 +435,8 @@ public final class ColorOsSizingTest {
         check(replayRoot.getClipBounds().bottom==34,"returning to the native center restores its clip extent");
         s.glyphScale=100;
         replayOwner.measure(replayBattery,replayImage,TrioAppearance.of(s));
+        check(replayFrame.getHasOverlappingRendering() && replayHolder.getHasOverlappingRendering()
+                && replayRoot.getHasOverlappingRendering(),"native alpha behavior returns when the ring fits");
         check(replayFrame.getClipBounds().top==0 && replayFrame.getClipBounds().bottom==20,
               "shrinking the glyph releases unnecessary overflow");
         s.glyphScale=150;
@@ -447,11 +460,17 @@ public final class ColorOsSizingTest {
         replayOwner.release();
         check(!replayFrame.clipChildren && replayFrame.getClipBounds().top==-5,
               "one owner cannot remove overflow still required by another");
+        check(!replayFrame.getHasOverlappingRendering(),"a second owner still needs unclipped fades");
         otherReplayOwner.release();
+        check(replayFrame.getHasOverlappingRendering(),"last release restores native replay fades");
         check(replayFrame.params.height==20 && replayHolder.minimumHeight==0 && replayFrame.clipChildren
                 && replayFrame.getClipBounds().top==0 && replayFrame.getClipBounds().bottom==20,
               "disabling the last owner restores the real and replay trees together");
         check(ColorOsSizing.retainMeasureSpec(replayFrame,cached)==cached,"released replay measurement is fully native");
+        replayFrame.forceHasOverlappingRendering(false);
+        replayOwner.measure(replayBattery,replayImage,TrioAppearance.of(s));
+        replayOwner.release();
+        check(!replayFrame.getHasOverlappingRendering(),"preserve native non-overlapping frames");
         ColorOsSizing.clearMirrors();
         check(ColorOsSizing.trackedMirrors().isEmpty(),"retirement can remove every tracked replay listener");
         System.out.println("Production size limits and clipping ownership: "+checks+" checks passed");

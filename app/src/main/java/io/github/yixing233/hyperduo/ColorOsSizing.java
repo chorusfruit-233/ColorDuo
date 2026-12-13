@@ -27,7 +27,8 @@ final class ColorOsSizing {
 
     private static final class Ink {
         final int top,bottom;
-        Ink(int top,int bottom) { this.top=top;this.bottom=bottom; }
+        final boolean replay;
+        Ink(int top,int bottom,boolean replay) { this.top=top;this.bottom=bottom;this.replay=replay; }
     }
 
     private static final class Mirror {
@@ -151,6 +152,24 @@ final class ColorOsSizing {
 
     private static final class ClipState {
         final boolean children,padding;
+        boolean adjustedFade;
+        // During a crossfade HWUI can composite overlapping children into a
+        // layer bounded by the original row, even with clipChildren disabled.
+        // Only opt out for replay nodes that actually have overflowing ink.
+        void updateFade(ViewGroup view) {
+            boolean outside=false;
+            for(Ink ink:overflow.values()) {
+                if(ink.replay && (ink.top<0 || ink.bottom>view.getHeight())) {
+                    outside=true;
+                    break;
+                }
+            }
+            if(outside==adjustedFade || (outside && !view.getHasOverlappingRendering())) return;
+            view.forceHasOverlappingRendering(!outside);
+            adjustedFade=outside;
+            view.invalidate();
+        }
+
         Rect nativeClip,writtenClip;
         int nativeClipHeight;
         boolean writing;
@@ -167,6 +186,7 @@ final class ColorOsSizing {
             boolean clipChildren=relax?false:children,clipPadding=relax?false:padding;
             if(view.getClipChildren()!=clipChildren) view.setClipChildren(clipChildren);
             if(view.getClipToPadding()!=clipPadding) view.setClipToPadding(clipPadding);
+            updateFade(view);
             Rect target=expandedClip(view);
             writtenClip=copy(target);
             if(!same(latest,target)) {
@@ -283,7 +303,7 @@ final class ColorOsSizing {
             top+=view.getTop()+view.getTranslationY()-((View)view.getParent()).getScrollY();
             view=(View)view.getParent();
         }
-        return new Ink(Math.min(0,(int)Math.floor(top)),Math.max(source.getHeight(),(int)Math.ceil(top+height)));
+        return new Ink(Math.min(0,(int)Math.floor(top)),Math.max(source.getHeight(),(int)Math.ceil(top+height)),false);
     }
 
     private static void clipMirrorPath(ViewGroup frame,ViewGroup surface,Ink ink,
@@ -294,7 +314,7 @@ final class ColorOsSizing {
             Ink previous=overflow.get(group);
             int first=(int)Math.floor(top),last=(int)Math.ceil(bottom);
             overflow.put(group,new Ink(previous==null?first:Math.min(first,previous.top),
-                    previous==null?last:Math.max(last,previous.bottom)));
+                    previous==null?last:Math.max(last,previous.bottom),true));
             if(group==surface || !(group.getParent() instanceof ViewGroup)) break;
             ViewGroup parent=(ViewGroup)group.getParent();
             float pivot=group.getPivotY(),scale=group.getScaleY();
@@ -460,6 +480,7 @@ final class ColorOsSizing {
             Rect current=group.getClipBounds();
             if(!same(current,state.writtenClip)) state.nativeClip=copy(current);
             CLIPS.remove(group);
+            state.updateFade(group);
             group.setClipChildren(state.children);group.setClipToPadding(state.padding);
             group.setClipBounds(state.nativeClip);
         } else state.apply(group);
