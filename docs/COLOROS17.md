@@ -35,6 +35,12 @@ alpha5 接管 `StatBatteryMeterView` 的各个实例，包括主状态栏、锁�
 
 绘图使用单独的 Canvas layer，避免上游渲染器清屏时影响相邻图标。电话服务采样限制为每秒一次，Wi-Fi 模型与连接通知独立更新缓存，绘制回调不访问电话服务；熄屏时降低刷新频率。系统流缺失时可使用已有平台采样兜底；缺少电量时不隐藏原生图标。
 
+## 充电档位与状态颜色
+
+[#27](https://github.com/chorusfruit-233/ColorDuo/issues/27) 反馈一加 Ace 2 Pro 原生电池显示紫色而模块显示蓝色。三个参考 APK 的 `LocationBasedBatteryViewModel.access$updateChargeColor` 都将结果写入 `chargeIconColor`。模块按设备当前资源识别 `battery_progress_bar_color_pps`（紫）、`battery_progress_bar_color_svooc1`（蓝）和 `battery_progress_bar_color_vooc`（绿）。这些资源名不代表实际协商的协议。
+
+原生样式跳过更新或主题颜色无法区分时，参考 `ChargeStateModel`。三版参考固件均在允许特殊配色时，对 SuperVOOC 按 `getChargerWattageOrigin()` 传入的档位值依次判断 ≥100 W（紫）和 ≥33 W（蓝），无线 VOOC 另有蓝色分支。本机可识别的实际配色优先于这些回退规则。调试日志中 `source=system_color` 表示使用了系统配色，`system_model` 表示使用了充电模型。
+
 ## 0.4.3：控制中心收起交接
 
 [#23](https://github.com/chorusfruit-233/ColorDuo/issues/23) 的日志显示，原生 70 px 的过渡容器被旧尺寸分配逻辑撑到 88 px，导致镜像的垂直中心偏移。修复保留过渡容器的原生高度、测量和绘制位置，通过扩展完整裁剪范围容纳图标，仍保留原生局部动画裁剪。

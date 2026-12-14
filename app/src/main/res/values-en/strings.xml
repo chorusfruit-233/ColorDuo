@@ -155,9 +155,9 @@
 
     <string name="color_low_title">Low battery color</string>
     <string name="color_charging_title">Charging color</string>
-    <string name="color_quick_charging_title">Fast charging color (PD)</string>
-    <string name="color_flash_charging_title">Flash charging color (UFCS)</string>
-    <string name="color_super_charging_title">Super flash charging color (SVOOC)</string>
+    <string name="color_quick_charging_title">Fast charging color</string>
+    <string name="color_flash_charging_title">Flash charging color</string>
+    <string name="color_super_charging_title">Super flash charging color</string>
     <string name="color_critical_title">Critical battery color</string>
     <string name="color_field_summary">Tap to pick a color</string>
     <string name="color_on_dark">Dark background</string>
@@ -406,9 +406,9 @@
     <string name="charge_flow_gradient_title">Gradient width</string>
     <string name="charge_flow_gradient_summary">Percentage of the highlight at each end. Default %1$d%%; range %2$d%%–%3$d%%. Zero gives hard edges; 50 gives a fully feathered band.</string>
     <string name="color_bolt_charging_title">Bolt charging color</string>
-    <string name="color_bolt_quick_charging_title">Bolt quick charge color (PD)</string>
-    <string name="color_bolt_flash_charging_title">Bolt flash charge color (UFCS)</string>
-    <string name="color_bolt_super_charging_title">Bolt super charge color (SVOOC)</string>
+    <string name="color_bolt_quick_charging_title">Bolt quick charge color</string>
+    <string name="color_bolt_flash_charging_title">Bolt flash charge color</string>
+    <string name="color_bolt_super_charging_title">Bolt super charge color</string>
     <string name="structure_title">Outline structure</string>
     <string name="advanced_show">Show advanced options</string>
     <string name="advanced_hide">Hide advanced options</string>

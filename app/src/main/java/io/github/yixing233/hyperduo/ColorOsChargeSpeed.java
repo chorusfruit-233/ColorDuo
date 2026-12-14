@@ -3,16 +3,11 @@ package io.github.yixing233.hyperduo;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.lang.reflect.Method;
-import java.lang.reflect.Modifier;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Locale;
 
-/** Read-only protocol sampling; current and wattage never select a charging tier. */
+/** Read-only protocol fallback for hosts without a native charging indication. */
 final class ColorOsChargeSpeed {
     // OnePlus's oplus_configfs.c exposes OPLUS_CHARGER_SUBTYPE as the normalized protocol_type on the common device.
     static final String TYPE_PATH = "/sys/class/oplus_chg/common/protocol_type";
@@ -31,21 +26,9 @@ final class ColorOsChargeSpeed {
         }
     }
 
-    static final class NativeSample {
-        final ChargeSpeed speed;
-        final String flags;
-
-        NativeSample(ChargeSpeed speed, String flags) {
-            this.speed = speed;
-            this.flags = flags;
-        }
-    }
-
     private final Reader reader;
     private long nextPoll = Long.MIN_VALUE;
     private Sample latest = new Sample(null, "unavailable");
-    private Class<?> nativeClass;
-    private final List<Method> nativeFlags = new ArrayList<>();
 
     ColorOsChargeSpeed() { this(ColorOsChargeSpeed::readNode); }
     ColorOsChargeSpeed(Reader reader) { this.reader = reader; }
@@ -96,49 +79,6 @@ final class ColorOsChargeSpeed {
             case 6: return ChargeSpeed.FLASH; // UFCS
             default: return null;
         }
-    }
-
-    /** Discover actual boolean getters, including firmware-specific UFCS/PD flags. */
-    synchronized NativeSample nativeSample(Object model) {
-        if (model == null) return new NativeSample(null, "unavailable");
-        if (nativeClass != model.getClass()) {
-            nativeClass = model.getClass();
-            nativeFlags.clear();
-            for (Method method : nativeClass.getMethods()) {
-                String name = method.getName().toLowerCase(Locale.ROOT);
-                if (method.getParameterCount() == 0 && !Modifier.isStatic(method.getModifiers())
-                        && (method.getReturnType() == boolean.class || method.getReturnType() == Boolean.class)
-                        && (name.startsWith("get") || name.startsWith("is"))
-                        && (name.contains("charg") || name.contains("vooc") || name.contains("ufcs")
-                            || name.contains("pps") || name.equals("getpd") || name.equals("ispd"))) {
-                    try { method.setAccessible(true); }
-                    catch (RuntimeException ignored) { }
-                    nativeFlags.add(method);
-                }
-            }
-        }
-        ChargeSpeed speed = null;
-        StringBuilder flags = new StringBuilder();
-        for (Method method : nativeFlags) {
-            try {
-                Object value = method.invoke(model);
-                if (flags.length() > 0) flags.append(',');
-                flags.append(method.getName()).append('=').append(value);
-                if (!Boolean.TRUE.equals(value)) continue;
-                String name = method.getName().toLowerCase(Locale.ROOT);
-                ChargeSpeed candidate = name.contains("supervooc") || name.contains("svooc")
-                        || name.contains("wirelessvooc") ? ChargeSpeed.SUPER
-                        : name.contains("ufcs") || name.contains("vooc") ? ChargeSpeed.FLASH
-                        : name.contains("fast") || name.contains("quick") || name.contains("pd")
-                            || name.contains("pps") ? ChargeSpeed.QUICK : null;
-                if (candidate != null && (speed == null || candidate.ordinal() > speed.ordinal())) {
-                    speed = candidate;
-                }
-            } catch (ReflectiveOperationException | RuntimeException unavailable) {
-                // A missing/inaccessible getter does not change other valid flags.
-            }
-        }
-        return new NativeSample(speed, flags.length() == 0 ? "unavailable" : flags.toString());
     }
 
     private static String readNode(String path) throws IOException {

@@ -173,9 +173,9 @@
 
     <string name="color_low_title">低电量颜色</string>
     <string name="color_charging_title">充电颜色</string>
-    <string name="color_quick_charging_title">快充颜色（PD）</string>
-    <string name="color_flash_charging_title">闪充颜色（UFCS）</string>
-    <string name="color_super_charging_title">超级闪充颜色（SVOOC）</string>
+    <string name="color_quick_charging_title">快充颜色</string>
+    <string name="color_flash_charging_title">闪充颜色</string>
+    <string name="color_super_charging_title">超级闪充颜色</string>
     <string name="color_critical_title">危险电量颜色</string>
     <string name="color_field_summary">点按选择颜色</string>
     <string name="color_on_dark">深色背景</string>
@@ -405,9 +405,9 @@
     <string name="charge_flow_gradient_title">渐变带宽度</string>
     <string name="charge_flow_gradient_summary">两端各占流光总宽度的比例。默认 %1$d%%，范围 %2$d%%–%3$d%%；0 为硬边，50 为全渐变。</string>
     <string name="color_bolt_charging_title">闪电充电颜色</string>
-    <string name="color_bolt_quick_charging_title">闪电快充颜色（PD）</string>
-    <string name="color_bolt_flash_charging_title">闪电闪充颜色（UFCS）</string>
-    <string name="color_bolt_super_charging_title">闪电超级闪充颜色（SVOOC）</string>
+    <string name="color_bolt_quick_charging_title">闪电快充颜色</string>
+    <string name="color_bolt_flash_charging_title">闪电闪充颜色</string>
+    <string name="color_bolt_super_charging_title">闪电超级闪充颜色</string>
     <string name="structure_title">轮廓结构</string>
     <string name="advanced_show">展开高级参数</string>
     <string name="advanced_hide">收起高级参数</string>

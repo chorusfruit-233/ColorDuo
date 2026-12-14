@@ -4,6 +4,13 @@
 
 离线检查与构建结果、参考固件数据和真机反馈分别记录，具体边界见 [适配与验证记录](COLOROS17.md)。
 
+## 0.4.9-test1
+
+- 电量环与闪电优先跟随本机系统状态栏识别闪充和超级闪充，修复相同协议在不同设备上被固定分到同一档的问题。[#27](https://github.com/chorusfruit-233/ColorDuo/issues/27)
+- 充电颜色设置移除固定协议名称，保留已有自定义配色。
+
+提供 modern 和 legacy 签名测试包。覆盖安装后重启 SystemUI 或手机。
+
 ## 0.4.8
 
 - 修复放大圆环后，展开或收起下拉面板时图标上下被裁切的问题。反馈者已在一加 13（ColorOS 16）上验证。[#28](https://github.com/chorusfruit-233/ColorDuo/issues/28)

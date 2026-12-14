@@ -124,8 +124,8 @@ public final class ReviewChargeRegressionTest {
     }
 
     private static void nativeFallbackAndLegacy() {
-        ColorOsChargeSpeed sampler=new ColorOsChargeSpeed();
-        check(sampler.nativeSample(com.oplus.fixture.NativeChargingFactory.sample()).speed==ChargeSpeed.SUPER,
+        check(ColorOsChargeTier.resolve(true, com.oplus.fixture.NativeChargingFactory.sample(),
+                null, null, null, name -> null).speed==ChargeSpeed.SUPER,
                 "native getters remain readable on non-public model classes");
         TrioSettings settings=TrioSettings.defaults();settings.roleColors=false;
         for(ChargeSpeed speed:ChargeSpeed.values()) for(int fg:new int[]{0xffffffff,0xff000000}) {

@@ -544,6 +544,12 @@ final class ColorOsHooks {
                         }
                     }
                 });
+        // SystemUI can change tiers after negotiation without a plug or protocol change.
+        Class<?> batteryVm = Refl.cls(BATTERY + "ui.viewmodel.LocationBasedBatteryViewModel", loader);
+        if (batteryVm != null) {
+            count += after(module, Refl.method(batteryVm, "access$updateChargeColor", batteryVm),
+                    call -> invalidateHosts());
+        }
         for (String name : new String[] {"getBatteryLevel", "getChargeState", "isSavingMode"}) {
             Method method = Refl.method(Refl.cls(BATTERY + "data.repository.BatteryRepositoryImpl", loader), name);
             if (method == null) continue;
@@ -1001,14 +1007,26 @@ final class ColorOsHooks {
 
         private Object resourceOwner;
         private final Map<String,Integer> resourceIds=new HashMap<>();
-        private int resourceId(String name) {
+        private int resourceId(String name) { return resourceId(name, "id"); }
+
+        private Integer nativeChargeColor(String name) {
+            try {
+                int id = resourceId(name, "color");
+                return id == 0 ? null : meter.getContext().getColor(id);
+            } catch (RuntimeException unavailable) {
+                return null;
+            }
+        }
+
+        private int resourceId(String name, String type) {
             Object resources=meter.getResources();
             if(resourceOwner!=resources){resourceOwner=resources;resourceIds.clear();}
-            Integer cached=resourceIds.get(name);
+            String key="id".equals(type)?name:type+"/"+name;
+            Integer cached=resourceIds.get(key);
             if(cached!=null)return cached;
-            int id=meter.getResources().getIdentifier(name,"id","com.android.systemui");
+            int id=meter.getResources().getIdentifier(name,type,"com.android.systemui");
             // Do not cache absence: a later resource/binder initialization may reveal it.
-            if(id!=0)resourceIds.put(name,id);
+            if(id!=0)resourceIds.put(key,id);
             return id;
         }
 
@@ -1231,25 +1249,23 @@ final class ColorOsHooks {
             Object tone=Refl.callByName(color,"getSingleToneColor");
             state.tintColor=tone instanceof Number?((Number)tone).intValue():integer(Refl.callByName(battery,"getTintColor"),0xFFFFFFFF);
             Object charge = value(chargeFlow);
-            if (charge == null && viewModel != null) {
-                charge = Refl.get(Refl.field(viewModel.getClass(), "chargeState"), viewModel);
-            }
+            if (charge == null) charge = ColorOsPolicy.nativeMember(viewModel, "chargeState", "getChargeState");
             state.charging = observedCharge == DuoPolicy.Charge.UNKNOWN
                     ? bool(Refl.callByName(charge, "getCharging"), TrioState.sChargingAttached)
                     : observedCharge == DuoPolicy.Charge.CHARGING;
             state.chargingPaused = observedCharge == DuoPolicy.Charge.PAUSED;
-            ColorOsChargeSpeed.NativeSample nativeSpeed = CHARGE_SPEED_SAMPLER.nativeSample(charge);
             ColorOsChargeSpeed.Sample protocol = observedSpeed;
-            state.chargingSpeed = !state.charging ? ChargeSpeed.NORMAL
-                    : protocol.speed != null ? protocol.speed
-                    : nativeSpeed.speed != null ? nativeSpeed.speed : ChargeSpeed.NORMAL;
-            state.quickCharging = state.charging && state.chargingSpeed != ChargeSpeed.NORMAL;
-            String speedNote = "ColorOS charge speed: tier=" + state.chargingSpeed
+            ColorOsChargeTier tier = ColorOsChargeTier.resolve(state.charging, charge, viewModel, battery,
+                    protocol.speed, this::nativeChargeColor);
+            state.chargingSpeed = tier.speed;
+            state.quickCharging = state.charging && tier.speed != ChargeSpeed.NORMAL;
+            String speedNote = "ColorOS charge speed: tier=" + tier.speed
                     + " charging=" + state.charging + " protocolSubtype=" + protocol.subtype
-                    + " source=" + (!state.charging ? "disconnected"
-                        : protocol.speed != null ? "oplus_sysfs"
-                        : nativeSpeed.speed != null ? "native_flags" : "fallback_normal");
-            if (TrioConfig.debugLog()) speedNote += " native={" + nativeSpeed.flags + "}";
+                    + " source=" + tier.source;
+            if (TrioConfig.debugLog()) speedNote += " chargerWattage=" + Refl.callByName(charge, "getChargerWattage")
+                    + " superVooc=" + Refl.callByName(charge, "getSuperVoocCharging")
+                    + " wirelessVooc=" + Refl.callByName(charge, "getWirelessVoocCharging")
+                    + " specialColor=" + Refl.callByName(charge, "getVoocSpecialColorShow");
             if (!speedNote.equals(lastSpeedNote)) {
                 lastSpeedNote = speedNote;
                 TrioHooks.log(TrioHooks.LOG_INFO, speedNote);

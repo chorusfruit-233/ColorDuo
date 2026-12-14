@@ -1886,9 +1886,9 @@ hook 组 10 拦 `setIsHideBattery`，把值记进 `TrioState.sIslandHideBattery`
 | `role_colors` | `true` | — |
 | `color_critical_on_dark` / `color_critical_on_light` | `0xFFFF3B30` | — |
 | `color_charging_on_dark` / `color_charging_on_light` | `0xFF34C759` / `0xFF1F8F3D` | — |
-| `color_quick_charging_on_dark` / `color_quick_charging_on_light` | `0xFF00FF00` | PD / PPS / QC |
-| `color_flash_charging_on_dark` / `color_flash_charging_on_light` | `0xFF000080` | UFCS / VOOC |
-| `color_super_charging_on_dark` / `color_super_charging_on_light` | `0xFF800080` | SVOOC |
+| `color_quick_charging_on_dark` / `color_quick_charging_on_light` | `0xFF00FF00` | 快充 |
+| `color_flash_charging_on_dark` / `color_flash_charging_on_light` | `0xFF000080` | 闪充 |
+| `color_super_charging_on_dark` / `color_super_charging_on_light` | `0xFF800080` | 超级闪充 |
 | `color_low_on_dark` / `color_low_on_light` | `0xFFF2B900` / `0xFFC99700` | — |
 | `low_threshold` | `20` | 5 – 50 |
 | `ring_stroke` | `14` | 4 – 16 |
