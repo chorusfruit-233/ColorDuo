@@ -4,6 +4,13 @@
 
 离线检查与构建结果、参考固件数据和真机反馈分别记录，具体边界见 [适配与验证记录](COLOROS17.md)。
 
+## 0.4.9
+
+- 电量环和闪电优先跟随系统状态栏识别闪充和超级闪充，修复一加 Ace 2 Pro 使用 150W 超级闪充时配色错误的问题。[#27](https://github.com/chorusfruit-233/ColorDuo/issues/27)
+- 系统显示绿色且识别为 UFCS 时使用快充配色。设置中移除固定协议名称，保留已有自定义颜色。
+
+提供 modern 和 legacy 正式签名包。覆盖安装后重启 SystemUI 或手机。
+
 ## 0.4.9-test2
 
 - 补充 [#27](https://github.com/chorusfruit-233/ColorDuo/issues/27) 的 UFCS 边界情况。系统显示绿色且已识别为 UFCS 时，电量环和闪电使用快充配色。系统显示蓝色或紫色时仍跟随本机的闪充或超级闪充档位。
