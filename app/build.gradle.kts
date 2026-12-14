@@ -20,8 +20,8 @@ android {
         applicationId = "io.github.chorusfruit_233.colorduo"
         minSdk = 29
         targetSdk = 36
-        versionCode = tagVersionCode ?: 10079
-        versionName = tagVersionName ?: "0.4.7"
+        versionCode = tagVersionCode ?: 10081
+        versionName = tagVersionName ?: "0.4.8"
     }
 
     flavorDimensions += "xposedApi"

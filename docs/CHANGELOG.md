@@ -4,6 +4,12 @@
 
 离线检查与构建结果、参考固件数据和真机反馈分别记录，具体边界见 [适配与验证记录](COLOROS17.md)。
 
+## 0.4.8
+
+- 修复放大圆环后，展开或收起下拉面板时图标上下被裁切的问题。反馈者已在一加 13（ColorOS 16）上验证。[#28](https://github.com/chorusfruit-233/ColorDuo/issues/28)
+
+提供 modern 和 legacy 正式签名包，可覆盖安装并保留配置。安装后重启 SystemUI 或手机。
+
 ## 0.4.8-test1
 
 - 针对 [#28](https://github.com/chorusfruit-233/ColorDuo/issues/28) 调整下拉过渡动画的图层合成，尝试解决大圆环上下被裁切的问题。保留原有图标尺寸和位置。
