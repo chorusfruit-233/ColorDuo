@@ -16,27 +16,29 @@ final class ColorOsChargeTier {
     }
 
     static ColorOsChargeTier resolve(boolean charging, Object charge, Object viewModel, Object battery,
-                                     ChargeSpeed protocol, Colors colors) {
+                                     ColorOsChargeSpeed.Sample sample, Colors colors) {
         if (!charging) return new ColorOsChargeTier(ChargeSpeed.NORMAL, "inactive");
 
+        if (sample == null) sample = ColorOsChargeSpeed.Sample.UNKNOWN;
+        ChargeSpeed protocol = sample.speed;
         if (!Boolean.FALSE.equals(Refl.callByName(charge, "getCharging"))) {
             // Heat is a separate orange indication, never a flash charging tier.
             if (flag(charge, "getHeatStateActive")) return regular(charge, protocol, "heat");
             ChargeSpeed display = displayedSpeed(charge, viewModel, battery, colors);
-            if (display == ChargeSpeed.NORMAL) return regular(charge, protocol, "system_color");
+            if (display == ChargeSpeed.NORMAL) return green(charge, sample, "system_color");
             if (display != null) return new ColorOsChargeTier(display, "system_color");
 
-            if (charge != null) return modelTier(charge, protocol);
+            if (charge != null) return modelTier(charge, sample);
         }
         return fallback(protocol);
     }
 
-    private static ColorOsChargeTier modelTier(Object charge, ChargeSpeed protocol) {
+    private static ColorOsChargeTier modelTier(Object charge, ColorOsChargeSpeed.Sample sample) {
         // Hidden battery styles can skip the color update. Mirror the 15–17
         // ChargeStateModel rules only as fallback. This is chargerWattageOrigin,
         // not the instantaneous battery-side power shown by the module.
         Object special = Refl.callByName(charge, "getVoocSpecialColorShow");
-        if (Boolean.FALSE.equals(special)) return regular(charge, protocol, "system_model");
+        if (Boolean.FALSE.equals(special)) return green(charge, sample, "system_model");
         Object superVooc = Refl.callByName(charge, "getSuperVoocCharging");
         Object wireless = Refl.callByName(charge, "getWirelessVoocCharging");
         Object watts = Refl.callByName(charge, "getChargerWattage");
@@ -46,7 +48,8 @@ final class ColorOsChargeTier {
         }
         if (Boolean.TRUE.equals(wireless)) return new ColorOsChargeTier(ChargeSpeed.FLASH, "wireless_vooc");
         if (Boolean.TRUE.equals(special) && superVooc instanceof Boolean && watts instanceof Integer)
-            return regular(charge, protocol, "system_model");
+            return green(charge, sample, "system_model");
+        ChargeSpeed protocol = sample.speed;
         // Older/incomplete models may expose only a subset of the flags.
         if (Boolean.TRUE.equals(superVooc) && !(watts instanceof Integer)) return new ColorOsChargeTier(ChargeSpeed.SUPER, "native_flags");
         if (flag(charge, "getVoocCharging")) return new ColorOsChargeTier(ChargeSpeed.FLASH, "native_flags");
@@ -65,7 +68,14 @@ final class ColorOsChargeTier {
         return Boolean.TRUE.equals(Refl.callByName(model, getter));
     }
 
-    // The native green color covers both ordinary and quick charging.
+    // Green covers ordinary and quick charging. UFCS and VOOC share a FLASH
+    // fallback, so distinguish them before discarding the protocol subtype.
+    private static ColorOsChargeTier green(Object charge, ColorOsChargeSpeed.Sample sample, String source) {
+        if (sample.subtype == ColorOsChargeSpeed.UFCS || flag(charge, "getUfcsCharging"))
+            return new ColorOsChargeTier(ChargeSpeed.QUICK, source);
+        return regular(charge, sample.speed, source);
+    }
+
     private static ColorOsChargeTier regular(Object charge, ChargeSpeed protocol, String source) {
         boolean quick = protocol == ChargeSpeed.QUICK || flag(charge, "getFastCharging")
                 || flag(charge, "getQuickCharging") || flag(charge, "getPdCharging")

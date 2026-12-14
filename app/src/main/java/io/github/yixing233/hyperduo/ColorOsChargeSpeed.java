@@ -16,25 +16,28 @@ final class ColorOsChargeSpeed {
 
     interface Reader { String read(String path) throws IOException; }
 
-    static final class Sample {
-        final ChargeSpeed speed;
-        final String subtype;
+    static final int UFCS = 6;
 
-        Sample(ChargeSpeed speed, String subtype) {
-            this.speed = speed;
-            this.subtype = subtype;
+    static final class Sample {
+        static final Sample UNKNOWN = new Sample(null);
+        final ChargeSpeed speed;
+        final int subtype;
+
+        Sample(Integer type) {
+            subtype = type == null ? -1 : type;
+            speed = ColorOsChargeSpeed.speed(subtype);
         }
     }
 
     private final Reader reader;
     private long nextPoll = Long.MIN_VALUE;
-    private Sample latest = new Sample(null, "unavailable");
+    private Sample latest = Sample.UNKNOWN;
 
     ColorOsChargeSpeed() { this(ColorOsChargeSpeed::readNode); }
     ColorOsChargeSpeed(Reader reader) { this.reader = reader; }
 
     synchronized void invalidate() {
-        latest = new Sample(null, "unavailable");
+        latest = Sample.UNKNOWN;
         nextPoll = Long.MIN_VALUE;
     }
 
@@ -46,13 +49,10 @@ final class ColorOsChargeSpeed {
         if (nextPoll == Long.MIN_VALUE || now >= nextPoll) {
             nextPoll = now + POLL_MILLIS;
             try {
-                String text = reader.read(TYPE_PATH);
-                Integer type = subtype(text);
-                latest = new Sample(type == null ? null : speed(type),
-                        type == null ? "unavailable" : Integer.toString(type));
+                latest = new Sample(subtype(reader.read(TYPE_PATH)));
             } catch (IOException | RuntimeException unavailable) {
                 // Replace stale data, including the previous charger's protocol.
-                latest = new Sample(null, "unavailable");
+                latest = Sample.UNKNOWN;
             }
         }
         return latest;
@@ -76,7 +76,7 @@ final class ColorOsChargeSpeed {
             case 4: // QC
             case 5: // PPS
             case 7: return ChargeSpeed.QUICK; // PE2.0
-            case 6: return ChargeSpeed.FLASH; // UFCS
+            case UFCS: return ChargeSpeed.FLASH;
             default: return null;
         }
     }

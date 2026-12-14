@@ -313,7 +313,7 @@ final class ColorOsHooks {
     private static final ColorOsCharge CHARGE_SAMPLER = new ColorOsCharge();
     private static final ColorOsChargeSpeed CHARGE_SPEED_SAMPLER = new ColorOsChargeSpeed();
     private static volatile ColorOsChargeSpeed.Sample observedSpeed =
-            new ColorOsChargeSpeed.Sample(null, "unavailable");
+            ColorOsChargeSpeed.Sample.UNKNOWN;
     private static String lastSpeedNote;
     private static final ColorOsRadio RADIO_SAMPLER = new ColorOsRadio();
     private static volatile DuoPolicy.Charge observedCharge = DuoPolicy.Charge.UNKNOWN;
@@ -330,7 +330,7 @@ final class ColorOsHooks {
         DuoPolicy.Charge next = sample.charge;
         ColorOsChargeSpeed.Sample speed = CHARGE_SPEED_SAMPLER.sample(
                 next == DuoPolicy.Charge.CHARGING, plugged, SystemClock.elapsedRealtime());
-        boolean speedChanged = speed.speed != observedSpeed.speed || !speed.subtype.equals(observedSpeed.subtype);
+        boolean speedChanged = speed.subtype != observedSpeed.subtype;
         observedSpeed = speed;
         String note = "ColorOS charging: state=" + next + " status=" + status + " plugged=" + plugged
                 + " plc=" + (sample.bypass == null ? "unavailable" : sample.bypass ? "enabled(3)" : "disabled(2)");
@@ -1256,11 +1256,11 @@ final class ColorOsHooks {
             state.chargingPaused = observedCharge == DuoPolicy.Charge.PAUSED;
             ColorOsChargeSpeed.Sample protocol = observedSpeed;
             ColorOsChargeTier tier = ColorOsChargeTier.resolve(state.charging, charge, viewModel, battery,
-                    protocol.speed, this::nativeChargeColor);
+                    protocol, this::nativeChargeColor);
             state.chargingSpeed = tier.speed;
             state.quickCharging = state.charging && tier.speed != ChargeSpeed.NORMAL;
             String speedNote = "ColorOS charge speed: tier=" + tier.speed
-                    + " charging=" + state.charging + " protocolSubtype=" + protocol.subtype
+                    + " charging=" + state.charging + " protocolSubtype=" + (protocol.subtype < 0 ? "unavailable" : protocol.subtype)
                     + " source=" + tier.source;
             if (TrioConfig.debugLog()) speedNote += " chargerWattage=" + Refl.callByName(charge, "getChargerWattage")
                     + " superVooc=" + Refl.callByName(charge, "getSuperVoocCharging")

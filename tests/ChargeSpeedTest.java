@@ -31,14 +31,17 @@ public class ChargeSpeedTest {
  private static void nativeTiers(){
   Charge model=new Charge(150);
   Vm vm=new Vm();vm.chargeState=model;
-  ChargeSpeed ufcs=ColorOsChargeSpeed.speed(6), svooc=ColorOsChargeSpeed.speed(2);
+  var ufcs=new ColorOsChargeSpeed(path->"6").sample(true,1,0);
+  var svooc=new ColorOsChargeSpeed.Sample(2);
+  var pd=new ColorOsChargeSpeed.Sample(3);
+  var ordinary=new ColorOsChargeSpeed.Sample(0);
   TrioSettings s=TrioSettings.defaults();s.roleColors=true;
   s.superChargingOnDark=0xff112233;s.boltSuperChargingOnDark=0xff445566;
   s.flashChargingOnDark=0xff987654;s.boltFlashChargingOnDark=0xffabcdef;
   TrioAppearance a=TrioAppearance.of(s);
   // #27. Same model and protocol, different hardware decisions, including
   // renegotiation on the same plug. No color or wattage from the last host.
-  for(ChargeSpeed protocol:new ChargeSpeed[]{ufcs,svooc,ChargeSpeed.QUICK,ChargeSpeed.NORMAL,null}){
+  for(var protocol:new ColorOsChargeSpeed.Sample[]{ufcs,svooc,pd,ordinary,null}){
    for(int selected:new int[]{HIGH,MID,HIGH}){
     vm.chargeIconColor=selected;
     var result=ColorOsChargeTier.resolve(true,model,vm,null,protocol,THEME);
@@ -59,8 +62,26 @@ public class ChargeSpeedTest {
   check(ColorOsChargeTier.resolve(true,model,vm,null,ufcs,THEME).speed==ChargeSpeed.SUPER);
   check(ColorOsChargeTier.resolve(false,model,vm,null,svooc,THEME).speed==ChargeSpeed.NORMAL);
   vm.chargeIconColor=BASE;
+  check(ColorOsChargeTier.resolve(true,model,vm,null,ordinary,THEME).speed==ChargeSpeed.NORMAL);
+  check(ColorOsChargeTier.resolve(true,model,vm,null,new ColorOsChargeSpeed.Sample(1),THEME).speed==ChargeSpeed.NORMAL);
+  check(ColorOsChargeTier.resolve(true,model,vm,null,new ColorOsChargeSpeed.Sample(null),THEME).speed==ChargeSpeed.NORMAL);
+  check(ColorOsChargeTier.resolve(false,model,vm,null,ufcs,THEME).speed==ChargeSpeed.NORMAL);
+  check(ColorOsChargeTier.resolve(true,null,null,null,ufcs,THEME).speed==ChargeSpeed.FLASH);
+  // #27: a green UFCS session can have no other fast-charge flags.
+  for(int watts:new int[]{33,44}){
+   Charge thirdParty=new Charge(watts);thirdParty.superVooc=false;
+   Vm green=new Vm();green.chargeState=thirdParty;green.chargeIconColor=BASE;
+   var result=ColorOsChargeTier.resolve(true,thirdParty,green,null,ufcs,THEME);
+   check(result.speed==ChargeSpeed.QUICK);
+   check(ColorOsChargeTier.resolve(true,thirdParty,null,null,ufcs,THEME).speed==ChargeSpeed.QUICK);
+   check(TrioRenderer.chargingColor(a,result.speed,0xffffffff)==s.quickChargingOnDark);
+   check(TrioRenderer.boltColor(a,result.speed,0xffffffff,false)==s.boltQuickChargingOnDark);
+  }
   check(ColorOsChargeTier.resolve(true,model,vm,null,svooc,THEME).speed==ChargeSpeed.NORMAL);
-  check(ColorOsChargeTier.resolve(true,model,vm,null,ChargeSpeed.QUICK,THEME).speed==ChargeSpeed.QUICK);
+  check(ColorOsChargeTier.resolve(true,model,vm,null,pd,THEME).speed==ChargeSpeed.QUICK);
+  Charge flagged=new Charge(44){public boolean getUfcsCharging(){return true;}};
+  flagged.superVooc=false;
+  check(ColorOsChargeTier.resolve(true,flagged,null,null,null,THEME).speed==ChargeSpeed.QUICK);
   vm.chargeIconColor=HIGH;
   check(ColorOsChargeTier.resolve(true,model,vm,null,svooc,n->HIGH).speed==ChargeSpeed.FLASH);
   check(ColorOsChargeTier.resolve(true,model,vm,null,svooc,n->null).speed==ChargeSpeed.FLASH);
@@ -71,12 +92,12 @@ public class ChargeSpeedTest {
   model.heat=true;
   check(ColorOsChargeTier.resolve(true,model,null,null,svooc,THEME).speed==ChargeSpeed.NORMAL);
   model.heat=false;model.special=false;
-  check(ColorOsChargeTier.resolve(true,model,null,null,ufcs,THEME).speed==ChargeSpeed.NORMAL);
+  check(ColorOsChargeTier.resolve(true,model,null,null,ufcs,THEME).speed==ChargeSpeed.QUICK);
   model.special=true;
   for(int w:new int[]{32,33,99,100,150}){
    model.watts=w;
    check(ColorOsChargeTier.resolve(true,model,null,null,ufcs,THEME).speed==
-         (w>=100?ChargeSpeed.SUPER:w>=33?ChargeSpeed.FLASH:ChargeSpeed.NORMAL));
+         (w>=100?ChargeSpeed.SUPER:w>=33?ChargeSpeed.FLASH:ChargeSpeed.QUICK));
   }
   model.superVooc=false;model.wireless=true;
   check(ColorOsChargeTier.resolve(true,model,null,null,svooc,THEME).speed==ChargeSpeed.FLASH);
