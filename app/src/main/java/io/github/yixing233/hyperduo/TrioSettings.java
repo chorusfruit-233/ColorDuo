@@ -973,19 +973,8 @@ public final class TrioSettings {
     }
 
     /**
-     * This snapshot's <b>component state</b> for the other arrangement.
-     *
-     * <p>Every field except the switches and the layout is carried over unchanged, because the
-     * rest are properties of the components themselves rather than of the shape - a 40pt digit
-     * is 40pt in both. What changes is exactly what {@link Prefs#STYLED_KEYS} lists.
-     *
-     * <p>Exists for the settings screen's own preview. Now that each arrangement keeps its own
-     * pieces, a style tile that drew the CURRENT arrangement's values under the other shape's
-     * name would advertise a look that clicking it does not produce: the user would see the
-     * capsule's placement on the ring tile and then watch it change when they picked it.
-     *
-     * @param other the snapshot to take the component state from
-     * @param style the arrangement this result is for
+     * Copies only component switches and placement. Full style previews read
+     * the stored profile instead.
      */
     public TrioSettings withComponentsFrom(TrioSettings other, int style) {
         if (other == null) {

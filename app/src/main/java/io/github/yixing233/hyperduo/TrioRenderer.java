@@ -165,6 +165,9 @@ public final class TrioRenderer {
      * refreshes it when - and only when - the setting actually changes.
      */
     private static volatile Typeface sFontFace;
+    // The two preview tiles may alternate fonts on every animation frame.
+    private static String previousFontPath;
+    private static Typeface previousFontFace;
 
     /**
      * The path whose load was last attempted and rejected, so a missing or
@@ -202,10 +205,18 @@ public final class TrioRenderer {
             // and retrying per frame would spin on IO.
             return;
         }
+        boolean cached = want.equals(previousFontPath);
+        Typeface face = previousFontFace;
+        previousFontPath = current;
+        previousFontFace = sFontFace;
         sFontPath = want;
         sFontFailed = "";
         sFontFace = null;
         sFontGeneration++;
+        if (cached && face != null) {
+            sFontFace = face;
+            return;
+        }
         if (want.length() == 0) {
             return;
         }

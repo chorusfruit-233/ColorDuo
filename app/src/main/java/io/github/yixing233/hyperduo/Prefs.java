@@ -160,10 +160,8 @@ public final class Prefs {
      * capsule silently emptied one of the two, because both were writing the same three slots.
      * Splitting the storage is what lets each arrangement keep its own arrangement.
      *
-     * <p>Deliberately <b>not</b> here: every size, weight, stroke and colour. Those are
-     * properties of the component itself - a user who made the digits 40pt wants them 40pt in
-     * whichever shape happens to be drawn - and duplicating them would mean writing every
-     * future slider twice.
+     * <p>These suffixes are part of the existing wire format. The app also
+     * keeps the complete inactive profile locally in StyleProfiles.
      */
     public static final java.util.Set<String> STYLED_KEYS = styledKeys();
 

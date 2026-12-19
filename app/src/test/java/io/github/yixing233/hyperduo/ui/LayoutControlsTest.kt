@@ -10,6 +10,11 @@ import org.junit.Test
 
 /** Execute the same row selectors and slider specs that the Compose sheets use. */
 class LayoutControlsTest {
+    @Test fun perStyleFontsKeepReadableFileNames() {
+        org.junit.Assert.assertEquals("Clock.ttf", FontInstaller.fileLabel("/fonts/duo-123456-Clock.ttf"))
+        org.junit.Assert.assertEquals("Old.ttf", FontInstaller.fileLabel("/fonts/Old.ttf"))
+    }
+
     @Test fun clockSecondsRemainEditableInBothSlottedStyles() {
         for (style in listOf(Prefs.STYLE_RING, Prefs.STYLE_CAPSULE)) {
             val s = settings(style)

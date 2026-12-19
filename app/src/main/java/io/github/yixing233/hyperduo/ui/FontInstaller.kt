@@ -79,11 +79,13 @@ internal object FontInstaller {
                     val dir = destinationDir(context)
                         ?: return@withContext Result.Failed("external storage is unavailable")
                     val name = displayName(context, source)
-                    val target = File(dir, name)
+                    // Both profiles can import different fonts with the same file name.
+                    val target = File.createTempFile("duo-", "-$name", dir)
                     // Reported rather than swallowed: "the copy call returned" is
                     // not the same as "the file is there and parses", and the user
                     // has to be told when those disagree.
                     writeVerified(stream, target)?.let { why ->
+                        target.delete()
                         return@withContext Result.Failed(why)
                     }
                     // The hooked process runs as a different uid, so the default
@@ -98,6 +100,8 @@ internal object FontInstaller {
                 Result.Failed(t.message ?: t.javaClass.simpleName)
             }
         }
+
+    internal fun fileLabel(path: String) = File(path).name.replaceFirst(Regex("^duo-[0-9]+-"), "")
 
     /** Deletes [path] if it is one of ours, so removing a font leaves nothing behind. */
     internal suspend fun remove(path: String) = withContext(Dispatchers.IO) {

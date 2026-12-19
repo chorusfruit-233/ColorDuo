@@ -182,8 +182,8 @@
     <string name="color_on_light">浅色背景</string>
     <string name="color_dialog_summary">分别设置状态栏为深色与浅色背景时使用的颜色。</string>
     <string name="color_reset">恢复默认</string>
-    <string name="color_reset_summary">恢复电量环、闪电、低电量和危险电量的全部配色。</string>
-    <string name="color_reset_dialog_summary">所有状态配色都会恢复为默认值，包括电量环和闪电的独立充电配色。</string>
+    <string name="color_reset_summary">恢复当前样式的全部状态配色。</string>
+    <string name="color_reset_dialog_summary">将重置当前样式的全部状态配色，另一套样式的颜色保持不变。</string>
     <string name="color_reset_confirm">恢复</string>
 
     <string name="low_threshold_title">低电量阈值</string>
@@ -332,7 +332,7 @@
     <string name="font_summary_system">系统默认字体。点按选择字体文件（.ttf / .otf）。</string>
     <string name="font_installing">正在安装…</string>
     <string name="font_clear_title">恢复系统字体</string>
-    <string name="font_clear_summary">移除已安装的字体文件，三合一文字回到系统字体。</string>
+    <string name="font_clear_summary">仅将当前样式恢复为系统字体。</string>
     <!-- Shown greyed out when no custom font is in use. -->
     <string name="font_clear_summary_idle">当前就是系统字体，无需恢复。</string>
     <!-- %1$s is the font file's own name. -->

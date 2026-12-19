@@ -6,7 +6,7 @@ trap 'rm -rf "$test_classes"' EXIT HUP INT TERM
 test_sources=$(mktemp)
 trap 'rm -rf "$test_classes"; rm -f "$test_sources"' EXIT HUP INT TERM
 find tests/shims -name '*.java' > "$test_sources"
-for name in Prefs TrioSettings TrioAppearance TrioGeometry TrioZones TrioSizing TrioRenderer ChargeFlowRenderer TrioRenderState DuoPolicy ChargeSpeed ColorOsChargeSpeed ColorOsChargeTier ColorOsPolicy Refl; do
+for name in Prefs TrioSettings TrioAppearance TrioGeometry TrioZones TrioSizing TrioRenderer ChargeFlowRenderer TrioRenderState DuoPolicy ChargeSpeed ColorOsChargeSpeed ColorOsChargeTier ColorOsPolicy Refl StyleProfiles; do
     printf '%s\n' "app/src/main/java/io/github/yixing233/hyperduo/$name.java" >> "$test_sources"
 done
 printf '%s\n' tests/ColorOsSettingsTest.java >> "$test_sources"
@@ -15,12 +15,14 @@ printf '%s\n' tests/ColorOsRenderingTest.java >> "$test_sources"
 printf '%s\n' tests/ChargeFlowTest.java >> "$test_sources"
 printf '%s\n' tests/ChargeSpeedTest.java >> "$test_sources"
 printf '%s\n' tests/ReviewChargeRegressionTest.java >> "$test_sources"
+printf "%s\n" tests/StyleProfilesTest.java >> "$test_sources"
 printf '%s\n' tests/SignalTrackTest.java >> "$test_sources"
 if command -v javac >/dev/null 2>&1; then
     javac -encoding UTF-8 -d "$test_classes" @"$test_sources"
 else
     java -m jdk.compiler/com.sun.tools.javac.Main -encoding UTF-8 -d "$test_classes" @"$test_sources"
 fi
+java -Djava.awt.headless=true -cp "$test_classes" io.github.yixing233.hyperduo.StyleProfilesTest
 java -Djava.awt.headless=true -Xmx512m -cp "$test_classes" io.github.yixing233.hyperduo.ColorOsSettingsTest
 java -Djava.awt.headless=true -Xmx512m -cp "$test_classes" io.github.yixing233.hyperduo.ColorOsRenderingTest
 

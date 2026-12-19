@@ -72,7 +72,9 @@ public class Typeface {
      * cache invalidation live. The file is still required to exist, so a caller
      * that gets its path wrong is not silently accepted.
      */
+    public static int fileLoads;
     public static Typeface createFromFile(String path) {
+        fileLoads++;
         Typeface face = createFromFileOrNull(path);
         if (face == null) {
             throw new RuntimeException("cannot open font: " + path);

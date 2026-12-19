@@ -17,6 +17,7 @@ import android.util.Log
 import androidx.core.content.edit
 import io.github.yixing233.hyperduo.HyperDuoApp
 import io.github.yixing233.hyperduo.Prefs
+import io.github.yixing233.hyperduo.StyleProfiles
 import io.github.yixing233.hyperduo.TrioSettings
 import io.github.yixing233.hyperduo.FrameworkService
 
@@ -57,6 +58,9 @@ class SettingsRepository(context: Context) {
         if (!TrioSettings.migrateBoltColors(preferences())) {
             Log.w(TAG, "cannot persist independent bolt colors")
         }
+        if (!StyleProfiles.initialize(preferences(), density)) {
+            Log.w(TAG, "cannot persist inactive style")
+        }
     }
 
     /** The current values, as the preview should render them. */
@@ -73,7 +77,7 @@ class SettingsRepository(context: Context) {
      * nothing observes a transient state and no write is pushed to the hooked process.
      */
     fun readForStyle(style: Int): TrioSettings =
-        TrioSettings.from(preferences(), density, Prefs.normalizeTrioStyle(style))
+        StyleProfiles.read(preferences(), density, style)
 
     // ------------------------------------------------------------- appearance
 
@@ -101,7 +105,10 @@ class SettingsRepository(context: Context) {
     fun setMobileTypeMode(value: Int) = writeStyled(style(), Prefs.KEY_MOBILE_TYPE_MODE) { e, k ->
         e.putInt(k, value) }
     /** Stored IDs stay 0 = ring and 2 = capsule; retired ID 1 returns to the ring. */
-    fun setTrioStyle(value: Int) = writeInt(Prefs.KEY_TRIO_STYLE, Prefs.normalizeTrioStyle(value))
+    fun setTrioStyle(value: Int) {
+        SliderWriteQueue.flushPending()
+        if (StyleProfiles.select(preferences(), density, value)) syncAllToFramework()
+    }
 
     fun setNavStyle(value: Int) = writeInt(Prefs.KEY_NAV_STYLE, Prefs.normalizeNavStyle(value))
     fun setNavLabels(value: Int) = writeInt(Prefs.KEY_NAV_LABELS, Prefs.normalizeNavLabels(value))
@@ -372,7 +379,11 @@ class SettingsRepository(context: Context) {
      * See [Prefs.KEY_FONT_PATH]. The caller has already copied the file to a
      * location the hooked process can read; this only records where.
      */
-    fun setFontPath(value: String) = writeString(Prefs.KEY_FONT_PATH, value)
+    fun setFontPath(value: String, owner: Int = style()): String {
+        val unused = StyleProfiles.replaceFont(preferences(), owner, value)
+        if (owner == style()) syncAllToFramework()
+        return unused
+    }
 
     // ----------------------------------------------------------------- colours
 

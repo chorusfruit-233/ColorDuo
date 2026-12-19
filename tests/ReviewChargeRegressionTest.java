@@ -18,7 +18,7 @@ public final class ReviewChargeRegressionTest {
         checks++;if(!ok) throw new AssertionError(message);
     }
 
-    private static final class Memory implements SharedPreferences {
+    static final class Memory implements SharedPreferences {
         final Map<String,Object> values=new HashMap<>();
         int commits;
         public boolean contains(String key) { return values.containsKey(key); }

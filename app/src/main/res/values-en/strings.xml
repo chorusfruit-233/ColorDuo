@@ -164,8 +164,8 @@
     <string name="color_on_light">Light background</string>
     <string name="color_dialog_summary">Set the color used when the status bar sits on a dark or a light background.</string>
     <string name="color_reset">Reset to default</string>
-    <string name="color_reset_summary">Restore every ring, bolt, low-battery and critical-battery color.</string>
-    <string name="color_reset_dialog_summary">All state colors will be reset, including the independent ring and bolt charging palettes.</string>
+    <string name="color_reset_summary">Restore all state colors for the current style.</string>
+    <string name="color_reset_dialog_summary">Reset all state colors for the current style? The other style will keep its colors.</string>
     <string name="color_reset_confirm">Reset</string>
 
     <string name="low_threshold_title">Low battery threshold</string>
@@ -333,7 +333,7 @@
     <string name="font_summary_system">The system font. Tap to pick a font file (.ttf / .otf).</string>
     <string name="font_installing">Installing…</string>
     <string name="font_clear_title">Back to the system font</string>
-    <string name="font_clear_summary">Removes the installed font file; the trio text goes back to the system face.</string>
+    <string name="font_clear_summary">Use the system font for the current style only.</string>
     <!-- Shown greyed out when no custom font is in use. -->
     <string name="font_clear_summary_idle">The system font is already in use.</string>
     <!-- %1$s is the font file's own name. -->

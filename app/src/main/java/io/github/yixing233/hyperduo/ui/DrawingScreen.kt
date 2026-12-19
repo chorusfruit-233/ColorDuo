@@ -106,7 +106,6 @@ import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.TabRowWithContour
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import java.io.File
 
 /**
  * The drawing page: the glyph rendered large, with its three parts tappable.
@@ -664,7 +663,7 @@ internal fun FontSettingsRows(settings: TrioSettings, installingFont: Boolean,
                 summary = when {
                     installingFont -> stringResource(R.string.font_installing)
                     chosen.isEmpty() -> stringResource(R.string.font_summary_system)
-                    else -> File(chosen).name
+                    else -> FontInstaller.fileLabel(chosen)
                 },
                 insideMargin = SettingsItemMargin,
                 // Disabled while a copy is in flight: a second pick would race the first
@@ -745,13 +744,8 @@ private fun DrawingStyleSelector(
     Row(Modifier.fillMaxWidth().padding(bottom = 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         styles.forEachIndexed { index, style ->
             val chosen = settings.trioStyle == style
-            // Each arrangement keeps its own components and layout now, so the tile that is
-            // NOT selected has to draw THAT arrangement's pieces. Copying the current snapshot
-            // and only relabelling its shape would preview a look clicking it does not
-            // produce - and for the capsule that is a visible lie, since its openings and
-            // body are filled by a different set of pieces.
-            val sample = remember(style, settings.trioStyle) {
-                settings.withComponentsFrom(snapshotForStyle(style), style)
+            val sample = if (chosen) settings else remember(style, settings.trioStyle, settings.fontPath) {
+                snapshotForStyle(style)
             }
             Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
                 .background(if (chosen) MiuixTheme.colorScheme.primaryContainer else MiuixTheme.colorScheme.surfaceContainerHigh)

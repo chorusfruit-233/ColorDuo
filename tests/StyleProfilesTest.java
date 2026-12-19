@@ -1,0 +1,107 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+package io.github.yixing233.hyperduo;
+
+import android.content.SharedPreferences;
+import io.github.yixing233.hyperduo.ReviewChargeRegressionTest.Memory;
+
+/** Exercise the persisted style exchange, legacy provider and modern wire formats. */
+public final class StyleProfilesTest {
+    private static void check(boolean ok, String message) {
+        if (!ok) throw new AssertionError(message);
+    }
+
+    private static void save(SharedPreferences prefs, TrioSettings s) {
+        var editor = prefs.edit();
+        s.writeTo(editor);
+        editor.commit();
+    }
+
+    private static void checkTransport(TrioSettings active, TrioSettings previous, Memory remote) {
+        save(remote, active);
+        check(active.equals(TrioSettings.from(remote)), "modern cold read");
+        check(active.equals(TrioSettings.fromBundle(active.toBundle(), previous)), "live style broadcast");
+        check(active.equals(TrioSettings.fromBundle(active.toBundle())), "legacy provider");
+        check(remote.values.keySet().stream().noneMatch(k -> k.startsWith("inactive.")), "private archive leaked");
+    }
+
+    private static void upgrade(int first, int other) {
+        Memory prefs = new Memory(), remote = new Memory();
+        prefs.edit().putInt(Prefs.KEY_TRIO_STYLE, first)
+                .putBoolean(Prefs.KEY_SHOW_WIFI, false)
+                .putString(Prefs.KEY_RING_LAYOUT, "7||8|")
+                .putString(Prefs.styledKey(Prefs.KEY_RING_LAYOUT, Prefs.STYLE_CAPSULE), "7|5|8|4")
+                .putInt(Prefs.KEY_GLYPH_SCALE, 150)
+                .putInt(Prefs.KEY_CLOCK_SIZE, 50)
+                .putString(Prefs.KEY_FONT_PATH, "/fonts/shared.ttf")
+                .putInt(Prefs.KEY_COLOR_CHARGING_ON_DARK, 0xff012345).commit();
+        TrioSettings original = TrioSettings.from(prefs, 3f, first);
+        TrioSettings inherited = TrioSettings.from(prefs, 3f, other);
+        check(StyleProfiles.initialize(prefs, 3f), "first migration");
+        int before = prefs.commits;
+        StyleProfiles.initialize(prefs, 3f);
+        check(!StyleProfiles.select(prefs, 3f, first) && prefs.commits == before, "idempotent initialization");
+        check(TrioSettings.from(prefs, 3f).equals(original), "upgrade preserves active style");
+        check(StyleProfiles.replaceFont(prefs, first, "/fonts/new.ttf").isEmpty(), "other style still needs original font");
+        prefs.edit().putInt(Prefs.KEY_GLYPH_SCALE, 205).putBoolean(Prefs.KEY_CLOCK_SECONDS, true)
+                .putBoolean(Prefs.KEY_CHARGE_FLOW, true).putBoolean(Prefs.KEY_PERF_POWER, true)
+                .putInt(Prefs.KEY_WIFI_DX, -7).putInt(Prefs.KEY_VALUE_SIZE, 42)
+                .putBoolean(Prefs.styledKey(Prefs.KEY_SHOW_WIFI, first), true)
+                .putString(Prefs.styledKey(Prefs.KEY_RING_LAYOUT, first), Prefs.EMPTY_LAYOUT)
+                .putInt(Prefs.KEY_COLOR_CHARGING_ON_DARK, 0xffaaff66).commit();
+        TrioSettings edited = TrioSettings.from(prefs, 3f);
+        before = prefs.commits;
+        check(inherited.equals(StyleProfiles.read(prefs, 3f, other)), "inactive tile preserves full inherited state");
+        check(before == prefs.commits, "preview cannot publish changes");
+        check(StyleProfiles.select(prefs, 3f, other) && prefs.commits == before + 1, "one transaction");
+        check(inherited.equals(TrioSettings.from(prefs, 3f)), "tile matches actual switch");
+        checkTransport(inherited, edited, remote);
+        check(StyleProfiles.replaceFont(prefs, first, "/fonts/late.ttf").equals("/fonts/new.ttf"),
+                "late font import updates only its owner");
+        edited.fontPath = "/fonts/late.ttf";
+        check(inherited.equals(TrioSettings.from(prefs, 3f)), "late import leaves active font alone");
+        prefs.edit().putBoolean(Prefs.KEY_ENABLED, false).putBoolean(Prefs.KEY_HIDE_HD, true)
+                .putBoolean(Prefs.KEY_DEBUG_LOG, true).putInt(Prefs.KEY_NAV_LABELS, 1)
+                .putInt(Prefs.KEY_GLYPH_SCALE, 97).putInt(Prefs.KEY_TRACK_ALPHA, 88)
+                .putInt(Prefs.KEY_COLOR_CHARGING_ON_DARK, Prefs.DEF_COLOR_CHARGING_ON_DARK).commit();
+        TrioSettings second = TrioSettings.from(prefs, 3f);
+        edited.enabled = second.enabled; edited.hideHd = second.hideHd;
+        edited.debugLog = second.debugLog; edited.navLabels = second.navLabels;
+        for (int i = 0; i < 6; i++) {
+            // Simulate restarting the settings process with only disk values.
+            Memory reopened = new Memory();
+            reopened.values.putAll(prefs.values);
+            prefs = reopened;
+            StyleProfiles.initialize(prefs, 3f);
+            TrioSettings next = i % 2 == 0 ? edited : second;
+            TrioSettings previous = TrioSettings.from(prefs, 3f);
+            check(next.equals(StyleProfiles.read(prefs, 3f, next.trioStyle)), "saved preview after restart");
+            StyleProfiles.select(prefs, 3f, next.trioStyle);
+            check(next.equals(TrioSettings.from(prefs, 3f)), "full style round trip");
+            checkTransport(next, previous, remote);
+        }
+    }
+
+    private static void previewFonts() throws Exception {
+        var a = java.nio.file.Files.createTempFile("ring", ".ttf");
+        var b = java.nio.file.Files.createTempFile("capsule", ".ttf");
+        try {
+            int before = android.graphics.Typeface.fileLoads;
+            for (int i=0; i<5; i++) {
+                TrioRenderer.setFont(a.toString());
+                TrioRenderer.setFont(b.toString());
+            }
+            check(android.graphics.Typeface.fileLoads == before+2, "alternating previews reuse both faces");
+        } finally {
+            TrioRenderer.setFont("");
+            java.nio.file.Files.delete(a);
+            java.nio.file.Files.delete(b);
+        }
+    }
+
+    public static void main(String[] args) throws Exception {
+        previewFonts();
+        upgrade(Prefs.STYLE_RING, Prefs.STYLE_CAPSULE);
+        upgrade(Prefs.STYLE_CAPSULE, Prefs.STYLE_RING);
+        System.out.println("Style migration, edits, fonts, preview, restart and both transports passed");
+    }
+}

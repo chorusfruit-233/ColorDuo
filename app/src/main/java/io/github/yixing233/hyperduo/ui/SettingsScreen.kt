@@ -14,7 +14,6 @@ import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import java.io.File
 import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
@@ -399,6 +398,12 @@ fun SettingsScreen(repository: SettingsRepository) {
     var installingFont by remember { mutableStateOf(false) }
     val fontContext = LocalContext.current
 
+    fun changeFont(path: String, owner: Int = settingsState.value.trioStyle) {
+        val unused = repository.setFontPath(path, owner)
+        settings = repository.read()
+        if (unused.isNotEmpty()) scope.launch { FontInstaller.remove(unused) }
+    }
+
     val fontPicker = rememberLauncherForActivityResult(
         // OpenDocument rather than GetContent: it hands back a document URI that
         // outlives the picker, which matters because the copy happens after the
@@ -408,17 +413,12 @@ fun SettingsScreen(repository: SettingsRepository) {
         if (uri == null) {
             return@rememberLauncherForActivityResult
         }
+        val owner = settingsState.value.trioStyle
         installingFont = true
         scope.launch {
             when (val result = FontInstaller.install(fontContext, uri)) {
                 is FontInstaller.Result.Installed -> {
-                    // The old file goes only once the new one is in place, so a
-                    // failed copy can never leave the user with neither font.
-                    val previous = settingsState.value.fontPath
-                    if (previous.isNotEmpty() && previous != result.path) {
-                        FontInstaller.remove(previous)
-                    }
-                    update { it.setFontPath(result.path) }
+                    changeFont(result.path, owner)
                     showMessage(fontContext.getString(R.string.font_applied, result.name))
                 }
                 FontInstaller.Result.NotAFont ->
@@ -556,14 +556,7 @@ fun SettingsScreen(repository: SettingsRepository) {
                                         onEdit = { partEditing.value = it },
                                         installingFont = installingFont,
                                         onChooseFont = { fontPicker.launch(arrayOf("*/*")) },
-                                        onClearFont = { fontPath ->
-                                            // Cleared from the settings first, so the status bar is
-                                            // already back on the system face by the time the file
-                                            // goes; a delete that failed would otherwise leave a
-                                            // setting pointing at a file that is gone.
-                                            update { it.setFontPath("") }
-                                            scope.launch { FontInstaller.remove(fontPath) }
-                                        },
+                                        onClearFont = { changeFont("") },
                                     )
                                 }
                                 SettingsTab.About -> aboutTab(
@@ -600,10 +593,7 @@ fun SettingsScreen(repository: SettingsRepository) {
                     onDismissFinished = {},
                     extraContent = if (editingPart == TrioSettingsPart.Appearance) ({
                         FontSettingsRows(settingsState.value, installingFont,
-                            { fontPicker.launch(arrayOf("*/*")) }, { path ->
-                                update { it.setFontPath("") }
-                                scope.launch { FontInstaller.remove(path) }
-                            })
+                            { fontPicker.launch(arrayOf("*/*")) }, { changeFont("") })
                     }) else null,
                 )
             }

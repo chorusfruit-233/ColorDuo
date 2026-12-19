@@ -339,8 +339,13 @@ public final class TrioConfig {
             return false;
         }
         try {
-            final TrioSettings next = sSnapshot.copy();
-            if (!next.applyKeyFrom(TrioSettings.from(prefs), key)) {
+            final TrioSettings stored = TrioSettings.from(prefs);
+            final TrioSettings previous = sSnapshot;
+            // Switching publishes a full editor transaction. Layout keys already
+            // in the remote map may not emit callbacks on the return trip.
+            boolean switching = stored.trioStyle != previous.trioStyle;
+            final TrioSettings next = switching ? stored : previous.copy();
+            if (!switching && !next.applyKeyFrom(stored, key)) {
                 // Not a key this module renders with; nothing to repaint.
                 return false;
             }
