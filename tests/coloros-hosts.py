@@ -139,7 +139,7 @@ public final class ColorOsHostTest {
         static void log(int level,String note){}
     }
     static class ColorOsReadings extends View {
-        ColorOsReadings(Object context,State state,ImageView image){}
+        ColorOsReadings(Object context,State state){}
         void update(TrioAppearance appearance){}
     }
     static final Map<Integer,Object> MOBILES=new HashMap<>();

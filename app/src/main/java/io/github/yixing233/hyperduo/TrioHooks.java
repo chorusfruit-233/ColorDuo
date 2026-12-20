@@ -4035,6 +4035,29 @@ final class TrioHooks {
         return metrics.descent - metrics.ascent;
     }
 
+    // ColorOS already resizes the battery ImageView with glyphFit(). Its measured
+    // height includes reserves and can be zero or stale during a panel handoff.
+    // Use the same normal 20 dp icon row on all surfaces, even before layout.
+    static int colorOsPerfRoom(float density, int available) {
+        int normal = Math.round(20f * density);
+        return available > 0 ? Math.min(available, normal) : normal;
+    }
+
+    static float colorOsPerfSize(String text, TrioAppearance a, float density) {
+        float base = a.outTypeSize * density;
+        if (perfLines(text) < 2) return base * a.perfFit();
+        float line = perfLineHeight(base, a.perfTypeWeight());
+        if (line <= 0f) return base * a.perfFit();
+
+        // Preserve the two-line fit for smaller icons. For enlarged icons stop
+        // growing at the tightest legible pair in a normal row. The dedicated
+        // readout slider is applied last, so it can still enlarge both lines.
+        float icon = (a.capsule ? 15f : 20f) * density * a.glyphFit();
+        float target = Math.max(line * PERF_MIN_SIZE_RATIO, icon / 2f);
+        float limit = colorOsPerfRoom(density, 0) / (1f + PERF_MIN_LINE_SPACING);
+        return base * Math.min(1f, Math.min(target, limit) / line) * a.perfFit();
+    }
+
     /**
      * The text size for the readout, adapted to the row it stands in.
      *
@@ -4171,13 +4194,13 @@ final class TrioHooks {
      */
     static float perfLineSpacing(TextView view, String text,
                                          View container) {
+        return perfLineSpacing(view, text, container.getHeight()
+                - container.getPaddingTop() - container.getPaddingBottom());
+    }
+
+    static float perfLineSpacing(TextView view, String text, int room) {
         final int lines = perfLines(text);
-        if (lines < 2) {
-            return 1f;
-        }
-        final int room = container.getHeight()
-                - container.getPaddingTop() - container.getPaddingBottom();
-        if (room <= 0) {
+        if (lines < 2 || room <= 0) {
             return 1f;
         }
         // The view's own paint, read after the text size was set on it: the

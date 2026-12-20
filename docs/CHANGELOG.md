@@ -4,6 +4,13 @@
 
 离线检查与构建结果、参考固件数据和真机反馈分别记录，具体边界见 [适配与验证记录](COLOROS17.md)。
 
+## 0.4.10-test2
+
+- 修复锁屏、通知中心和控制中心同时显示充电功率与电池温度时，字号和行距随面板增大的问题。保留“读数整体尺寸”调节和单行显示。[#17](https://github.com/chorusfruit-233/ColorDuo/issues/17#issuecomment-7878171934)
+- 包含 test1 的圆环和胶囊配置分离。
+
+提供 modern 和 legacy 签名测试包。覆盖安装后重启 SystemUI 或手机。
+
 ## 0.4.10-test1
 
 - 圆环和胶囊分别保存布局、大小、偏移、字体、配色和组件设置，切换时自动恢复。升级保留原有布局，两套样式各自继承此前共用的参数。[#17](https://github.com/chorusfruit-233/ColorDuo/issues/17)

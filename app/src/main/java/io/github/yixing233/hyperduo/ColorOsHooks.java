@@ -1477,7 +1477,7 @@ final class ColorOsHooks {
                 // strip inside its LinearLayout meter so the battery's measured width reserves
                 // space automatically. Standard status/keyguard rows accept a sibling strip.
                 ViewGroup row = parent instanceof LinearLayout ? (ViewGroup) parent : meter;
-                extra = new ColorOsReadings(meter.getContext(), state, image);
+                extra = new ColorOsReadings(meter.getContext(), state);
                 row.addView(extra, row == meter ? 0 : row.indexOfChild(meter), new LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT));
             }

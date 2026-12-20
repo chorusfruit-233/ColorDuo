@@ -24,7 +24,10 @@ separator = re.search(r"static final char PERF_BREAK = ('[^']+');", hooks)
 if not separator:
     raise RuntimeError("Production separator missing")
 methods = "\n".join((method(battery, "wattsOf"), method(battery, "publish"),
-                     method(hooks, "powerText"), method(hooks, "perfText")))
+                     method(hooks, "powerText"), method(hooks, "perfText"),
+                     method(hooks, "perfLines"), method(hooks, "colorOsPerfRoom"),
+                     method(hooks, "colorOsPerfSize"), method(hooks, "perfLineSpacing")))
+limits = "\n".join(re.findall(r"private static final float PERF_MIN_\w+ = [^;]+;", hooks))
 harness = r'''
 package io.github.yixing233.hyperduo;
 
@@ -60,10 +63,27 @@ public final class ColorOsPowerTest {
         static int sBatteryTempC = TEMP_UNKNOWN;
     }
     static class TrioAppearance {
+        boolean capsule;
+        int outTypeSize=14;
+        float glyph=1f, readout=1f;
+        float glyphFit(){return glyph;}
+        float perfFit(){return readout;}
+        int perfTypeWeight(){return 700;}
         boolean perfPower = true;
         boolean perfTemp;
         boolean perfTempChargingOnly;
         boolean perfAnywhere() { return perfPower || perfTemp; }
+    }
+    @LIMITS@
+    static float perfLineHeight(float size, int weight) {return size*1.25f;}
+    static class Paint {
+        static class FontMetrics {float ascent, descent;}
+        final FontMetrics metrics=new FontMetrics();
+        FontMetrics getFontMetrics(){return metrics;}
+    }
+    static class TextView {
+        final Paint paint=new Paint();
+        Paint getPaint(){return paint;}
     }
     static final char PERF_BREAK = @SEPARATOR@;
 
@@ -92,7 +112,45 @@ public final class ColorOsPowerTest {
         if (!value) throw new AssertionError(message);
     }
 
+    static void checkReadouts() {
+        TrioAppearance a=new TrioAppearance();
+        TextView view=new TextView();
+        String pair="6.1W\n23°C";
+        for(float density:new float[]{2f, 3.5f, 4f}) {
+            int normal=Math.round(20*density);
+            check(colorOsPerfRoom(density,normal-8)==normal-8,"short rows still constrain line spacing");
+            check(colorOsPerfSize("23°C",a,density)==14*density,"single temperature keeps base size");
+            for(boolean capsule:new boolean[]{false,true}) {
+                a.capsule=capsule;
+                for(float glyph:new float[]{0.6f,1f,1.1f,1.5f,3f}) {
+                    a.glyph=glyph;
+                    float size=colorOsPerfSize(pair,a,density);
+                    float line=perfLineHeight(size,700);
+                    view.paint.metrics.descent=line;
+                    float spacing=perfLineSpacing(view,pair,normal);
+                    check(line*(1+spacing)<=normal+0.01f,"pair fits normal icon row at 100%");
+                    if(!capsule && glyph==1.1f)
+                        check(Math.abs(line-11*density)<0.01f,"enlarged ring scale is applied once");
+                    for(int height:new int[]{0,normal,normal+30,2*normal,4*normal}) {
+                        int room=colorOsPerfRoom(density,height);
+                        check(room==normal && perfLineSpacing(view,pair,room)==spacing,
+                              "first frame, status bar, keyguard and both panels share leading");
+                        check(perfLineSpacing(view,"6.1W",room)==1f,"single line uses native leading");
+                    }
+                    for(float scale:new float[]{0.6f,1.5f}) {
+                        a.readout=scale;
+                        check(Math.abs(colorOsPerfSize(pair,a,density)-size*scale)<0.001f,
+                                "readout adjustment remains independent");
+                        check(colorOsPerfSize("6.1W",a,density)==14*density*scale,"single power scales once");
+                    }
+                    a.readout=1f;
+                }
+            }
+        }
+    }
+
     public static void main(String[] args) {
+        checkReadouts();
         String firmware = "OnePlus/PJZ110/OP5D0DL1:17/CP2A.260605.016/V.487427a-2227f32-224bc4c:user/release-keys";
         // User's raw Binder result: low word fffffe10, high word ffffffff = -496 mA.
         int current = ColorOsPolicy.batteryCurrentMicroAmps(firmware, -496);
@@ -347,7 +405,7 @@ public final class ColorOsPowerTest {
     }
 }
 '''
-harness = harness.replace("@SEPARATOR@", separator.group(1)).replace("@METHODS@", methods)
+harness = harness.replace("@LIMITS@", limits).replace("@SEPARATOR@", separator.group(1)).replace("@METHODS@", methods)
 with tempfile.TemporaryDirectory(prefix="colorduo-power-") as directory:
     # Independent Android/service fixtures for the production AIDL reflection adapter.
     fixtures = {

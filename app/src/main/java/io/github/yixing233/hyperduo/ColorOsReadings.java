@@ -16,7 +16,6 @@ import android.widget.TextView;
 /** Mounts upstream's out-of-ring readings in ColorOS's native system-icons row. */
 final class ColorOsReadings extends ViewGroup {
     private final TrioState state;
-    private final View glyphHost;
     private final Signal signal;
     private final TrioHooks.PerfLabel perf;
     private final TrioHooks.OutTypeLabel type;
@@ -28,10 +27,9 @@ final class ColorOsReadings extends ViewGroup {
 
     boolean hasVisibleRadioNotice() { return radioNotice && radioNoticeVisible; }
 
-    ColorOsReadings(Context context, TrioState state, View glyphHost) {
+    ColorOsReadings(Context context, TrioState state) {
         super(context);
         this.state = state;
-        this.glyphHost = glyphHost;
         signal = new Signal(context);
         perf = new TrioHooks.PerfLabel(context);
         type = new TrioHooks.OutTypeLabel(context);
@@ -69,7 +67,8 @@ final class ColorOsReadings extends ViewGroup {
         String performance = TrioHooks.perfText(appearance);
         if (!performance.contentEquals(perf.getText())) perf.setText(performance);
         perf.setVisibility(performance.isEmpty() ? GONE : VISIBLE);
-        float size = TrioHooks.perfTextSize(performance, this, glyphHost);
+        float density = getResources().getDisplayMetrics().density;
+        float size = TrioHooks.colorOsPerfSize(performance, appearance, density);
         if (perf.getTextSize() != size) perf.setTextSize(TypedValue.COMPLEX_UNIT_PX, size);
         int generation = TrioRenderer.fontGeneration();
         if (perf.weight != appearance.perfTypeWeight() || perf.fontGeneration != generation) {
@@ -77,7 +76,8 @@ final class ColorOsReadings extends ViewGroup {
             perf.weight = appearance.perfTypeWeight();
             perf.fontGeneration = generation;
         }
-        float spacing=TrioHooks.perfLineSpacing(perf,performance,this);
+        int room = TrioHooks.colorOsPerfRoom(density, getHeight());
+        float spacing = TrioHooks.perfLineSpacing(perf, performance, room);
         if(perf.getLineSpacingMultiplier()!=spacing)perf.setLineSpacing(0f,spacing);
 
         radioNotice = appearance.foldsMobile() && DuoPolicy.hasNotice(state.mobileService);
@@ -87,7 +87,7 @@ final class ColorOsReadings extends ViewGroup {
             TrioHooks.applyOutTypeText(type, network, appearance.typeSuffixScale);
         }
         type.setVisibility((radioNotice || appearance.typeOutOfRing) && !network.isEmpty() ? VISIBLE : GONE);
-        size = appearance.outTypeSize * getResources().getDisplayMetrics().density;
+        size = appearance.outTypeSize * density;
         if (type.getTextSize() != size) type.setTextSize(TypedValue.COMPLEX_UNIT_PX, size);
         if (type.appliedWeight != appearance.typeWeight || type.fontGeneration != generation) {
             TrioRenderer.styleTextView(type, appearance.typeWeight);
