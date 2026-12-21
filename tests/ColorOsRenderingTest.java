@@ -25,6 +25,8 @@ public final class ColorOsRenderingTest {
         final List<Integer> arcColors = new ArrayList<>();
         final List<Integer> textColors = new ArrayList<>();
         final List<String> texts = new ArrayList<>();
+        final List<Float> textSizes = new ArrayList<>();
+        final List<Boolean> textBold = new ArrayList<>();
         final List<java.awt.geom.Rectangle2D> textBounds = new ArrayList<>();
         final List<java.awt.geom.Rectangle2D> wifiArcBounds = new ArrayList<>();
         final List<java.awt.Shape> wifiArcInk = new ArrayList<>();
@@ -72,6 +74,8 @@ public final class ColorOsRenderingTest {
         }
         @Override public void drawText(String text, float x, float y, Paint paint) {
             texts.add(text);
+            textSizes.add(paint.getTextSize());
+            textBold.add(paint.font().isBold());
             java.awt.geom.Point2D unit=graphics.getTransform().deltaTransform(new java.awt.geom.Point2D.Float(1,0),null);
             textUnitScales.add((float)Math.hypot(unit.getX(),unit.getY()));
             textColors.add(paint.getColor());
@@ -146,6 +150,7 @@ public final class ColorOsRenderingTest {
         readableDefaults();
         percentageSlider();
         memoryRendering();
+        independentMemoryText();
         wifiTypeHandoff();
         pausedGrayscale();
         stackedSimRows();
@@ -540,7 +545,11 @@ public final class ColorOsRenderingTest {
         settings.ringZones=Prefs.decodeLayout(part+"|||");
         settings.showValue=settings.showBolt=true;
         settings.chargingShowsValue=false;
-        settings.valueSize=valueSize;settings.valueWeight=valueWeight;
+        if (part == Prefs.PART_MEMORY) {
+            settings.memorySize=valueSize; settings.memoryWeight=valueWeight;
+        } else {
+            settings.valueSize=valueSize; settings.valueWeight=valueWeight;
+        }
         settings.boltScale=boltScale;
         TrioState state=new TrioState();state.level=64;
         state.charging=part==Prefs.PART_BOLT;
@@ -568,7 +577,7 @@ public final class ColorOsRenderingTest {
             check(memory<TrioGeometry.TEXT_GAP_WIDTH_DEG,
                     "the RAM reading measures its own ink instead of the fixed text notch: "+memory);
             check(renderedOpening(Prefs.PART_MEMORY,36,700,100)>memory,
-                    "the RAM opening grows with the shared percentage font size");
+                    "the RAM opening grows with its own font size");
             check(renderedOpening(Prefs.PART_BOLT,36,700,60)<bolt
                     && renderedOpening(Prefs.PART_BOLT,36,700,160)>bolt,"bolt scale immediately changes the arc endpoints");
             for(int zone:new int[]{0,2}) for(int part:new int[]{Prefs.PART_VALUE,Prefs.PART_BOLT,Prefs.PART_CLOCK,Prefs.PART_TYPE})
@@ -1061,6 +1070,48 @@ public final class ColorOsRenderingTest {
         }
     }
 
+    private static void independentMemoryText() {
+        int saved = TrioState.sMemoryPercent;
+        try {
+            TrioState.sMemoryPercent = 68;
+            TrioState state = new TrioState();
+            state.level = 88;
+            for (int shape = 0; shape < 4; shape++) {
+                TrioSettings s = TrioSettings.defaults();
+                s.trioStyle = shape < 2 ? Prefs.STYLE_RING : Prefs.STYLE_CAPSULE;
+                s.splitMode = shape == 1 ? 1 : 0;
+                s.capsuleColumns = shape == 3 ? 3 : 2;
+                s.ringZones = Prefs.decodeLayout(shape == 3 ? "|3||1|10" : shape == 2 ? "|3||10" : "10|3||");
+                s.valueSize = 24; s.valueWeight = 800;
+                s.memorySize = 16; s.memoryWeight = 200;
+                float battery, ram;
+                try (Frame f = new Frame()) {
+                    TrioRenderer.drawState(f, 480, 400, state, s);
+                    int m = f.texts.indexOf("68%"), b = f.texts.indexOf("88");
+                    check(m >= 0 && b >= 0, "both readings visible " + shape + f.texts);
+                    check(!f.textBold.get(m) && f.textBold.get(b), "separate initial weights");
+                    battery = f.textSizes.get(b);
+                    ram = f.textSizes.get(m);
+                }
+                s.memorySize = 26; s.memoryWeight = 900;
+                try (Frame f = new Frame()) {
+                    TrioRenderer.drawState(f, 480, 400, state, s);
+                    int m = f.texts.indexOf("68%"), b = f.texts.indexOf("88");
+                    check(f.textSizes.get(b) == battery && f.textBold.get(b), "memory edit leaves battery unchanged");
+                    check(f.textSizes.get(m) > ram && f.textBold.get(m), "memory edit changes its own ink " + shape);
+                    ram = f.textSizes.get(m);
+                }
+                s.valueSize = 16; s.valueWeight = 100;
+                try (Frame f = new Frame()) {
+                    TrioRenderer.drawState(f, 480, 400, state, s);
+                    int m = f.texts.indexOf("68%"), b = f.texts.indexOf("88");
+                    check(f.textSizes.get(m) == ram && f.textBold.get(m), "battery edit leaves memory unchanged");
+                    check(f.textSizes.get(b) < battery && !f.textBold.get(b), "battery edit changes its own ink");
+                }
+            }
+        } finally { TrioState.sMemoryPercent = saved; }
+    }
+
     private static void memoryRendering() {
         int saved = TrioState.sMemoryPercent;
         try {
@@ -1093,18 +1144,18 @@ public final class ColorOsRenderingTest {
                 }
                 if (shape == 0 && zone != 1) {
                     TrioState.sMemoryPercent = 100;
-                    int maximum = TrioRenderer.maxValueSize(TrioAppearance.of(settings));
+                    int maximum = TrioRenderer.maxMemorySize(TrioAppearance.of(settings));
                     check(maximum < Prefs.MAX_RING_VALUE_SIZE, "RAM-only layout removes the inactive font-size range");
-                    settings.valueSize = maximum - 1;
+                    settings.memorySize = maximum - 1;
                     float before;
                     try (Frame frame = new Frame()) {
                         TrioRenderer.drawState(frame, 480, 400, state, settings);
                         before = frame.textSize;
                     }
-                    settings.valueSize = maximum;
+                    settings.memorySize = maximum;
                     try (Frame frame = new Frame()) {
                         TrioRenderer.drawState(frame, 480, 400, state, settings);
-                        check(frame.textSize > before + 0.1f, "last shared font-size step still enlarges RAM");
+                        check(frame.textSize > before + 0.1f, "last memory font-size step still enlarges RAM");
                     }
                 }
             }

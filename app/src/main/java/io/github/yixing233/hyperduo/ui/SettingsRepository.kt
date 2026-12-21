@@ -460,6 +460,8 @@ class SettingsRepository(context: Context) {
     fun setArcStroke(value: Int) = writeInt(Prefs.KEY_ARC_STROKE, value)
     fun setValueSize(value: Int) = writeInt(Prefs.KEY_VALUE_SIZE, value)
     fun setValueWeight(value: Int) = writeInt(Prefs.KEY_VALUE_WEIGHT, value)
+    fun setMemorySize(value: Int) = writeInt(Prefs.KEY_MEMORY_SIZE, value)
+    fun setMemoryWeight(value: Int) = writeInt(Prefs.KEY_MEMORY_WEIGHT, value)
     fun setClockSize(value: Int) = writeInt(Prefs.KEY_CLOCK_SIZE, value)
     fun setClockWeight(value: Int) = writeInt(Prefs.KEY_CLOCK_WEIGHT, value)
     fun setClockSeconds(value: Boolean) = writeBoolean(Prefs.KEY_CLOCK_SECONDS, value)

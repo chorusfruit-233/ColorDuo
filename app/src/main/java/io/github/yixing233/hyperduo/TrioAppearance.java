@@ -214,6 +214,8 @@ public final class TrioAppearance {
     public final int signalTrackAlpha;
     public final int valueSize;
     public final int valueWeight;
+    public final int memorySize;
+    public final int memoryWeight;
     /** Independent size and weight of the capsule or free-ring clock. */
     public final int clockSize;
     public final int clockWeight;
@@ -470,6 +472,8 @@ public final class TrioAppearance {
         signalTrackAlpha = c.signalTrackAlpha;
         valueSize = c.valueSize;
         valueWeight = c.valueWeight;
+        memorySize = c.memorySize;
+        memoryWeight = c.memoryWeight;
         clockSize = c.clockSize;
         clockWeight = c.clockWeight;
         clockSeconds = c.clockSeconds;

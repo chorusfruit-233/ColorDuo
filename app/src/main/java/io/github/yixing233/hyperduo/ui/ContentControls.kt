@@ -101,6 +101,7 @@ internal enum class ContentControl(val owner: TrioSettingsPart) {
     Power(TrioSettingsPart.Readouts),
     Temperature(TrioSettingsPart.Readouts),
     ChargingTemp(TrioSettingsPart.Readouts),
+    MemoryPosition(TrioSettingsPart.Memory),
     MemoryInterval(TrioSettingsPart.Memory),
     Clock(TrioSettingsPart.Clock),
     ClockSeconds(TrioSettingsPart.Clock),
@@ -274,6 +275,7 @@ internal fun ContentControlRow(
         ContentControl.SplitMode -> ContentChoice(settings.splitMode, R.string.split_mode_title, null, listOf(R.string.layout_classic, R.string.layout_split), master) { v -> update { it.setSplitMode(v) } }
         ContentControl.SplitLink -> ContentChoice(settings.splitLink, R.string.split_link_title, null, listOf(R.string.option_off, R.string.option_on), master) { v -> update { it.setSplitLink(v) } }
         ContentControl.SplitCap -> ContentChoice(settings.splitCap, R.string.split_cap_title, null, listOf(R.string.option_off, R.string.option_on), master) { v -> update { it.setSplitCap(v) } }
+        ContentControl.MemoryPosition -> RingPositionControl(TrioZones.Part.MEMORY, settings, update)
         ContentControl.MemoryInterval -> ContentChoice(listOf(3,5,10).indexOf(settings.memoryIntervalSeconds).coerceAtLeast(0),
             R.string.memory_interval_title,null,listOf(R.string.memory_interval_3,R.string.memory_interval_5,R.string.memory_interval_10),master) { v ->
             update { it.setMemoryIntervalSeconds(listOf(3,5,10)[v]) }

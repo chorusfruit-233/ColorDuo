@@ -300,19 +300,27 @@ public final class TrioRenderer {
         return false;
     }
 
-    /** Shared battery/RAM typography stops where its assigned ring slots stop growing. */
     public static int maxValueSize(TrioAppearance appearance) {
+        return maxNumberSize(appearance, Prefs.PART_VALUE);
+    }
+
+    public static int maxMemorySize(TrioAppearance appearance) {
+        return maxNumberSize(appearance, Prefs.PART_MEMORY);
+    }
+
+    // Each slider follows only its own slots, typeface weight and widest strings.
+    private static int maxNumberSize(TrioAppearance appearance, int target) {
         if (!appearance.ring) return appearance.capsule
                 ? Prefs.MAX_CAPSULE_VALUE_SIZE : Prefs.MAX_VALUE_SIZE;
         setFont(appearance.fontPath);
-        applyWeight(appearance.valueWeight);
+        applyWeight(readingWeight(appearance, target));
         int[] occupied = new int[3];
         for (int z = 0; z < occupied.length; z++) {
             if (appearance.ringZones[z].length > 0) occupied[z] = appearance.ringZones[z][0];
         }
         int maximum = 0;
         for (int z = 0; z < 3; z++) for (int part : appearance.ringZones[z]) {
-            if (part != Prefs.PART_VALUE && part != Prefs.PART_MEMORY) continue;
+            if (part != target) continue;
             final String wide = part == Prefs.PART_MEMORY ? "100%" : "100";
             final String pair = part == Prefs.PART_MEMORY ? "88%" : "88";
             maximum = Math.max(maximum, Prefs.MIN_VALUE_SIZE);
@@ -325,6 +333,24 @@ public final class TrioRenderer {
             }
         }
         return maximum == 0 ? Prefs.MAX_RING_VALUE_SIZE : maximum;
+    }
+
+    private static int readingWeight(TrioAppearance a, int part) {
+        return switch (part) {
+            case Prefs.PART_MEMORY -> a.memoryWeight;
+            case Prefs.PART_VALUE -> a.valueWeight;
+            case Prefs.PART_TYPE -> a.typeWeight;
+            default -> a.clockWeight;
+        };
+    }
+
+    private static int readingSize(TrioAppearance a, int part) {
+        return switch (part) {
+            case Prefs.PART_MEMORY -> a.memorySize;
+            case Prefs.PART_VALUE -> a.valueSize;
+            case Prefs.PART_TYPE -> a.typeSize;
+            default -> a.clockSize;
+        };
     }
 
     static void draw(Canvas canvas, View host, TrioState s) {
@@ -680,13 +706,8 @@ public final class TrioRenderer {
                         : part == Prefs.PART_MEMORY ? memoryText()
                         : TrioState.sClockText;
                 if (text != null && !text.isEmpty()) {
-                    final int weight = part == Prefs.PART_VALUE || part == Prefs.PART_MEMORY
-                            ? a.valueWeight
-                            : part == Prefs.PART_TYPE ? a.typeWeight : a.clockWeight;
-                    final float requested = part == Prefs.PART_VALUE || part == Prefs.PART_MEMORY
-                            ? a.valueSize
-                            : part == Prefs.PART_TYPE ? a.typeSize : a.clockSize;
-                    applyWeight(weight);
+                    final float requested = readingSize(a, part);
+                    applyWeight(readingWeight(a, part));
                     TEXT.setTextSize(requested);
                     // Type is fitted to the THIRD it sits in, not to the small
                     // placement box that positions a drawn figure (28/44/20 units).
@@ -750,10 +771,8 @@ public final class TrioRenderer {
                     :part==Prefs.PART_MEMORY?memoryText()
                     :part==Prefs.PART_TYPE?type:TrioState.sClockText;
             if(text==null || text.isEmpty()) return 0f;
-            applyWeight(part==Prefs.PART_VALUE || part==Prefs.PART_MEMORY
-                    ?a.valueWeight:part==Prefs.PART_TYPE?a.typeWeight:a.clockWeight);
-            final float requested=part==Prefs.PART_VALUE || part==Prefs.PART_MEMORY
-                    ?a.valueSize:part==Prefs.PART_TYPE?a.typeSize:a.clockSize;
+            applyWeight(readingWeight(a, part));
+            final float requested = readingSize(a, part);
             final int suffix=part==Prefs.PART_TYPE?a.typeSuffixScale:100;
             final float size=ringTextSize(text,requested,zone,a.ringStroke,suffix,ring.parts);
             reach=centredTextReach(text,size,suffix);
@@ -1535,10 +1554,8 @@ public final class TrioRenderer {
         String text = part == Prefs.PART_CLOCK ? TrioState.sClockText
                 : part == Prefs.PART_VALUE ? String.valueOf(level)
                 : part == Prefs.PART_MEMORY ? memoryText() : type;
-        int setting = part == Prefs.PART_CLOCK ? a.clockSize
-                : part == Prefs.PART_TYPE ? bodyTypeSize(a) : a.valueSize;
-        applyWeight(part == Prefs.PART_CLOCK ? a.clockWeight
-                : part == Prefs.PART_TYPE ? a.typeWeight : a.valueWeight);
+        int setting = part == Prefs.PART_TYPE ? bodyTypeSize(a) : readingSize(a, part);
+        applyWeight(readingWeight(a, part));
         float size = Math.min(setting * TrioGeometry.CAP_TEXT_SCALE, effectiveHeightLimit(-1, stroke));
         return measureType(text == null ? "" : text, size, part == Prefs.PART_TYPE ? a.typeSuffixScale : 100);
     }
@@ -1611,12 +1628,6 @@ public final class TrioRenderer {
     /**
      * The memory percentage, when a capsule cell carries it.
      *
-     * <p>Shares the percentage's own size and weight settings: it is the same kind of ink -
-     * a short run of digits - and giving it a third slider pair would ask the user to tune
-     * two numbers that are meant to look alike. The trailing {@code %} is what tells the two
-     * readings apart at a glance; without it a cell holding {@code 72} would be
-     * indistinguishable from the battery's own percentage.
-     *
      * <p>Nothing is drawn before the first sample: {@link TrioState#MEMORY_UNKNOWN} is a
      * real state (the ticker has not run yet, or {@code ActivityManager} refused), and
      * painting a placeholder would show a number the phone never reported.
@@ -1628,8 +1639,8 @@ public final class TrioRenderer {
         if (text.isEmpty()) {
             return;
         }
-        applyWeight(a.valueWeight);
-        final float size = capsuleTextSize(text, a.valueSize, stroke, widthLimit,
+        applyWeight(a.memoryWeight);
+        final float size = capsuleTextSize(text, a.memorySize, stroke, widthLimit,
                 100, effectiveHeightLimit(heightHint, stroke));
         TEXT.setTextSize(size);
         TEXT.setColor(fg);

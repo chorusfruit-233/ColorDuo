@@ -28,11 +28,29 @@ public final class StyleProfiles {
     // Freeze inherited values before the first edit, including capsule layout
     // switches that previously fell back to the ring when absent.
     public static synchronized boolean initialize(SharedPreferences prefs, float density) {
-        if (prefs.contains(INACTIVE + Prefs.KEY_TRIO_STYLE)) return true;
-        int other = active(prefs) == Prefs.STYLE_RING ? Prefs.STYLE_CAPSULE : Prefs.STYLE_RING;
+        boolean archived = prefs.contains(INACTIVE + Prefs.KEY_TRIO_STYLE);
         SharedPreferences.Editor editor = prefs.edit();
-        archive(editor, TrioSettings.from(prefs, density, other));
-        return editor.commit();
+        // Before 0.4.11 each style shared battery and memory typography. Freeze
+        // both copies before the first battery edit, including 0.4.10 archives.
+        boolean changed = seedMemory(prefs, editor, "");
+        if (archived) {
+            changed |= seedMemory(prefs, editor, INACTIVE);
+        } else {
+            int other = active(prefs) == Prefs.STYLE_RING ? Prefs.STYLE_CAPSULE : Prefs.STYLE_RING;
+            archive(editor, TrioSettings.from(prefs, density, other));
+            changed = true;
+        }
+        return !changed || editor.commit();
+    }
+
+    private static boolean seedMemory(SharedPreferences prefs, SharedPreferences.Editor editor, String prefix) {
+        boolean size = !prefs.contains(prefix + Prefs.KEY_MEMORY_SIZE);
+        boolean weight = !prefs.contains(prefix + Prefs.KEY_MEMORY_WEIGHT);
+        if (size) editor.putInt(prefix + Prefs.KEY_MEMORY_SIZE,
+                prefs.getInt(prefix + Prefs.KEY_VALUE_SIZE, Prefs.DEF_VALUE_SIZE));
+        if (weight) editor.putInt(prefix + Prefs.KEY_MEMORY_WEIGHT,
+                prefs.getInt(prefix + Prefs.KEY_VALUE_WEIGHT, Prefs.DEF_VALUE_WEIGHT));
+        return size || weight;
     }
 
     private static void archive(SharedPreferences.Editor editor, TrioSettings settings) {

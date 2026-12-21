@@ -695,15 +695,13 @@ internal fun FontSettingsRows(settings: TrioSettings, installingFont: Boolean,
  * is not a composable scope, and the only thing it needs is which arrangement is in force.
  */
 internal fun partsForPage(settings: TrioSettings): List<TrioSettingsPart> {
-    // Only the clock depends on the arrangement: the ring and the capsule both draw one, the
-    // rectangle has no slot for it. Read from the raw style rather than from TrioAppearance -
-    // that class is resolved by a composable, and this runs inside a LazyListScope.
+    // The clock and memory reading both need an assignable slot.
     val style = Prefs.normalizeTrioStyle(settings.trioStyle)
     val slotted = style == Prefs.STYLE_RING || style == Prefs.STYLE_CAPSULE
     return listOf(TrioSettingsPart.Appearance, TrioSettingsPart.Battery, TrioSettingsPart.Wifi,
         TrioSettingsPart.Mobile, TrioSettingsPart.Value, TrioSettingsPart.Bolt,
         TrioSettingsPart.Readouts) +
-        if (slotted) listOf(TrioSettingsPart.Clock) else emptyList()
+        if (slotted) listOf(TrioSettingsPart.Clock, TrioSettingsPart.Memory) else emptyList()
 }
 
 @Composable

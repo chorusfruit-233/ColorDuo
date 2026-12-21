@@ -162,6 +162,8 @@ public final class TrioSettings {
     public int valueSize;
     /** Numeric font weight of the value/type text, 100..900. */
     public int valueWeight;
+    public int memorySize;
+    public int memoryWeight;
     /**
      * Size and weight of the time in the capsule's left-hand slot. Independent of
      * {@link #valueSize}/{@link #valueWeight}: the two slots hold different
@@ -436,6 +438,8 @@ public final class TrioSettings {
         s.arcStroke = Prefs.DEF_ARC_STROKE;
         s.valueSize = Prefs.DEF_VALUE_SIZE;
         s.valueWeight = Prefs.DEF_VALUE_WEIGHT;
+        s.memorySize = Prefs.DEF_VALUE_SIZE;
+        s.memoryWeight = Prefs.DEF_VALUE_WEIGHT;
         s.clockSize = Prefs.DEF_CLOCK_SIZE;
         s.clockWeight = Prefs.DEF_CLOCK_WEIGHT;
         s.clockSeconds = Prefs.DEF_CLOCK_SECONDS;
@@ -666,6 +670,12 @@ public final class TrioSettings {
                 Prefs.MIN_VALUE_SIZE, Prefs.maxValueSize(s.trioStyle));
         s.valueWeight = Prefs.clamp(
                 p.getInt(Prefs.KEY_VALUE_WEIGHT, Prefs.DEF_VALUE_WEIGHT),
+                Prefs.MIN_VALUE_WEIGHT, Prefs.MAX_VALUE_WEIGHT);
+        s.memorySize = Prefs.clamp(
+                p.getInt(Prefs.KEY_MEMORY_SIZE, s.valueSize),
+                Prefs.MIN_VALUE_SIZE, Prefs.maxValueSize(s.trioStyle));
+        s.memoryWeight = Prefs.clamp(
+                p.getInt(Prefs.KEY_MEMORY_WEIGHT, s.valueWeight),
                 Prefs.MIN_VALUE_WEIGHT, Prefs.MAX_VALUE_WEIGHT);
         // The clock falls back to the value's OWN size and weight, not to the
         // constants: before these two keys existed the time was drawn at exactly
@@ -1105,6 +1115,8 @@ public final class TrioSettings {
         s.arcStroke = arcStroke;
         s.valueSize = valueSize;
         s.valueWeight = valueWeight;
+        s.memorySize = memorySize;
+        s.memoryWeight = memoryWeight;
         s.clockSize = clockSize;
         s.clockWeight = clockWeight;
         s.clockSeconds = clockSeconds;
@@ -1268,6 +1280,8 @@ public final class TrioSettings {
             case Prefs.KEY_ARC_STROKE: arcStroke = src.arcStroke; return true;
             case Prefs.KEY_VALUE_SIZE: valueSize = src.valueSize; return true;
             case Prefs.KEY_VALUE_WEIGHT: valueWeight = src.valueWeight; return true;
+            case Prefs.KEY_MEMORY_SIZE: memorySize = src.memorySize; return true;
+            case Prefs.KEY_MEMORY_WEIGHT: memoryWeight = src.memoryWeight; return true;
             case Prefs.KEY_CLOCK_SIZE: clockSize = src.clockSize; return true;
             case Prefs.KEY_CLOCK_WEIGHT: clockWeight = src.clockWeight; return true;
             case Prefs.KEY_CLOCK_SECONDS: clockSeconds = src.clockSeconds; return true;
@@ -1461,6 +1475,12 @@ public final class TrioSettings {
                 Prefs.MIN_VALUE_SIZE, Prefs.maxValueSize(s.trioStyle));
         s.valueWeight = Prefs.clamp(
                 bundle.getInt(Prefs.KEY_VALUE_WEIGHT, Prefs.DEF_VALUE_WEIGHT),
+                Prefs.MIN_VALUE_WEIGHT, Prefs.MAX_VALUE_WEIGHT);
+        s.memorySize = Prefs.clamp(
+                bundle.getInt(Prefs.KEY_MEMORY_SIZE, s.valueSize),
+                Prefs.MIN_VALUE_SIZE, Prefs.maxValueSize(s.trioStyle));
+        s.memoryWeight = Prefs.clamp(
+                bundle.getInt(Prefs.KEY_MEMORY_WEIGHT, s.valueWeight),
                 Prefs.MIN_VALUE_WEIGHT, Prefs.MAX_VALUE_WEIGHT);
         // Falls back to the value's own, as in from(SharedPreferences): a bundle
         // that predates these keys - or a sender that simply omits them - keeps the
@@ -1672,6 +1692,8 @@ public final class TrioSettings {
         b.putInt(Prefs.KEY_ARC_STROKE, arcStroke);
         b.putInt(Prefs.KEY_VALUE_SIZE, valueSize);
         b.putInt(Prefs.KEY_VALUE_WEIGHT, valueWeight);
+        b.putInt(Prefs.KEY_MEMORY_SIZE, memorySize);
+        b.putInt(Prefs.KEY_MEMORY_WEIGHT, memoryWeight);
         b.putInt(Prefs.KEY_CLOCK_SIZE, clockSize);
         b.putInt(Prefs.KEY_CLOCK_WEIGHT, clockWeight);
         b.putBoolean(Prefs.KEY_CLOCK_SECONDS, clockSeconds);
@@ -1864,6 +1886,8 @@ public final class TrioSettings {
                 && arcStroke == s.arcStroke
                 && valueSize == s.valueSize
                 && valueWeight == s.valueWeight
+                && memorySize == s.memorySize
+                && memoryWeight == s.memoryWeight
                 && clockSize == s.clockSize
                 && clockWeight == s.clockWeight
                 && clockSeconds == s.clockSeconds
@@ -2006,6 +2030,8 @@ public final class TrioSettings {
         h = h * 31 + perfScale;
         h = h * 31 + perfWeight;
         h = h * 31 + glyphScale;
+        h = h * 31 + memorySize;
+        h = h * 31 + memoryWeight;
         h = h * 31 + (perfTempChargingOnly ? 1 : 0);
         h = h * 31 + capsuleLeftDx;
         h = h * 31 + capsuleLeftDy;

@@ -81,6 +81,34 @@ public final class StyleProfilesTest {
         }
     }
 
+    private static void memoryTypography() {
+        Memory p = new Memory();
+        p.edit().putInt(Prefs.KEY_TRIO_STYLE, Prefs.STYLE_RING)
+                .putInt(Prefs.KEY_VALUE_SIZE, 32).putInt(Prefs.KEY_VALUE_WEIGHT, 400)
+                .putInt("inactive." + Prefs.KEY_TRIO_STYLE, Prefs.STYLE_CAPSULE)
+                .putInt("inactive." + Prefs.KEY_VALUE_SIZE, 40)
+                .putInt("inactive." + Prefs.KEY_VALUE_WEIGHT, 800).commit();
+        check(StyleProfiles.initialize(p, 3f), "0.4.10 typography upgrade");
+        p.edit().putInt(Prefs.KEY_VALUE_SIZE, 24).putInt(Prefs.KEY_VALUE_WEIGHT, 100).commit();
+        TrioSettings ring = TrioSettings.from(p, 3f);
+        check(ring.memorySize == 32 && ring.memoryWeight == 400, "battery edits leave inherited RAM alone");
+        StyleProfiles.select(p, 3f, Prefs.STYLE_CAPSULE);
+        TrioSettings cap = TrioSettings.from(p, 3f);
+        check(cap.memorySize == 40 && cap.memoryWeight == 800, "inactive RAM inherits its own style");
+        p.edit().putInt(Prefs.KEY_MEMORY_SIZE, 19).putInt(Prefs.KEY_MEMORY_WEIGHT, 300).commit();
+        StyleProfiles.initialize(p, 3f);
+        TrioSettings changed = TrioSettings.from(p, 3f);
+        check(changed.memorySize == 19 && changed.memoryWeight == 300 && changed.valueSize == 40
+                && changed.valueWeight == 800, "RAM edit survives restart without touching battery");
+        check(!cap.equals(changed) && changed.equals(changed.copy()), "typography change detection and copy");
+        checkTransport(changed, cap, new Memory());
+        check(cap.applyKeyFrom(changed, Prefs.KEY_MEMORY_SIZE) && cap.memoryWeight == 800 && !cap.equals(changed)
+                && cap.applyKeyFrom(changed, Prefs.KEY_MEMORY_WEIGHT) && cap.equals(changed), "single-key updates");
+        StyleProfiles.select(p, 3f, Prefs.STYLE_RING);
+        check(ring.equals(TrioSettings.from(p, 3f)), "ring preserved on return");
+        check(changed.equals(StyleProfiles.read(p, 3f, Prefs.STYLE_CAPSULE)), "capsule preview preserved");
+    }
+
     private static void previewFonts() throws Exception {
         var a = java.nio.file.Files.createTempFile("ring", ".ttf");
         var b = java.nio.file.Files.createTempFile("capsule", ".ttf");
@@ -100,6 +128,7 @@ public final class StyleProfilesTest {
 
     public static void main(String[] args) throws Exception {
         previewFonts();
+        memoryTypography();
         upgrade(Prefs.STYLE_RING, Prefs.STYLE_CAPSULE);
         upgrade(Prefs.STYLE_CAPSULE, Prefs.STYLE_RING);
         System.out.println("Style migration, edits, fonts, preview, restart and both transports passed");

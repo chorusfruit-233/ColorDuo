@@ -353,13 +353,28 @@ class LayoutControlsTest {
         assertTrue(size.enabled(a) && weight.enabled(a))
     }
 
-    @Test fun memoryEditorSharesTypographyWithoutMovingTheBattery() {
-        val s = TrioZones.withPiece(settings(), TrioZones.Zone.CENTRE.ordinal, TrioZones.Part.MEMORY)
-            .apply { showValue = false }
-        val a = TrioAppearance.of(s)
-        val rows = slidersForEditor(TrioSettingsPart.Memory, a)
-        assertEquals(setOf(R.string.value_size_title, R.string.value_weight_title), rows.map { it.titleRes(a) }.toSet())
-        assertTrue(rows.all { it.enabled(a) })
+    @Test fun memoryEditorIsReachableAndIndependentOfBattery() {
+        for (style in listOf(Prefs.STYLE_RING, Prefs.STYLE_CAPSULE)) {
+            val s = settings(style).apply {
+                showValue = false
+                valueSize = 40
+                valueWeight = 800
+                memorySize = 19
+                memoryWeight = 300
+            }
+            assertEquals(1, partsForPage(s).count { it == TrioSettingsPart.Memory })
+            assertEquals(TrioSettingsPart.Memory, TrioSettingsPart.of(TrioZones.Part.MEMORY))
+            assertEquals(listOf(ContentControl.MemoryPosition, ContentControl.MemoryInterval),
+                contentControlsFor(TrioSettingsPart.Memory, s))
+            val a = TrioAppearance.of(s)
+            val rows = slidersForEditor(TrioSettingsPart.Memory, a)
+            assertEquals(mapOf(R.string.memory_size_title to 19, R.string.memory_weight_title to 300),
+                rows.associate { it.titleRes(a) to it.read(s) })
+            assertTrue(rows.all { it.enabled(a) && it.part == TrioZones.Part.MEMORY })
+            val battery = slidersForEditor(TrioSettingsPart.Value, a)
+            assertEquals(40, battery.single { it.titleRes(a) == R.string.value_size_title }.read(s))
+            assertEquals(800, battery.single { it.titleRes(a) == R.string.value_weight_title }.read(s))
+        }
     }
 
     @Test fun signalOffsetsFollowActualSlotsAndRectangleFallbacks() {
