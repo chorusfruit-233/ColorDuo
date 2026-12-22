@@ -1240,6 +1240,22 @@ final class TrioGeometry {
         return CAP_DOT_PITCH * 1.5f + CAP_DOT_R + capDotClearance() + stroke * 0.5f;
     }
 
+    static float capDotRadius(TrioAppearance a) {
+        return CAP_DOT_R * a.dotScaleFactor() * a.signalIconScaleFactor();
+    }
+
+    static float capRowHalfWidth(TrioAppearance a) {
+        return CAP_DOT_PITCH * 1.5f * a.signalIconScaleFactor() + capDotRadius(a);
+    }
+
+    static float capSignalReach(float stroke, TrioAppearance a, int part) {
+        boolean pair = part == Prefs.PART_SIM_PAIR;
+        float half = pair ? capPairHalfWidth(a) : capRowHalfWidth(a);
+        float offset = (pair ? a.pairX : a.horizontalOffset(part)) - a.batteryDx;
+        // Keep equal battery halves while clearing the farther end of a shifted row.
+        return half + Math.abs(offset) + capDotClearance() + stroke * 0.5f;
+    }
+
     /**
      * The same at the default stroke, for the two places that have no stroke to
      * hand: the offline harness's own reporting and {@code buildCapsuleOutline}'s
@@ -1539,6 +1555,33 @@ final class TrioGeometry {
      */
     static float capOpeningWidth() {
         return capFlatRight() - capFlatLeft();
+    }
+
+    /** One continuous side shared by the static outline and the charging animation.
+     * Once the straight run is gone, trim along the arc instead of doubling back
+     * through the dots. Always retain at least the middle third of each end cap.
+     */
+    static final class CapsuleSide {
+        float tangent, direction, entry, exit, startY, endY, startAngle, sweep;
+
+        void set(boolean left, float topReach, float bottomReach) {
+            tangent = left ? capFlatLeft() : capFlatRight();
+            direction = left ? 1f : -1f;
+            startY = left ? CAP_BOTTOM : CAP_TOP;
+            endY = left ? CAP_TOP : CAP_BOTTOM;
+            float half = capOpeningWidth() / 2f;
+            float from = half - (left ? bottomReach : topReach);
+            float to = half - (left ? topReach : bottomReach);
+            entry = Math.max(0f, from);
+            exit = Math.max(0f, to);
+            float trimStart = trimAngle(from);
+            startAngle = (left ? 90f : 270f) + trimStart;
+            sweep = 180f - trimStart - trimAngle(to);
+        }
+
+        private static float trimAngle(float run) {
+            return run >= 0f ? 0f : Math.min(60f, (float) Math.toDegrees(-run / CAP_RADIUS));
+        }
     }
 
     /** The gap the two readings keep between each other. */

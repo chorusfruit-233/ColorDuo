@@ -64,9 +64,8 @@ public final class TrioSizing {
             }
         }
         if(a.capsule && a.signalDots()) {
-            float scale=a.signalIconScaleFactor();
-            float radius=TrioGeometry.CAP_DOT_R*a.dotScaleFactor()*scale;
-            float rx=TrioGeometry.CAP_DOT_PITCH*1.5f*scale+radius;
+            float radius=TrioGeometry.capDotRadius(a);
+            float rx=TrioGeometry.capRowHalfWidth(a);
             capMinX=Math.min(capMinX,TrioGeometry.capDotCx()-rx);capMaxX=Math.max(capMaxX,TrioGeometry.capDotCx()+rx);
             capMinY=Math.min(capMinY,TrioGeometry.capDotTopY()-radius);
             capMaxY=Math.max(capMaxY,TrioGeometry.capDotBottomY()+radius);

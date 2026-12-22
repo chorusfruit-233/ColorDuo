@@ -56,6 +56,7 @@ public final class TrioRenderer {
      * dot rows cut changes with the stroke and with the mobile switch.
      */
     private static final Path CAPSULE = new Path();
+    private static final TrioGeometry.CapsuleSide CAP_SIDE = new TrioGeometry.CapsuleSide();
     private static final RectF RECT_RECT = new RectF();
     /**
      * Scratch for the ink box {@link #textInkHeight} measures; never kept.
@@ -1386,39 +1387,14 @@ public final class TrioRenderer {
         return hint < 0f ? TrioGeometry.capTextMaxSize(stroke) : hint;
     }
 
-    /**
-     * The stadium outline, with a gap cut at the top and bottom centre where the
-     * dot rows cross it.
-     *
-     * <p>Two open subpaths, because that is what the shape is once the rows
-     * interrupt it: top-centre-right 閳?top-right run 閳?right cap 閳?
-     * bottom-right run 閳?bottom-centre-right, and its mirror. Each cap is two
-     * quarter-circle cubics, using the usual circle-to-Bezier constant.
-     *
-     * <p>With {@code reach} at zero the two subpaths meet on the centre line and
-     * the outline reads as continuous, which is the case when the rows are off.
-     */
-    /**
-     * How far the outline is cut back at one opening: the half-width of whatever that opening
-     * draws.
-     *
-     * <p>A dot row is fixed - four beads on their own pitch - but a reading is not: "73" and
-     * "100" and "5GA" are three different widths, and a gap cut for the widest of them would
-     * leave the line interrupted across half the capsule for the narrowest. So the reach is
-     * measured per frame from the piece that band actually holds, and zero when it holds
-     * nothing - in which case the outline closes, which is what an empty opening is.
-     *
-     * <p>This is the third term {@link TrioGeometry#capDotReach} documents: the stroke inks a
-     * semicircle of radius {@code stroke / 2} past its cut end, so the clearance has to be
-     * carried on top of the piece's own half-span.
-     */
+    /** Cut each band for the actual piece, including the stroke's rounded tips. */
     private static float openingReach(TrioAppearance.Capsule cap, TrioZones.Zone band,
                                       float stroke, int level, String type, TrioAppearance a, String wifiStandard) {
         if (cap == null) {
             return 0f;
         }
         if (cap.dotsIn(band)) {
-            return TrioGeometry.capDotReach(stroke);
+            return TrioGeometry.capSignalReach(stroke, a, cap.dotParts[band.ordinal()]);
         }
         // A cell that draws nothing. The LEFT cell is deliberately not routed here:
         // it has its own centre and its own dispatcher, because it is the one cell
@@ -1450,63 +1426,36 @@ public final class TrioRenderer {
         path.reset();
         if (level <= 0) return;
 
-        final float cx = TrioGeometry.capDotCx();
-        appendCapsuleSide(path, true, cx - bottomReach, cx - topReach, Math.min(level, 50) / 50f);
+        CAP_SIDE.set(true, topReach, bottomReach);
+        appendCapsuleSide(path, CAP_SIDE, Math.min(level, 50) / 50f);
         if (level > 50) {
-            appendCapsuleSide(path, false, cx + topReach, cx + bottomReach, (Math.min(level, 100) - 50) / 50f);
+            CAP_SIDE.set(false, topReach, bottomReach);
+            appendCapsuleSide(path, CAP_SIDE, (Math.min(level, 100) - 50) / 50f);
         }
     }
 
     /** Append one continuous contour so only its exposed ends receive the stroke's round cap. */
-    private static void appendCapsuleSide(Path path, boolean left, float startX, float endX, float fraction) {
-        final float top = TrioGeometry.CAP_TOP, bottom = TrioGeometry.CAP_BOTTOM;
+    private static void appendCapsuleSide(Path path, TrioGeometry.CapsuleSide side, float fraction) {
         final float radius = TrioGeometry.CAP_RADIUS;
-        final float tangentX = left ? TrioGeometry.CAP_LEFT + radius : TrioGeometry.capRight() - radius;
-        final float startY = left ? bottom : top;
-        final float endY = left ? top : bottom;
-        final float startAngle = left ? 90f : 270f;
-
-        // A wide opening on a short capsule can reverse either straight segment.
-        final float entryLength = Math.abs(tangentX - startX);
-        final float arcLength = (float) Math.PI * radius;
-        final float exitLength = Math.abs(endX - tangentX);
-        final float distance = fraction * (entryLength + arcLength + exitLength);
-
-        path.moveTo(startX, startY);
-        if (distance <= entryLength) {
-            path.lineTo(startX + Math.copySign(distance, tangentX - startX), startY);
-            return;
+        final float arcLength = (float) Math.toRadians(side.sweep) * radius;
+        final float distance = fraction * (side.entry + arcLength + side.exit);
+        final float direction = side.direction;
+        if (side.entry > 0f) {
+            path.moveTo(side.tangent + direction * side.entry, side.startY);
+            path.lineTo(side.tangent + direction * Math.max(0f, side.entry - distance), side.startY);
+            if (distance <= side.entry) return;
         }
-        path.lineTo(tangentX, startY);
-        ARC.set(tangentX - radius, top, tangentX + radius, bottom);
-        if (distance < entryLength + arcLength) {
-            path.arcTo(ARC, startAngle, 180f * (distance - entryLength) / arcLength);
-            return;
+        ARC.set(side.tangent - radius, TrioGeometry.CAP_TOP,
+                side.tangent + radius, TrioGeometry.CAP_BOTTOM);
+        float along = distance - side.entry;
+        path.arcTo(ARC, side.startAngle, side.sweep * Math.min(1f, along / arcLength), side.entry == 0f);
+        if (along > arcLength && side.exit > 0f) {
+            float run = fraction == 1f ? side.exit : along - arcLength;
+            path.lineTo(side.tangent + direction * run, side.endY);
         }
-        path.arcTo(ARC, startAngle, 180f);
-        final float tipX = fraction == 1f ? endX
-                : tangentX + Math.copySign(distance - (entryLength + arcLength), endX - tangentX);
-        path.lineTo(tipX, endY);
     }
 
-    /**
-     * The two four-dot rows, riding the outline's own centreline so a dot sits
-     * exactly in the gap it interrupts.
-     *
-     * <p>Unlit steps are drawn too, at {@code signalTrackAlpha}: the outline has a gap
-     * there, and leaving it empty would read as a break in the line rather than
-     * as an empty step.
-     */
-    /**
-     * The two openings' dot rows, each drawn only if its band holds one.
-     *
-     * <p>The two rows used to be drawn together, gated by the mobile switch alone. They are
-     * separate placements now - {@link TrioAppearance.Capsule#dotsIn} - so a capsule can draw
-     * SIM 1 above and nothing below, which is what a user who removed the bottom row asked
-     * for. The <b>outline's</b> gap is still cut at both openings while any row exists (see
-     * {@code buildCapsuleOutline}'s reach), because a stroke interrupted on one side only
-     * reads as damage rather than as a row between two segments.
-     */
+    /** Every placed row rides its own opening, including the unlit signal steps. */
     private static void drawCapsuleDots(Canvas c, int level, int[] slotLevels, boolean dual,
                                         float stroke, int fg, TrioAppearance a,
                                         TrioAppearance.Capsule cap, int dataSlot) {
@@ -1524,6 +1473,7 @@ public final class TrioRenderer {
         final int bottomActive = bottom < 0 ? 0 : Math.min(TrioGeometry.RECT_DOT_ROWS, bottom);
         final float topY = TrioGeometry.capDotTopY();
         final float bottomY = TrioGeometry.capDotBottomY();
+        final float radius = TrioGeometry.capDotRadius(a);
         final float iconScale=a.signalIconScaleFactor();
         final float first = TrioGeometry.capDotCx() - TrioGeometry.CAP_DOT_PITCH * iconScale * 1.5f;
         FILL.setStyle(Paint.Style.FILL);
@@ -1532,11 +1482,11 @@ public final class TrioRenderer {
             final float x = first + i * TrioGeometry.CAP_DOT_PITCH * iconScale;
             if (topRow && !topPair) {
                 FILL.setColor(i < topActive ? fg : inactive);
-                c.drawCircle(x+a.horizontalOffset(cap==null?Prefs.PART_MOBILE:cap.dotParts[TrioZones.Zone.TOP.ordinal()]), topY+a.verticalOffset(cap==null?Prefs.PART_MOBILE:cap.dotParts[TrioZones.Zone.TOP.ordinal()]), TrioGeometry.CAP_DOT_R*a.dotScaleFactor()*iconScale, FILL);
+                c.drawCircle(x+a.horizontalOffset(cap==null?Prefs.PART_MOBILE:cap.dotParts[TrioZones.Zone.TOP.ordinal()]), topY+a.verticalOffset(cap==null?Prefs.PART_MOBILE:cap.dotParts[TrioZones.Zone.TOP.ordinal()]), radius, FILL);
             }
             if (bottomRow && !bottomPair) {
                 FILL.setColor(i < bottomActive ? fg : inactive);
-                c.drawCircle(x+a.horizontalOffset(cap==null?Prefs.PART_MOBILE:cap.dotParts[TrioZones.Zone.BOTTOM.ordinal()]), bottomY+a.verticalOffset(cap==null?Prefs.PART_MOBILE:cap.dotParts[TrioZones.Zone.BOTTOM.ordinal()]), TrioGeometry.CAP_DOT_R*a.dotScaleFactor()*iconScale, FILL);
+                c.drawCircle(x+a.horizontalOffset(cap==null?Prefs.PART_MOBILE:cap.dotParts[TrioZones.Zone.BOTTOM.ordinal()]), bottomY+a.verticalOffset(cap==null?Prefs.PART_MOBILE:cap.dotParts[TrioZones.Zone.BOTTOM.ordinal()]), radius, FILL);
             }
         }
         if (topRow && topPair) drawSimPairCapsule(c, slotLevels, true, fg, a);

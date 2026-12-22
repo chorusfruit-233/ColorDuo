@@ -147,7 +147,26 @@ public class ChargeFlowTest {
    check(awake.bitmapCalls==1,"waking resumes the existing enabled charging animation");
   }
  }
+ static void trimmedCapsuleFlow() {
+  TrioSettings s=TrioSettings.defaults();
+  s.trioStyle=Prefs.STYLE_CAPSULE;s.capsuleLength=Prefs.MIN_CAPSULE_LENGTH;
+  s.chargeFlow=true;s.chargeFlowWidth=100;s.chargeFlowGradient=0;
+  TrioAppearance a=TrioAppearance.of(s);
+  TrioGeometry.setCapsuleLength(s.capsuleLength);
+  try {
+   for(int level:new int[]{1,50,64,100}) {
+    Frame moving=new Frame(),fixed=new Frame();
+    // Top cuts into both arcs, bottom still has straight segments.
+    TrioRenderer.drawChargeFlowMask(fixed,level,a,49f,18f,0,0);
+    TrioRenderer.drawChargeFlow(moving,level,GREEN,a,.5f,49f,18f,0,0);
+    check(ink(moving)>0,"flow follows a trimmed capsule");
+    confined(moving,fixed);
+    confined(fixed,moving);
+   }
+  } finally {TrioGeometry.setCapsuleLength(Prefs.DEF_CAPSULE_LENGTH);}
+ }
  public static void main(String[] args)throws Exception {
+  trimmedCapsuleFlow();
   sleepingSurfaceUsesStaticCharge();
   trackDoesNotEnterFlowMask();
   roundedCapCoverage();

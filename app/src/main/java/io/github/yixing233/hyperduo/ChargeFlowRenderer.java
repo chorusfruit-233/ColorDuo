@@ -86,14 +86,15 @@ final class ChargeFlowRenderer {
     private static Route route(TrioAppearance a,float p0,float p1,float sweep,float start) {
         Route r=new Route();
         if(a.capsule) {
-            float left=TrioGeometry.CAP_LEFT,right=TrioGeometry.capRight(),radius=TrioGeometry.CAP_RADIUS;
-            float top=TrioGeometry.CAP_TOP,bottom=TrioGeometry.CAP_BOTTOM,cx=(left+right)/2,cy=(top+bottom)/2;
-            r.line(cx-p1,bottom,left+radius,bottom);
-            r.arc(left+radius,cy,radius,radius,90,180);
-            r.line(left+radius,top,cx-p0,top);
-            r.line(cx+p0,top,right-radius,top);
-            r.arc(right-radius,cy,radius,radius,270,180);
-            r.line(right-radius,bottom,cx+p1,bottom);
+            TrioGeometry.CapsuleSide side = new TrioGeometry.CapsuleSide();
+            float radius = TrioGeometry.CAP_RADIUS, cy = TrioGeometry.CAP_TOP + radius;
+            for (int i = 0; i < 2; i++) {
+                side.set(i == 0, p0, p1);
+                float x = side.tangent, direction = side.direction;
+                r.line(x + direction * side.entry, side.startY, x, side.startY);
+                r.arc(x, cy, radius, radius, side.startAngle, side.sweep);
+                r.line(x, side.endY, x + direction * side.exit, side.endY);
+            }
         } else if(a.ring&&a.splitMode==1) {
             TrioGeometry.SplitRing split=TrioGeometry.splitRing(a);
             for(int side=0;side<2;side++)for(int n=1;n<=TrioGeometry.SplitRing.STEPS;n++) {

@@ -146,6 +146,7 @@ public final class ColorOsRenderingTest {
         wifiStandardManualOffsets();
         wifiStandardFallbackBounds();
         fullCapsule();
+        capsuleSignalClearance();
         clockHandoff();
         readableDefaults();
         percentageSlider();
@@ -986,9 +987,15 @@ public final class ColorOsRenderingTest {
                             }
                             if (level >= 50) {
                                 float tangent = TrioGeometry.CAP_LEFT + TrioGeometry.CAP_RADIUS;
-                                check(capsuleAlpha(image, transform, tangent, bottom) == lit &&
-                                                capsuleAlpha(image, transform, tangent, top) == lit,
-                                        "straight and curved portions meet at a single stroke opacity");
+                                // Short capsules trim past the tangent instead of reversing the line.
+                                float trim = Math.max(0f, reach - (cx - tangent));
+                                float r = TrioGeometry.CAP_RADIUS;
+                                float x = tangent - r * (float) Math.sin(trim / r);
+                                float dy = r * (1f - (float) Math.cos(trim / r));
+                                check(capsuleAlpha(image, transform, bottomDots ? x : tangent,
+                                                bottomDots ? bottom - dy : bottom) == lit &&
+                                                capsuleAlpha(image, transform, x, top + dy) == lit,
+                                        "straight join or trimmed arc endpoint has a single stroke opacity");
                             }
                             if (level == 64 && length == 0 && bottomDots) {
                                 // The reported frame ends on the upper-right arc. Sample ahead of
@@ -1005,6 +1012,61 @@ public final class ColorOsRenderingTest {
                 }
             }
         }
+    }
+
+    private static void capsuleSignalClearance() {
+        TrioState state = new TrioState();
+        state.level = 100;
+        state.sims = 2;
+        state.slotLevels = new int[]{2, 4};
+        state.mobileService = DuoPolicy.Radio.AVAILABLE;
+        state.useTint = true;
+        state.tintColor = 0xffffffff;
+        TrioSettings s = TrioSettings.defaults();
+        s.trioStyle = Prefs.STYLE_CAPSULE;
+        s.showMobile = s.showSim1 = s.showSim2 = true;
+        s.signalMode = Prefs.SIGNAL_IN_RING;
+        s.ringZones = Prefs.decodeLayout("7|3|8|1|10");
+        s.capsuleColumns = 3;
+        s.ringStroke = Prefs.MAX_RING_STROKE;
+        s.trackAlpha = 0;
+        for (int length : new int[]{-30, 0, 60}) for (int scale : new int[]{50, 100, 130, 150, 200}) {
+            s.capsuleLength = length;
+            s.signalIconScale = scale;
+            s.dotScale = 110;
+            s.sim1Dx = 3;
+            s.sim2Dx = -2;
+            TrioAppearance a = TrioAppearance.of(s);
+            BufferedImage image = new BufferedImage(920, 400, BufferedImage.TYPE_INT_ARGB);
+            float[] tr = new float[3];
+            TrioSizing.transform(image.getWidth(), image.getHeight(), a, 4f, tr);
+            try (Frame frame = new Frame(image.createGraphics())) {
+                TrioRenderer.drawSizedState(frame, image.getWidth(), image.getHeight(), state, s, 4f, true);
+                check(frame.circles.size() == 8, "two separate rows of four dots");
+                for (int row = 0; row < 2; row++) {
+                    float[] outer = designDot(frame.circles.get(row == 0 ? 6 : 1), tr);
+                    float dir = row == 0 ? 1 : -1;
+                    float edge = outer[0] + dir * outer[2];
+                    check(capsuleAlpha(image, tr, edge + dir * 2, outer[1]) == 0,
+                            "clear border beside enlarged dot, length=" + length + ", scale=" + scale);
+                    if (Math.abs(edge - TrioGeometry.capDotCx()) + 10 < TrioGeometry.capOpeningWidth() / 2) {
+                        check(capsuleAlpha(image, tr, edge + dir * 7, outer[1]) > 0,
+                                "straight line follows reduced and enlarged signal rows");
+                    }
+                }
+                check(capsuleAlpha(image, tr, TrioGeometry.CAP_LEFT, 30.5f) > 0 &&
+                        capsuleAlpha(image, tr, TrioGeometry.capRight(), 30.5f) > 0,
+                        "both battery caps remain visible");
+            }
+        }
+        s.pairPitch = 140;
+        s.pairX = -5;
+        s.batteryDx = 3;
+        TrioAppearance a = TrioAppearance.of(s);
+        float stroke = s.ringStroke * TrioGeometry.CAP_STROKE_RATIO;
+        float pairReach = TrioGeometry.capSignalReach(stroke, a, Prefs.PART_SIM_PAIR);
+        check(Math.abs(pairReach - ((18 * 1.4f + 4 * 1.1f) * 2 + 8 +
+                TrioGeometry.capDotClearance() + stroke / 2)) < .001f, "stacked signal pitch and relative offset");
     }
 
     private static int capsuleAlpha(BufferedImage image, float[] transform, float x, float y) {

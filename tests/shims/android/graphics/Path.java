@@ -29,8 +29,12 @@ public class Path {
     public void lineTo(float x, float y) { delegate.lineTo(x, y); }
 
     public void arcTo(RectF oval, float startAngle, float sweepAngle) {
+        arcTo(oval, startAngle, sweepAngle, false);
+    }
+
+    public void arcTo(RectF oval, float startAngle, float sweepAngle, boolean forceMoveTo) {
         delegate.append(new Arc2D.Float(oval.left, oval.top, oval.width(), oval.height(),
-                -startAngle, -sweepAngle, Arc2D.OPEN), true);
+                -startAngle, -sweepAngle, Arc2D.OPEN), !forceMoveTo);
     }
 
     public void quadTo(float x1, float y1, float x2, float y2) { delegate.quadTo(x1, y1, x2, y2); }

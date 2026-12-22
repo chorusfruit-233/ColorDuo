@@ -370,7 +370,7 @@ public final class TrioZones {
         // different figures: four beads at CAP_DOT_PITCH cover about 40 units, while the flat
         // run they sit on is 79. Outlining the run - which is what this did - draws a box more
         // than twice the width of the dots it is meant to name.
-        final float rowHalf = TrioGeometry.CAP_DOT_PITCH * 1.5f + TrioGeometry.CAP_DOT_R;
+        final float rowHalf = TrioGeometry.capRowHalfWidth(a);
         final float centre = TrioGeometry.capDotCx();
         // A small margin so the guide reads as a box around the row rather than as a tight
         // hull of it, but far less than the gap to the next bead pitch.
@@ -382,7 +382,7 @@ public final class TrioZones {
         // line would cover the upper half of the dots and miss the lower one, which reads as
         // the box being offset rather than as a box around the row.
         final boolean top = zone == Zone.TOP;
-        final float reach = stroke * 0.5f + TrioGeometry.CAP_DOT_R + pad;
+        final float reach = stroke * 0.5f + TrioGeometry.capDotRadius(a) + pad;
         final float line = top ? TrioGeometry.CAP_TOP : TrioGeometry.CAP_BOTTOM;
         final float outer = top ? line - reach : line + reach;
         final float inner = top ? line + reach : line - reach;

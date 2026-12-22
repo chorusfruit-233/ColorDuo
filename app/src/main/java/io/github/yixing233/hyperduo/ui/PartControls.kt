@@ -708,7 +708,8 @@ private fun buildGeometrySliders(): List<SliderSpec> {
             read = { it.signalIconScale },
             write = { r, v -> r.setSignalIconScale(v) },
             titleRes = { R.string.signal_icon_scale_title },
-            summaryRes = { R.string.signal_icon_scale_summary },
+            summaryRes = { if (it.capsule) R.string.capsule_signal_scale_summary
+                else R.string.signal_icon_scale_summary },
             enabled = { it.glyph && it.slotted },
             hints = { a ->
                 listOf(a.glyph to R.string.master_title)
