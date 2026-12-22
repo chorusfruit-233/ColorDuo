@@ -3990,13 +3990,9 @@ final class TrioHooks {
                 && TrioState.sBatteryTempC != TrioState.TEMP_UNKNOWN
                 && (!a.perfTempChargingOnly || TrioState.sChargingAttached);
         if (tempWanted) {
-            if (text.length() > 0) {
-                // One reading per line: the pair stacks instead of running on,
-                // so the view never grows a second reading wide. With only the
-                // temperature on there is nothing to break from and the view
-                // stays one line tall.
-                text.append(PERF_BREAK);
-            }
+            // Keep the temperature in its usual second line while a charging
+            // sample is pending. Do not invent a wattage or enlarge the label.
+            if (a.perfPower && TrioState.sChargingAttached) text.append(PERF_BREAK);
             // Written as a unicode escape so this file stays ASCII: the degree
             // sign is the one character in the readout that no keyboard on the
             // build machine is guaranteed to produce.

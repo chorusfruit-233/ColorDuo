@@ -73,6 +73,8 @@ public class BatteryDemandTest {
   Handler.advance(3000);check(c.battery.calls==reads,"temperature-only sampling skips power IPC");
   c.power.interactive=false;c.send(Intent.ACTION_SCREEN_OFF);Handler.advance(0);status=ColorOsHooks.statuses;
   check(Handler.tasks.isEmpty(),"screen off removes periodic sampler callbacks");
+  BatteryPresence.onChargerReady();Handler.advance(0);
+  check(c.battery.calls==reads && ColorOsHooks.statuses==status,"late charger reply cannot wake a sleeping sampler");
   Handler.advance(60000);check(ColorOsHooks.statuses==status&&c.battery.calls==reads,"screen off does not poll");
   c.power.interactive=true;c.send(Intent.ACTION_SCREEN_ON);Handler.advance(0);
   check(ColorOsHooks.statuses==status+1,"waking samples charging state immediately");
@@ -174,8 +176,8 @@ public class BatteryDemandTest {
   Handler.advance(0);
   check(shownPower().isEmpty()&&c.battery.calls==reads+1,"unlocking an already lit screen clears zero and requests a fresh reading");
   c.battery.current=750000;
-  Handler.advance(3000);
-  check(shownPower().equals("3.0W"),"valid power returns on the first fresh nonzero sample after unlock");
+  BatteryPresence.onChargerReady();
+  check(shownPower().equals("3.0W"),"HAL recovery refreshes power without waiting for a poll after unlock");
 
   ColorOsHooks.aod=true;
   PowerSampling.changed();

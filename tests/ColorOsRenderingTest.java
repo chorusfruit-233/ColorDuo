@@ -151,6 +151,7 @@ public final class ColorOsRenderingTest {
         percentageSlider();
         memoryRendering();
         independentMemoryText();
+        memorySliderRange();
         wifiTypeHandoff();
         pausedGrayscale();
         stackedSimRows();
@@ -1068,6 +1069,55 @@ public final class ColorOsRenderingTest {
             check(TrioRenderer.drawsClock(state, TrioAppearance.of(settings)) == painted,
                     "native clock handoff matches the painted frame: " + scene);
         }
+    }
+
+    private static void memorySliderRange() {
+        int saved = TrioState.sMemoryPercent;
+        try {
+            TrioState state = new TrioState();
+            state.level = 64;
+            state.wifiLevel = 4;
+            state.wifiPresent = true;
+            TrioSettings s = TrioSettings.defaults();
+            s.trioStyle = Prefs.STYLE_CAPSULE;
+            s.capsuleColumns = 3;
+            s.ringZones = Prefs.decodeLayout("|3||1|10");
+            for (int weight : new int[]{100, 700, 900}) {
+                s.memoryWeight = weight;
+                int previous = 0;
+                for (int length : new int[]{Prefs.MIN_CAPSULE_LENGTH, 0, Prefs.MAX_CAPSULE_LENGTH}) {
+                    s.capsuleLength = length;
+                    int max = TrioRenderer.maxMemorySize(TrioAppearance.of(s));
+                    check(max >= previous && max > Prefs.MIN_VALUE_SIZE && max <= Prefs.MAX_CAPSULE_VALUE_SIZE,
+                            "memory range follows capsule length: " + length + " max=" + max);
+                    if (length == 0) check(max > previous, "extra width increases the available size");
+                    previous = max;
+                    TrioState.sMemoryPercent = TrioRenderer.PREVIEW_MEMORY_PERCENT;
+                    float last = 0;
+                    java.awt.geom.Rectangle2D battery = null;
+                    for (int n = Prefs.MIN_VALUE_SIZE; n <= max; n++) {
+                        s.memorySize = n;
+                        try (Frame f = new Frame()) {
+                            TrioRenderer.drawState(f, 480, 400, state, s);
+                            int m = f.texts.indexOf("68%"), b = f.texts.indexOf("64");
+                            check(m >= 0 && b >= 0 && f.textSizes.get(m) > last + 0.1f,
+                                    "each offered memory size increases the drawn font up to " + max);
+                            last = f.textSizes.get(m);
+                            if (battery == null) battery = f.textBounds.get(b);
+                            check(battery.equals(f.textBounds.get(b)), "fitting memory preserves the battery frame");
+                            check(!battery.intersects(f.textBounds.get(m)), "memory stays in its own column");
+                        }
+                    }
+                    s.memorySize = 50;
+                    TrioState.sMemoryPercent = 100;
+                    try (Frame f = new Frame()) {
+                        TrioRenderer.drawState(f, 480, 400, state, s);
+                        check(!battery.intersects(f.textBounds.get(f.texts.indexOf("100%"))),
+                                "a wider live reading cannot cover the battery");
+                    }
+                }
+            }
+        } finally { TrioState.sMemoryPercent = saved; }
     }
 
     private static void independentMemoryText() {

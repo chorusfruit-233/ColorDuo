@@ -99,6 +99,13 @@ final class BatteryPresence {
         schedule(nextSampleAt);
     }
 
+    // Called on the main thread after an asynchronous charger cache miss. The
+    // regular worker rechecks plug/status and the sample's age before publishing.
+    static void onChargerReady() {
+        Context context = samplingContext;
+        if (PowerSampling.active(context) && TrioConfig.appearance().perfPower) refresh(context);
+    }
+
     private BatteryPresence() {}
 
     static synchronized void start(final Context context) {

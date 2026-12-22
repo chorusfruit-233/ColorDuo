@@ -383,7 +383,8 @@ final class ColorOsHooks {
             return thread;
         });
         charger = new ColorOsCharger(new ColorOsChargerClient(loader),
-                chargerWorker, SystemClock::elapsedRealtime);
+                chargerWorker, SystemClock::elapsedRealtime,
+                () -> MAIN.post(BatteryPresence::onChargerReady));
     }
 
     static void install(HookRuntime module, ClassLoader loader) {

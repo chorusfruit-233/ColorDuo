@@ -71,6 +71,7 @@
     <string name="drawing_occupant_type">Network type</string>
     <string name="drawing_occupant_memory">Memory use</string>
     <string name="show_memory_summary">Show the percentage of RAM in use while awake. Adjust the refresh interval, text size and weight independently.</string>
+    <string name="memory_size_columns_summary">Range %2$d–%3$d. The limit depends on the cell width and font. Lengthen the capsule for more room.</string>
     <string name="memory_size_title">Memory text size</string>
     <string name="memory_weight_title">Memory text weight</string>
     <string name="ring_position_memory">Memory position</string>

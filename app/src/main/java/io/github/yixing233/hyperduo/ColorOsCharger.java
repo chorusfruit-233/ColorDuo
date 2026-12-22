@@ -51,6 +51,8 @@ final class ColorOsCharger {
     private final Reader reader;
     private final Executor executor;
     private final LongSupplier clock;
+    private final Runnable onRecovered;
+    private boolean awaitingFresh;
     private Reading reading;
     private long sampledAt;
     private long nextQuery = Long.MIN_VALUE;
@@ -59,6 +61,11 @@ final class ColorOsCharger {
     private String state = "unavailable";
 
     ColorOsCharger(Reader reader, Executor executor, LongSupplier clock) {
+        this(reader, executor, clock, null);
+    }
+
+    ColorOsCharger(Reader reader, Executor executor, LongSupplier clock, Runnable onRecovered) {
+        this.onRecovered = onRecovered;
         this.reader = reader;
         this.executor = executor;
         this.clock = clock;
@@ -79,11 +86,15 @@ final class ColorOsCharger {
             }
         }
         boolean fresh = reading != null && now >= sampledAt && now - sampledAt <= MAX_AGE_MILLIS;
+        // A wake can initially return only the framework fallback. Re-read as
+        // soon as the HAL has caught up, without doubling ordinary polling.
+        if (!fresh && inFlight) awaitingFresh = true;
         return new Observation(fresh ? reading : null, reading != null && !fresh ? "stale" : state);
     }
 
     synchronized void invalidate() {
         generation++;
+        awaitingFresh = false;
         reading = null;
         state = "connection_changed";
         nextQuery = Long.MIN_VALUE;
@@ -102,6 +113,7 @@ final class ColorOsCharger {
             result = unavailable.getClass().getSimpleName();
         }
         long finished = clock.getAsLong();
+        boolean notifyRecovery;
         if (finished < started || finished - started > MAX_AGE_MILLIS) {
             next = null;
             result = "slow";
@@ -116,8 +128,11 @@ final class ColorOsCharger {
             sampledAt = started;
             state = result;
             if (next == null) nextQuery = finished + RETRY_MILLIS;
+            notifyRecovery = awaitingFresh && next != null;
+            awaitingFresh = false;
             inFlight = false;
         }
+        if (notifyRecovery && onRecovered != null) onRecovered.run();
     }
 
     static Topology topology(Boolean series, Boolean parallel) {

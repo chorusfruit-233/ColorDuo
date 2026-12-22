@@ -129,6 +129,34 @@ public final class ColorOsChargerTest {
         check(ordinary.dataSource.equals("framework") && ordinary.currentMicroAmps == -496000
                 && ordinary.voltageMilliVolts == 8930, "unavailable vendor data preserves the previous path");
 
+        Jobs wakeJobs = new Jobs();
+        Source gauge = new Source();
+        long[] now = {0};
+        int[] signals = {0};
+        ColorOsCharger waking = new ColorOsCharger(gauge, wakeJobs, () -> now[0], () -> signals[0]++);
+        waking.sample(0);
+        wakeJobs.run();
+        check(signals[0] == 1, "first valid pair can refresh the pending label");
+        now[0] = 3000;
+        waking.sample(now[0]);
+        wakeJobs.run();
+        check(signals[0] == 1, "normal polling never asks for a second sample");
+        now[0] = 14000;
+        check(waking.sample(now[0]).state.equals("stale"), "screen off expired the cached pair");
+        waking.sample(now[0]);
+        wakeJobs.run();
+        check(signals[0] == 2 && waking.sample(now[0]).reading != null && wakeJobs.jobs.isEmpty(),
+                "one recovery signal reuses fresh HAL data without an IPC loop");
+        now[0] += 10000;
+        waking.sample(now[0]);
+        waking.invalidate();
+        wakeJobs.run();
+        check(signals[0] == 2, "old connection cannot signal a recovery after unplug");
+        gauge.denied = true;
+        waking.sample(now[0]);
+        wakeJobs.run();
+        check(signals[0] == 2, "failed samples do not trigger immediate retries");
+
         Jobs jobs = new Jobs();
         Source source = new Source();
         long[] clock = {0};

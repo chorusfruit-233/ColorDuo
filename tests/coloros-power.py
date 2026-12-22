@@ -167,6 +167,15 @@ public final class ColorOsPowerTest {
         TrioState.sBatteryTempC = 32;
         appearance.perfTemp = true;
         check(perfText(appearance).equals("2.2W\n32\u00B0C"), "power and temperature retain upstream two-line formatting");
+        String gm = "OnePlus/GM1910/OnePlus7Pro:17/CP2A.260605.016/B.aa44f1_1b9f17a_1b7f6b9:user/release-keys";
+        TrioState.sChargePowerW = Float.NaN;
+        String pending = perfText(appearance);
+        check(pending.equals("\n32°C") && colorOsPerfSize(pending, appearance, 3.5f)
+                == colorOsPerfSize("1.7W\n32°C", appearance, 3.5f), "pending power keeps the temperature compact");
+        TrioState.sChargePowerW = wattsOf(ColorOsPolicy.batteryCurrentMicroAmps(gm, -387), 4397);
+        check(perfText(appearance).equals("1.7W\n32°C"), "#29 wake fallback matches the next HAL sample");
+        check(ColorOsPolicy.batteryCurrentMicroAmps(gm+"-other",-387)==-387, "GM1910 fix is firmware specific");
+        check(ColorOsPolicy.batteryCurrentMicroAmps(gm,Integer.MIN_VALUE)==Integer.MIN_VALUE, "sentinel survives");
         TrioState.sChargingAttached = false;
         check(perfText(appearance).equals("32\u00B0C"), "unplugging removes the power segment");
         TrioState.sChargingAttached = true;

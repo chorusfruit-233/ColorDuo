@@ -304,8 +304,47 @@ public final class TrioRenderer {
         return maxNumberSize(appearance, Prefs.PART_VALUE);
     }
 
-    public static int maxMemorySize(TrioAppearance appearance) {
-        return maxNumberSize(appearance, Prefs.PART_MEMORY);
+    // A narrow three-column cell can use a slightly condensed face before
+    // reducing the font height. Keep the other two cells and their anchors fixed.
+    private static final float MEMORY_MIN_SCALE_X = 0.82f;
+    static final int PREVIEW_MEMORY_PERCENT = 68;
+
+    public static int maxMemorySize(TrioAppearance a) {
+        if (!a.capsule) return maxNumberSize(a, Prefs.PART_MEMORY);
+        for (int z = 0; z < a.ringZones.length; z++) {
+            if (!a.zoneVisible(z)) continue;
+            for (int part : a.ringZones[z]) {
+                if (part == Prefs.PART_MEMORY) return capsuleMemoryLimit(a, z);
+            }
+        }
+        return Prefs.MAX_CAPSULE_VALUE_SIZE;
+    }
+
+    private static int capsuleMemoryLimit(TrioAppearance a, int zone) {
+        setFont(a.fontPath);
+        applyWeight(a.memoryWeight);
+        int previousLength = TrioGeometry.capsuleLength();
+        TrioGeometry.setCapsuleLength(a.capsuleLength);
+        try {
+            float stroke = a.ringStroke * TrioGeometry.CAP_STROKE_RATIO;
+            boolean opening = zone == TrioZones.Zone.TOP.ordinal() || zone == TrioZones.Zone.BOTTOM.ordinal();
+            float height = opening ? TrioGeometry.capOpeningTextEm(stroke) : TrioGeometry.capTextMaxSize(stroke);
+            float width = opening ? TrioGeometry.capOpeningWidth() : a.capsuleColumns == 3
+                    ? TrioGeometry.capColumnWidth(stroke) / MEMORY_MIN_SCALE_X
+                    : TrioGeometry.capReadingTrackWidth(stroke);
+            // A stable preview sample avoids moving the slider with live RAM use.
+            // Wider live readings (notably 100%) still fit at draw time.
+            int lo = Prefs.MIN_VALUE_SIZE, hi = Prefs.MAX_CAPSULE_VALUE_SIZE;
+            while (lo < hi) {
+                int mid = (lo + hi + 1) / 2;
+                float em = mid * TrioGeometry.CAP_TEXT_SCALE;
+                if (em <= height && measureType(PREVIEW_MEMORY_PERCENT + "%", em, 100) <= width) lo = mid;
+                else hi = mid - 1;
+            }
+            return lo;
+        } finally {
+            TrioGeometry.setCapsuleLength(previousLength);
+        }
     }
 
     // Each slider follows only its own slots, typeface weight and widest strings.
@@ -1640,12 +1679,27 @@ public final class TrioRenderer {
             return;
         }
         applyWeight(a.memoryWeight);
-        final float size = capsuleTextSize(text, a.memorySize, stroke, widthLimit,
+        boolean column = a.capsuleColumns == 3 && heightHint < 0;
+        float fitWidth = column ? widthLimit / MEMORY_MIN_SCALE_X : widthLimit;
+        final float size = capsuleTextSize(text, a.memorySize, stroke, fitWidth,
                 100, effectiveHeightLimit(heightHint, stroke));
         TEXT.setTextSize(size);
         TEXT.setColor(fg);
         alignFor(align);
-        c.drawText(text, cx, cy + (size * TrioGeometry.CAP_HEIGHT_RATIO) * 0.5f, TEXT);
+        float baseline = cy + size * TrioGeometry.CAP_HEIGHT_RATIO * 0.5f;
+        float width = column ? TEXT.measureText(text) : 0f;
+        if (width > widthLimit && widthLimit > 0f) {
+            int save = c.save();
+            try {
+                c.translate(cx, 0f);
+                c.scale(widthLimit / width, 1f);
+                c.drawText(text, 0f, baseline, TEXT);
+            } finally {
+                c.restoreToCount(save);
+            }
+        } else {
+            c.drawText(text, cx, baseline, TEXT);
+        }
     }
 
     /**

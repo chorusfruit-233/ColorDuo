@@ -192,7 +192,7 @@ public final class TrioPreviewView extends View {
         // settings app's own footprint.
         if (TrioAppearance.of(this.settings).hasRingPart(Prefs.PART_MEMORY)
                 && TrioState.sMemoryPercent == TrioState.MEMORY_UNKNOWN) {
-            TrioState.sMemoryPercent = 68;
+            TrioState.sMemoryPercent = TrioRenderer.PREVIEW_MEMORY_PERCENT;
         }
         invalidate();
     }

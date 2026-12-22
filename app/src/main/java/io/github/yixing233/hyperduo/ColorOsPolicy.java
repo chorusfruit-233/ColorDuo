@@ -16,8 +16,13 @@ final class ColorOsPolicy {
     private static final String OPPO_PMX_FIRMWARE =
             "OPPO/PMX110/OP659FL1:17/CP2A.260605.016/C.34208f1-dbc5d7-d921b4:user/release-keys";
 
+    // #29: 67 matching framework/HAL sample pairs on this specific ColorOS build.
+    private static final String GM1910_FIRMWARE =
+            "OnePlus/GM1910/OnePlus7Pro:17/CP2A.260605.016/B.aa44f1_1b9f17a_1b7f6b9:user/release-keys";
+
     static boolean batteryReportsMilliamps(String fingerprint) {
-        return ONEPLUS_FIRMWARE.equals(fingerprint) || OPPO_PMX_FIRMWARE.equals(fingerprint);
+        return ONEPLUS_FIRMWARE.equals(fingerprint) || OPPO_PMX_FIRMWARE.equals(fingerprint)
+                || GM1910_FIRMWARE.equals(fingerprint);
     }
 
     // Issue #5: this firmware exposes 4474 mV in sysfs but broadcasts only 4 mV.

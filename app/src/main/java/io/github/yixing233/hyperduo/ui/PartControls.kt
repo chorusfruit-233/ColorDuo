@@ -621,7 +621,8 @@ private fun buildGeometrySliders(): List<SliderSpec> {
             read = { it.memorySize },
             write = { r, v -> r.setMemorySize(v) },
             titleRes = { R.string.memory_size_title },
-            summaryRes = { R.string.value_size_summary },
+            summaryRes = { if (it.capsule && it.capsuleColumns == 3) R.string.memory_size_columns_summary
+                else R.string.value_size_summary },
             enabled = { it.glyph },
         ),
         SliderSpec(
