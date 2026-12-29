@@ -145,6 +145,10 @@
 
     <string name="type_hide_on_wifi_title">跟随实际上网网络</string>
     <string name="type_hide_on_wifi_summary">按实际上网网络，在环内网络类型的位置自动显示 Wi-Fi 弧或移动网络类型，无需单独放置 Wi-Fi。</string>
+    <string name="type_source_title">网络类型来源</string>
+    <string name="type_source_summary">按数据连接判断时，LTE 显示 4G，NR 或已连接 NR 的双连接显示 5G。无法读取数据制式时跟随系统。</string>
+    <string name="type_source_system">跟随系统状态栏</string>
+    <string name="type_source_radio">按数据连接判断</string>
     <string name="show_mobile_type_title">网络类型</string>
     <string name="show_mobile_type_summary">显示当前数据卡的 4G、5G 等网络类型，可放在图标内或图标旁。</string>
     <string name="mobile_type_off">关闭</string>

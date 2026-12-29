@@ -97,6 +97,7 @@ internal enum class ContentControl(val owner: TrioSettingsPart) {
      */
     Type(TrioSettingsPart.Type),
     /** Drops the label while the arcs are on; see Prefs.KEY_TYPE_HIDE_ON_WIFI. */
+    TypeSource(TrioSettingsPart.Type),
     TypeHideOnWifi(TrioSettingsPart.Type),
     HideHd(TrioSettingsPart.Type),
     // --- readouts and fixed pieces --------------------------------------------
@@ -300,6 +301,11 @@ internal fun ContentControlRow(
             null,
             listOf(R.string.mobile_type_off, R.string.mobile_type_inside, R.string.mobile_type_outside),
             master) { value -> update { it.setMobileTypeMode(value) } }
+        ContentControl.TypeSource -> ContentChoice(if (settings.dataRadioType) 1 else 0,
+            R.string.type_source_title, R.string.type_source_summary,
+            listOf(R.string.type_source_system, R.string.type_source_radio), master) { value ->
+                update { it.setDataRadioType(value == 1) }
+            }
         // Only meaningful when the label is drawn somewhere: with the type off there is
         // nothing to step aside.
         ContentControl.TypeHideOnWifi -> ContentToggle(settings.typeHideOnWifi,

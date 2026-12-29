@@ -41,6 +41,11 @@ public final class ColorOsPolicyTest {
                 "empty binder text must not stop fallback through the wrapper flow");
         check(ColorOsPolicy.chooseNetworkType("5GA", "4G+", "", "", "5G").equals("5GA"),
                 "preserve carrier-specific native display text ahead of generic telephony");
+        check(ColorOsPolicy.drawableType("ic_3_5g_plus_mobiledata").isEmpty(), "3.5G is not NR");
+        check(ColorOsPolicy.drawableType("ic_5g_e_mobiledata").isEmpty(), "5Ge is not NR");
+        check(ColorOsPolicy.drawableType("ic_unknown").isEmpty(), "unknown drawable keeps fallback");
+        check(ColorOsPolicy.dataType(19, null).equals("4G"), "LTE CA is LTE in data mode");
+        check(ColorOsPolicy.dataType(3, 3).equals("3G"), "stale NR state cannot override UMTS");
         check(ColorOsPolicy.radioType(13, 3, 13, 0).equals("5G"), "NSA over LTE is 5G");
         check(ColorOsPolicy.radioType(13, 5, 13, 0).equals("5G+"), "advanced NR override");
         check(ColorOsPolicy.radioType(13, 3, 3, 0).equals("3G"), "stale override cannot mask a RAT change");

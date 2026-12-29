@@ -131,6 +131,33 @@ final class ColorOsPolicy {
         };
     }
 
+    // The UI flow can carry Icon.Resource.res or NetworkTypeIconModel.iconId.
+    // Carrier overrides may change the drawable while retaining the original group name.
+    static String networkDrawable(Object icon, java.util.function.IntFunction<String> resourceName) {
+        if (icon == null || icon instanceof CharSequence) return "";
+        Object id = nativeMember(icon, "res", "getRes");
+        if (!(id instanceof Integer)) id = nativeMember(icon, "iconId", "getIconId");
+        if (!(id instanceof Integer) || (Integer) id == 0) return "";
+        try {
+            return resourceName.apply((Integer) id);
+        } catch (RuntimeException missingResource) {
+            return "";
+        }
+    }
+
+    static String drawableType(String name) {
+        // Match complete RAT suffixes only. Unknown vendor assets retain the model fallback.
+        if (name == null) return "";
+        if (name.endsWith("_mobiledata")) name = name.substring(0, name.length() - "_mobiledata".length());
+        if (name.endsWith("_3_5g") || name.endsWith("_3_5g_plus")) return "";
+        if (name.endsWith("_5ga") || name.endsWith("_5g_a") || name.endsWith("_5g_plus_plus_6rx")) return "5GA";
+        if (name.endsWith("_5g_plus") || name.endsWith("_5gplus")) return "5G+";
+        if (name.endsWith("_5g")) return "5G";
+        if (name.endsWith("_4g_plus") || name.endsWith("_4gplus")) return "4G+";
+        if (name.endsWith("_4g")) return "4G";
+        return "";
+    }
+
     /** Android network/override constants, kept numeric so these rules run without Android. */
     static String radioType(int displayNetwork, int override, int data, int voice) {
         int network = data != 0 ? data : displayNetwork != 0 ? displayNetwork : voice;
@@ -154,9 +181,15 @@ final class ColorOsPolicy {
         };
     }
 
+    // NSA capability (display override 3) alone does not imply an active NR secondary cell.
+    static String dataType(int data, Object nrState) {
+        if (data == 13 || data == 19) return Integer.valueOf(3).equals(nrState) ? "5G" : "4G";
+        return radioType(0, 0, data, 0);
+    }
+
     static String chooseNetworkType(String rendered, String mapped, String wrapper,
                                     String cellular, String radio) {
-        for (String label : new String[] {rendered, mapped, wrapper, cellular, radio}) {
+        for (String label : new String[] {rendered, wrapper, cellular, mapped, radio}) {
             if (label != null && !label.isEmpty()) return label;
         }
         return "";

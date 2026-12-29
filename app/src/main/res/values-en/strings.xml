@@ -127,6 +127,10 @@
 
     <string name="type_hide_on_wifi_title">Follow the active Internet connection</string>
     <string name="type_hide_on_wifi_summary">Follow the active Internet route. Automatically replace an inner network type with Wi-Fi arcs in the same position, without placing Wi-Fi separately.</string>
+    <string name="type_source_title">Network type source</string>
+    <string name="type_source_summary">Show 4G for LTE and 5G for NR, including LTE with a connected NR secondary cell. Follow the system when the data network is unavailable.</string>
+    <string name="type_source_system">Follow status bar</string>
+    <string name="type_source_radio">Data connection</string>
     <string name="show_mobile_type_title">Network type</string>
     <string name="show_mobile_type_summary">Shows the data SIM network type, such as 4G or 5G, inside or beside the icon.</string>
     <string name="mobile_type_off">Off</string>

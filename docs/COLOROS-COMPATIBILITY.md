@@ -22,13 +22,20 @@ APK 来自仓库所有者上传的草稿 Release，未提交到源码仓库。SH
 | --- | --- | --- |
 | 电池 | 三版均有 `StatBatteryMeterView`、相同电池子视图 ID 和仓库状态接口 | 共用原生状态、配色及恢复逻辑 |
 | 移动信号 | 15/16 使用 `OplusMobileIconViewModel` 和 `SignalIconModel$Cellular`；17 另有 Cellular provider | 按现有类和字段捕获，按订阅 ID 分卡读取；缺少 provider 不影响旧版 wrapper |
-| 网络类型 | 15/16 原生输出图标，17 提供文字模型 | 旧版读取 `NetworkTypeIconModel.name` 的已知制式，未知状态回退电话服务；只在模块使用时保持流订阅 |
+| 网络类型 | 15/16 原生输出图标，17 提供文字模型 | 旧版优先读取 `getNetworkTypeIcon()` 的图标资源，再回退到图标组和电话服务；新版优先使用原生文字 |
 | 原生制式 / HD | 15/16 使用 `mobile_type`、部分运营商的 `mobile_type_alone` 及内嵌 `mobile_volte` | 按子视图接管并保存系统最新可见性；关闭对应功能后恢复 |
 | 主状态栏时钟 | 15 直接使用 `clock`，16/17 增加 `clock_for_fake` | 优先接管动画容器，缺少时回退小时钟；面板和锁屏的大时钟不接管 |
 | Wi-Fi / AOD | 三版的 Wi-Fi 模型、`fromModel` 和 `AodData` 状态入口均存在 | 复用现有逻辑和系统状态回退 |
 | 下拉镜像 | 15 没有 `StatusBarFakeFrame`，16/17 有 | 按类是否存在注册镜像处理，保持原有尺寸和裁切恢复 |
 
 关键类名保持稳定，当前使用反射按能力接入即可；没有为这轮适配添加运行时 DexKit 或 DEX 扫描。开发分析使用 dexsql 和 JADX。若后续固件混淆这些入口，再为具体缺失项增加有缓存、可回退的定位规则。
+
+## 网络与充电选项
+
+- 「网络类型来源」默认跟随系统状态栏。ColorOS 15/16 的图标组名可能与实际图标不同，例如 `5G_PLUS` 组可使用普通 5G 图标。开启调试日志后，可在 `ColorOS mobile` 行对照 `source`、`drawable`、`group` 和 `type`。资源名无法识别时仍可能与系统不同。
+- 选择「按数据连接判断」后，NR 显示 5G，LTE（含载波聚合）显示 4G。LTE 锚点的 NR 状态明确为已连接时显示 5G。仅有 NSA 覆盖提示或无法读取 NR 状态时保留 LTE 的 4G。数据制式未知时回退到系统显示。该模式不通过 SA、NSA 或信号强弱推断 5G+、5GA。
+- 「按实测指标计算信号强度（实验性）」默认关闭。开启后按卡优先读取 NR SS 指标，其次使用 LTE。RSRP、RSRQ 和 SINR（LTE 使用 RSSNR）分别分为 0 至 4 档，再按 2∶1∶1 加权取整。忽略缺失的质量指标，两种制式均无有效 RSRP 时沿用系统格数。
+- 「充电配色依据」默认跟随系统。选择「按协议优先」后，优先使用 `protocol_type`，其次读取系统协议标记，无法识别时沿用原有规则。UFCS 对应闪充，SUPERVOOC 对应超级闪充。
 
 ## 检查与实机边界
 

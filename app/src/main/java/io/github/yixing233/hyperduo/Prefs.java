@@ -732,6 +732,7 @@ public final class Prefs {
      */
     public static final String KEY_DATA_SIM_ONLY = "data_sim_only";
     public static final String KEY_MEASURED_SIGNAL = "measured_signal";
+    public static final String KEY_DATA_RADIO_TYPE = "data_radio_type";
     public static final String KEY_PROTOCOL_FIRST = "protocol_first";
     /**
      * Draws the battery's charging power - watts, with one decimal below 10W - in
@@ -1453,6 +1454,7 @@ public final class Prefs {
     /** Off by default: the stacked reading shows both SIMs unless told otherwise. */
     public static final boolean DEF_DATA_SIM_ONLY = false;
     public static final boolean DEF_MEASURED_SIGNAL = false;
+    public static final boolean DEF_DATA_RADIO_TYPE = false;
     public static final boolean DEF_PROTOCOL_FIRST = false;
 
     /**
