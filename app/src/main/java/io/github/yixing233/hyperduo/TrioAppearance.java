@@ -197,6 +197,8 @@ public final class TrioAppearance {
     public final int flashChargingOnLight;
     public final int superChargingOnDark;
     public final int superChargingOnLight;
+    public final int chargingPausedOnDark;
+    public final int chargingPausedOnLight;
     public final int boltChargingOnDark;
     public final int boltChargingOnLight;
     public final int boltQuickChargingOnDark;
@@ -456,6 +458,8 @@ public final class TrioAppearance {
         flashChargingOnLight = c.flashChargingOnLight;
         superChargingOnDark = c.superChargingOnDark;
         superChargingOnLight = c.superChargingOnLight;
+        chargingPausedOnDark = c.chargingPausedOnDark;
+        chargingPausedOnLight = c.chargingPausedOnLight;
         boltChargingOnDark = c.boltChargingOnDark;
         boltChargingOnLight = c.boltChargingOnLight;
         boltQuickChargingOnDark = c.boltQuickChargingOnDark;

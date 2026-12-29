@@ -227,6 +227,7 @@ internal enum class RoleColor(val labelRes: Int) {
     QuickCharging(R.string.color_quick_charging_title),
     FlashCharging(R.string.color_flash_charging_title),
     SuperCharging(R.string.color_super_charging_title),
+    ChargingPaused(R.string.color_charging_paused_title),
     BoltCharging(R.string.color_bolt_charging_title),
     BoltQuickCharging(R.string.color_bolt_quick_charging_title),
     BoltFlashCharging(R.string.color_bolt_flash_charging_title),
@@ -625,6 +626,9 @@ fun SettingsScreen(repository: SettingsRepository) {
                                 RoleColor.SuperCharging ->
                                     if (onDark) repo.setColorSuperChargingOnDark(argb)
                                     else repo.setColorSuperChargingOnLight(argb)
+                                RoleColor.ChargingPaused ->
+                                    if (onDark) repo.setColorChargingPausedOnDark(argb)
+                                    else repo.setColorChargingPausedOnLight(argb)
                                 RoleColor.BoltCharging ->
                                     if (onDark) repo.setColorBoltChargingOnDark(argb)
                                     else repo.setColorBoltChargingOnLight(argb)
@@ -2295,6 +2299,7 @@ internal fun colorFor(settings: TrioSettings, role: RoleColor, onDark: Boolean):
         RoleColor.QuickCharging -> if (onDark) settings.quickChargingOnDark else settings.quickChargingOnLight
         RoleColor.FlashCharging -> if (onDark) settings.flashChargingOnDark else settings.flashChargingOnLight
         RoleColor.SuperCharging -> if (onDark) settings.superChargingOnDark else settings.superChargingOnLight
+        RoleColor.ChargingPaused -> if (onDark) settings.chargingPausedOnDark else settings.chargingPausedOnLight
         RoleColor.BoltCharging -> if (onDark) settings.boltChargingOnDark else settings.boltChargingOnLight
         RoleColor.BoltQuickCharging -> if (onDark) settings.boltQuickChargingOnDark else settings.boltQuickChargingOnLight
         RoleColor.BoltFlashCharging -> if (onDark) settings.boltFlashChargingOnDark else settings.boltFlashChargingOnLight

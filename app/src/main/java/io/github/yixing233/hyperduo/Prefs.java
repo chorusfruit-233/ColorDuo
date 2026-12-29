@@ -826,6 +826,8 @@ public final class Prefs {
     public static final String KEY_COLOR_FLASH_CHARGING_ON_LIGHT = "color_flash_charging_on_light";
     public static final String KEY_COLOR_SUPER_CHARGING_ON_DARK = "color_super_charging_on_dark";
     public static final String KEY_COLOR_SUPER_CHARGING_ON_LIGHT = "color_super_charging_on_light";
+    public static final String KEY_COLOR_CHARGING_PAUSED_ON_DARK = "color_charging_paused_on_dark";
+    public static final String KEY_COLOR_CHARGING_PAUSED_ON_LIGHT = "color_charging_paused_on_light";
     public static final String KEY_COLOR_BOLT_CHARGING_ON_DARK = "color_bolt_charging_on_dark";
     public static final String KEY_COLOR_BOLT_CHARGING_ON_LIGHT = "color_bolt_charging_on_light";
     public static final String KEY_COLOR_BOLT_QUICK_CHARGING_ON_DARK = "color_bolt_quick_charging_on_dark";
@@ -1593,6 +1595,8 @@ public final class Prefs {
     public static final int DEF_COLOR_FLASH_CHARGING_ON_LIGHT = 0xFF000080;
     public static final int DEF_COLOR_SUPER_CHARGING_ON_DARK = 0xFF800080;
     public static final int DEF_COLOR_SUPER_CHARGING_ON_LIGHT = 0xFF800080;
+    public static final int DEF_COLOR_CHARGING_PAUSED_ON_DARK = 0xFF8E8E93;
+    public static final int DEF_COLOR_CHARGING_PAUSED_ON_LIGHT = 0xFF8E8E93;
     public static final int DEF_COLOR_LOW_ON_DARK = 0xFFF2B900;
     public static final int DEF_COLOR_LOW_ON_LIGHT = 0xFFC99700;
     public static final int DEF_LOW_THRESHOLD = 20;

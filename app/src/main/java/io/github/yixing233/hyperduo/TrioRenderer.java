@@ -554,10 +554,9 @@ public final class TrioRenderer {
         }
         if (radioMuted) mobileType = "";
         if (chargingPaused) {
-            // Keep the charging layout and bolt, with a neutral paused-charge appearance.
+            // Keep the charging layout and bolt while power is paused.
             charging = true;
             quickCharging = false;
-            if (cfg.pausedGrayAll) fg = DuoPolicy.pausedColor(fg);
         }
         // Resolve what is on screen once, here, from the single rule source. The
         // layout methods below read positions off it instead of re-deriving the
@@ -603,9 +602,11 @@ public final class TrioRenderer {
             canvas.drawColor(0, PorterDuff.Mode.CLEAR);
         }
 
-        final int role = chargingPaused ? DuoPolicy.pausedColor(fg)
+        final int role = chargingPaused ? pausedColor(appearance, fg)
                 : roleColor(appearance, level, charging, powerSave, low, fg, chargingSpeed);
         final int boltColor = boltColor(appearance, chargingSpeed, fg, chargingPaused);
+        // Select both colors from the original status bar tint before replacing it.
+        if (chargingPaused && appearance.pausedGrayAll) fg = role;
         final float flowPhase = allowChargeFlow && chargeFlowActive(cfg, level, charging, chargingPaused)
                 ? chargeFlowPhase(System.nanoTime(), appearance.chargeFlowSpeed) : -1f;
 
@@ -1985,9 +1986,15 @@ public final class TrioRenderer {
         return fg;
     }
 
+    private static int pausedColor(TrioAppearance a, int fg) {
+        if (!a.roleColors) return DuoPolicy.pausedColor(fg);
+        int color = isDarkBackground(fg) ? a.chargingPausedOnDark : a.chargingPausedOnLight;
+        return (fg & 0xff000000) | (color & 0x00ffffff);
+    }
+
     static int boltColor(TrioAppearance a, ChargeSpeed speed, int fg, boolean paused) {
         if(a==null) return fg;
-        if(paused) return a.pausedGrayAll?DuoPolicy.pausedColor(fg):fg;
+        if (paused) return a.pausedGrayAll ? pausedColor(a, fg) : fg;
         if(!a.roleColors) return speed!=null && speed!=ChargeSpeed.NORMAL?TrioGeometry.QUICK_CHARGE:fg;
         boolean dark=isDarkBackground(fg);
         if(speed==ChargeSpeed.SUPER) return dark?a.boltSuperChargingOnDark:a.boltSuperChargingOnLight;

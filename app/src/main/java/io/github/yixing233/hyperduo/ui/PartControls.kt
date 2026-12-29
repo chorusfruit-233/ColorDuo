@@ -1023,7 +1023,8 @@ internal fun roleColorsForPart(part: TrioZones.Part): List<RoleColor> = when (pa
 internal fun roleColorsForEditor(part: TrioSettingsPart): List<RoleColor> = when (part) {
     TrioSettingsPart.Appearance -> emptyList()
     TrioSettingsPart.Battery -> listOf(RoleColor.Low, RoleColor.Charging, RoleColor.QuickCharging,
-        RoleColor.FlashCharging, RoleColor.SuperCharging, RoleColor.Critical)
+        RoleColor.FlashCharging, RoleColor.SuperCharging, RoleColor.Critical,
+        RoleColor.ChargingPaused)
     else -> part.part?.let(::roleColorsForPart).orEmpty()
 }
 

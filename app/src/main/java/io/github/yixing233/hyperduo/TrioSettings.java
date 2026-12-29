@@ -148,6 +148,8 @@ public final class TrioSettings {
     public int flashChargingOnLight;
     public int superChargingOnDark;
     public int superChargingOnLight;
+    public int chargingPausedOnDark;
+    public int chargingPausedOnLight;
     public int boltChargingOnDark;
     public int boltChargingOnLight;
     public int boltQuickChargingOnDark;
@@ -257,7 +259,7 @@ public final class TrioSettings {
     public boolean typeHideOnWifi;
     /** While charging the ring centre shows the percentage; see {@link Prefs#KEY_CHARGING_SHOWS_VALUE}. */
     public boolean chargingShowsValue;
-    /** False: gray only the battery ring. True: gray the complete paused glyph. */
+    /** Apply the paused color to the entire glyph instead of just the battery ring. */
     public boolean pausedGrayAll;
     public boolean chargeFlow;
     public int chargeFlowDirection;
@@ -428,6 +430,8 @@ public final class TrioSettings {
         s.flashChargingOnLight = Prefs.DEF_COLOR_FLASH_CHARGING_ON_LIGHT;
         s.superChargingOnDark = Prefs.DEF_COLOR_SUPER_CHARGING_ON_DARK;
         s.superChargingOnLight = Prefs.DEF_COLOR_SUPER_CHARGING_ON_LIGHT;
+        s.chargingPausedOnDark = Prefs.DEF_COLOR_CHARGING_PAUSED_ON_DARK;
+        s.chargingPausedOnLight = Prefs.DEF_COLOR_CHARGING_PAUSED_ON_LIGHT;
         s.boltChargingOnDark = s.chargingOnDark;
         s.boltChargingOnLight = s.chargingOnLight;
         s.boltQuickChargingOnDark = s.quickChargingOnDark;
@@ -654,6 +658,8 @@ public final class TrioSettings {
         s.flashChargingOnLight = p.getInt(Prefs.KEY_COLOR_FLASH_CHARGING_ON_LIGHT, Prefs.DEF_COLOR_FLASH_CHARGING_ON_LIGHT);
         s.superChargingOnDark = p.getInt(Prefs.KEY_COLOR_SUPER_CHARGING_ON_DARK, Prefs.DEF_COLOR_SUPER_CHARGING_ON_DARK);
         s.superChargingOnLight = p.getInt(Prefs.KEY_COLOR_SUPER_CHARGING_ON_LIGHT, Prefs.DEF_COLOR_SUPER_CHARGING_ON_LIGHT);
+        s.chargingPausedOnDark = p.getInt(Prefs.KEY_COLOR_CHARGING_PAUSED_ON_DARK, Prefs.DEF_COLOR_CHARGING_PAUSED_ON_DARK);
+        s.chargingPausedOnLight = p.getInt(Prefs.KEY_COLOR_CHARGING_PAUSED_ON_LIGHT, Prefs.DEF_COLOR_CHARGING_PAUSED_ON_LIGHT);
         s.boltChargingOnDark = p.getInt(Prefs.KEY_COLOR_BOLT_CHARGING_ON_DARK, s.chargingOnDark);
         s.boltChargingOnLight = p.getInt(Prefs.KEY_COLOR_BOLT_CHARGING_ON_LIGHT, s.chargingOnLight);
         s.boltQuickChargingOnDark = p.getInt(Prefs.KEY_COLOR_BOLT_QUICK_CHARGING_ON_DARK, s.quickChargingOnDark);
@@ -1111,6 +1117,8 @@ public final class TrioSettings {
         s.flashChargingOnLight = flashChargingOnLight;
         s.superChargingOnDark = superChargingOnDark;
         s.superChargingOnLight = superChargingOnLight;
+        s.chargingPausedOnDark = chargingPausedOnDark;
+        s.chargingPausedOnLight = chargingPausedOnLight;
         s.boltChargingOnDark = boltChargingOnDark;
         s.boltChargingOnLight = boltChargingOnLight;
         s.boltQuickChargingOnDark = boltQuickChargingOnDark;
@@ -1280,6 +1288,8 @@ public final class TrioSettings {
             case Prefs.KEY_COLOR_FLASH_CHARGING_ON_LIGHT: flashChargingOnLight = src.flashChargingOnLight; return true;
             case Prefs.KEY_COLOR_SUPER_CHARGING_ON_DARK: superChargingOnDark = src.superChargingOnDark; return true;
             case Prefs.KEY_COLOR_SUPER_CHARGING_ON_LIGHT: superChargingOnLight = src.superChargingOnLight; return true;
+            case Prefs.KEY_COLOR_CHARGING_PAUSED_ON_DARK: chargingPausedOnDark = src.chargingPausedOnDark; return true;
+            case Prefs.KEY_COLOR_CHARGING_PAUSED_ON_LIGHT: chargingPausedOnLight = src.chargingPausedOnLight; return true;
             case Prefs.KEY_COLOR_BOLT_CHARGING_ON_DARK: boltChargingOnDark = src.boltChargingOnDark; return true;
             case Prefs.KEY_COLOR_BOLT_CHARGING_ON_LIGHT: boltChargingOnLight = src.boltChargingOnLight; return true;
             case Prefs.KEY_COLOR_BOLT_QUICK_CHARGING_ON_DARK: boltQuickChargingOnDark = src.boltQuickChargingOnDark; return true;
@@ -1468,6 +1478,8 @@ public final class TrioSettings {
         s.flashChargingOnLight = bundle.getInt(Prefs.KEY_COLOR_FLASH_CHARGING_ON_LIGHT, Prefs.DEF_COLOR_FLASH_CHARGING_ON_LIGHT);
         s.superChargingOnDark = bundle.getInt(Prefs.KEY_COLOR_SUPER_CHARGING_ON_DARK, Prefs.DEF_COLOR_SUPER_CHARGING_ON_DARK);
         s.superChargingOnLight = bundle.getInt(Prefs.KEY_COLOR_SUPER_CHARGING_ON_LIGHT, Prefs.DEF_COLOR_SUPER_CHARGING_ON_LIGHT);
+        s.chargingPausedOnDark = bundle.getInt(Prefs.KEY_COLOR_CHARGING_PAUSED_ON_DARK, Prefs.DEF_COLOR_CHARGING_PAUSED_ON_DARK);
+        s.chargingPausedOnLight = bundle.getInt(Prefs.KEY_COLOR_CHARGING_PAUSED_ON_LIGHT, Prefs.DEF_COLOR_CHARGING_PAUSED_ON_LIGHT);
         s.boltChargingOnDark = bundle.getInt(Prefs.KEY_COLOR_BOLT_CHARGING_ON_DARK, s.chargingOnDark);
         s.boltChargingOnLight = bundle.getInt(Prefs.KEY_COLOR_BOLT_CHARGING_ON_LIGHT, s.chargingOnLight);
         s.boltQuickChargingOnDark = bundle.getInt(Prefs.KEY_COLOR_BOLT_QUICK_CHARGING_ON_DARK, s.quickChargingOnDark);
@@ -1697,6 +1709,8 @@ public final class TrioSettings {
         b.putInt(Prefs.KEY_COLOR_FLASH_CHARGING_ON_LIGHT, flashChargingOnLight);
         b.putInt(Prefs.KEY_COLOR_SUPER_CHARGING_ON_DARK, superChargingOnDark);
         b.putInt(Prefs.KEY_COLOR_SUPER_CHARGING_ON_LIGHT, superChargingOnLight);
+        b.putInt(Prefs.KEY_COLOR_CHARGING_PAUSED_ON_DARK, chargingPausedOnDark);
+        b.putInt(Prefs.KEY_COLOR_CHARGING_PAUSED_ON_LIGHT, chargingPausedOnLight);
         b.putInt(Prefs.KEY_COLOR_BOLT_CHARGING_ON_DARK, boltChargingOnDark);
         b.putInt(Prefs.KEY_COLOR_BOLT_CHARGING_ON_LIGHT, boltChargingOnLight);
         b.putInt(Prefs.KEY_COLOR_BOLT_QUICK_CHARGING_ON_DARK, boltQuickChargingOnDark);
@@ -1895,6 +1909,8 @@ public final class TrioSettings {
                 && flashChargingOnLight == s.flashChargingOnLight
                 && superChargingOnDark == s.superChargingOnDark
                 && superChargingOnLight == s.superChargingOnLight
+                && chargingPausedOnDark == s.chargingPausedOnDark
+                && chargingPausedOnLight == s.chargingPausedOnLight
                 && boltChargingOnDark == s.boltChargingOnDark
                 && boltChargingOnLight == s.boltChargingOnLight
                 && boltQuickChargingOnDark == s.boltQuickChargingOnDark
