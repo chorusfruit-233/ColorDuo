@@ -14,6 +14,9 @@ import android.content.Context;
 import android.content.res.Configuration;
 import android.content.res.Resources;
 import android.os.SystemClock;
+import android.telephony.CellSignalStrength;
+import android.telephony.CellSignalStrengthLte;
+import android.telephony.CellSignalStrengthNr;
 import android.telephony.SignalStrength;
 import android.telephony.SubscriptionInfo;
 import android.telephony.SubscriptionManager;
@@ -22,7 +25,10 @@ import android.view.View;
 
 import java.lang.reflect.Field;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Snapshot of everything the trio glyph needs: battery level / charge state, the
@@ -176,6 +182,11 @@ final class TrioState {
      * wrong draws two grey rows instead of falling back to the single row.
      */
     static volatile int[] sSlotLevels = { -1, -1 };
+    private static volatile Map<Integer, Integer> measuredLevels = Collections.emptyMap();
+
+    static int measuredOrSystem(int subId, int systemLevel) {
+        return measuredLevels.getOrDefault(subId, systemLevel);
+    }
 
     /** The current default-data SIM's slot, or {@code -1} when it is unknown. */
     static volatile int sDataSlot = -1;
@@ -425,6 +436,7 @@ final class TrioState {
             return;
         }
         final int[] levels = { -1, -1 };
+        Map<Integer, Integer> measurements = TrioConfig.appearance().measuredSignal ? new HashMap<>() : null;
         int dataSlot = -1;
         try {
             final SubscriptionManager subs =
@@ -432,6 +444,7 @@ final class TrioState {
             final TelephonyManager tel =
                     (TelephonyManager) context.getSystemService(Context.TELEPHONY_SERVICE);
             if (subs == null || tel == null) {
+                measuredLevels = Collections.emptyMap();
                 return;
             }
             final int dataSubId = SubscriptionManager.getDefaultDataSubscriptionId();
@@ -450,7 +463,7 @@ final class TrioState {
                     if (slot < 0 || slot >= SIM_SLOTS) {
                         continue;
                     }
-                    levels[slot] = levelOf(tel, subId);
+                    levels[slot] = levelOf(tel, subId, measurements);
                 }
             }
         } catch (Throwable ignored) {
@@ -458,6 +471,7 @@ final class TrioState {
         }
         // Publish only once the whole reading is consistent, so a frame never
         // pairs SIM 1's level with SIM 2's from a different poll.
+        measuredLevels = measurements == null ? Collections.emptyMap() : measurements;
         sSlotLevels = levels;
         sDataSlot = dataSlot;
     }
@@ -471,7 +485,7 @@ final class TrioState {
      * while the stock bar drew a full four bars, so a dual row fed by
      * {@code getLevel()} sat one notch below the icon the single row matches.
      */
-    private static int levelOf(TelephonyManager tel, int subId) {
+    private static int levelOf(TelephonyManager tel, int subId, Map<Integer, Integer> measurements) {
         try {
             final TelephonyManager perSim = tel.createForSubscriptionId(subId);
             if (perSim == null) {
@@ -481,11 +495,38 @@ final class TrioState {
             if (strength == null) {
                 return -1;
             }
+            if (measurements != null) {
+                int measured = measuredLevel(strength);
+                if (measured >= 0) measurements.put(subId, measured);
+            }
             final int level = miuiLevel(strength);
             return (level < 0 || level > 4) ? -1 : level;
         } catch (Throwable t) {
             return -1;
         }
+    }
+
+    // NSA can report both cells. Prefer NR when usable, otherwise use the LTE anchor.
+    private static int measuredLevel(SignalStrength strength) {
+        int lte = -1;
+        try {
+            for (CellSignalStrength cell : strength.getCellSignalStrengths()) {
+                if (cell instanceof CellSignalStrengthNr nr) {
+                    int level = ColorOsPolicy.measuredLevel(true, nr.getSsRsrp(), nr.getSsRsrq(), nr.getSsSinr());
+                    if (level >= 0) return level;
+                } else if (cell instanceof CellSignalStrengthLte anchor) {
+                    int snr = anchor.getRssnr();
+                    // Android 10 reports LTE RSSNR in tenths of a dB.
+                    if (android.os.Build.VERSION.SDK_INT == 29 && snr >= -200 && snr <= 300) {
+                        snr = Math.round(snr / 10f);
+                    }
+                    lte = ColorOsPolicy.measuredLevel(false, anchor.getRsrp(), anchor.getRsrq(), snr);
+                }
+            }
+        } catch (RuntimeException unavailable) {
+            // Keep the system level if the modem does not expose these measurements.
+        }
+        return lte;
     }
 
     /**

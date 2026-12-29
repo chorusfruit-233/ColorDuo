@@ -267,6 +267,7 @@ class SettingsRepository(context: Context) {
         e.putBoolean(k, value) }
 
     fun setDataSimOnly(value: Boolean) = writeBoolean(Prefs.KEY_DATA_SIM_ONLY, value)
+    fun setMeasuredSignal(value: Boolean) = writeBoolean(Prefs.KEY_MEASURED_SIGNAL, value)
 
     // ------------------------------------------------------- performance readouts
 

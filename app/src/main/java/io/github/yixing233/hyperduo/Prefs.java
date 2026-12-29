@@ -731,6 +731,7 @@ public final class Prefs {
      * <p>A brand-new key with a brand-new name.
      */
     public static final String KEY_DATA_SIM_ONLY = "data_sim_only";
+    public static final String KEY_MEASURED_SIGNAL = "measured_signal";
     /**
      * Draws the battery's charging power - watts, with one decimal below 10W - in
      * the status bar, in the same out-of-ring strip as the network type.
@@ -1450,6 +1451,7 @@ public final class Prefs {
     public static final boolean DEF_STACKED_SIGNAL = false;
     /** Off by default: the stacked reading shows both SIMs unless told otherwise. */
     public static final boolean DEF_DATA_SIM_ONLY = false;
+    public static final boolean DEF_MEASURED_SIGNAL = false;
 
     /**
      * Off by default: the status bar keeps the shipped size it had before the

@@ -135,6 +135,8 @@
 
 
 
+    <string name="measured_signal_title">Estimate signal bars from measurements (experimental)</string>
+    <string name="measured_signal_summary">Use RSRP, RSRQ and SINR for each 4G or 5G SIM. Use system bars when disabled or measurements are insufficient.</string>
     <string name="data_sim_only_title">Data SIM only</string>
 
 

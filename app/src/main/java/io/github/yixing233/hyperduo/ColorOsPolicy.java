@@ -70,6 +70,27 @@ final class ColorOsPolicy {
         return reported * 2;
     }
 
+    // Experimental 0..4 scale. Require power and give it twice the weight of each
+    // quality metric. Ignore unavailable/out-of-range values, including MAX_VALUE.
+    static int measuredLevel(boolean nr, int rsrp, int rsrq, int sinr) {
+        if (rsrp < (nr ? -156 : -140) || rsrp > (nr ? -31 : -43)) return -1;
+        int sum = 2 * bars(rsrp, -120, -110, -100, -90);
+        int weight = 2;
+        if (rsrq >= (nr ? -43 : -34) && rsrq <= (nr ? 20 : 3)) {
+            sum += bars(rsrq, -19, -15, -12, -9);
+            weight++;
+        }
+        if (sinr >= (nr ? -23 : -20) && sinr <= (nr ? 40 : 30)) {
+            sum += bars(sinr, -5, 0, 10, 20);
+            weight++;
+        }
+        return Math.round((float) sum / weight);
+    }
+
+    private static int bars(int value, int poor, int fair, int good, int excellent) {
+        return value >= excellent ? 4 : value >= good ? 3 : value >= fair ? 2 : value >= poor ? 1 : 0;
+    }
+
     static int mobileLevel(int level, int numberOfLevels, boolean inService) {
         if (!inService) return 0;
         if (level < 0 || numberOfLevels < 2) return -1;
