@@ -47,7 +47,13 @@ public final class ColorOsPolicyTest {
         check(ColorOsPolicy.dataType(19, null).equals("4G"), "LTE CA is LTE in data mode");
         check(ColorOsPolicy.dataType(3, 3).equals("3G"), "stale NR state cannot override UMTS");
         check(ColorOsPolicy.radioType(13, 3, 13, 0).equals("5G"), "NSA over LTE is 5G");
-        check(ColorOsPolicy.radioType(13, 5, 13, 0).equals("5G+"), "advanced NR override");
+        check(ColorOsPolicy.radioType(13, 5, 13, 0).equals("5G"), "NSA advanced alone lacks branding");
+        check(ColorOsPolicy.radioType(20, 5, 20, 0).equals("5G"), "SA advanced alone lacks branding");
+        check(ColorOsPolicy.radioType(13, 1, 13, 0).equals("4G+"), "LTE CA stays LTE");
+        check(ColorOsPolicy.radioType(20, 1, 20, 0).equals("5G"), "LTE override cannot demote NR");
+        check(ColorOsPolicy.radioType(3, 5, 3, 0).equals("3G"), "invalid advanced override");
+        check(ColorOsPolicy.drawableType("ic_5g_plus_plus_6rx_mobiledata").isEmpty(), "6Rx is not a 5GA logo");
+        check(ColorOsPolicy.drawableType("ic_5g_a_mobiledata").equals("5GA"), "explicit 5G-A logo");
         check(ColorOsPolicy.radioType(13, 3, 3, 0).equals("3G"), "stale override cannot mask a RAT change");
         check(ColorOsPolicy.radioType(0, 0, 0, 13).equals("4G"), "voice registration when data is off");
         check(ColorOsPolicy.radioType(0, 0, 0, 0).isEmpty(), "unknown never fabricates service");
@@ -59,9 +65,12 @@ public final class ColorOsPolicyTest {
                     "OS15/16 native icon groups preserve their carrier label: " + label);
         }
         check("5G".equals(ColorOsPolicy.networkType(new LegacyIconModel("5GBasic_6Rx"))), "basic NR alias");
-        check("5G+".equals(ColorOsPolicy.networkType(new LegacyIconModel("5G_PLUS"))), "enhanced NR alias");
-        check("5G+".equals(ColorOsPolicy.networkType(new LegacyIconModel("5GUWB"))), "UWB NR alias");
+        for (String group : new String[] {"5G_PLUS", "5GUWB", "5GUWB_6Rx", "5G_PLUS_PLUS"}) {
+            check("5G".equals(ColorOsPolicy.networkType(new LegacyIconModel(group))), "ambiguous group " + group);
+        }
+        check("5G+".equals(ColorOsPolicy.networkType(new LegacyIconModel("5G+"))), "literal plus label");
         check("5GA".equals(ColorOsPolicy.networkType(new LegacyIconModel("5G_PLUS_PLUS_6Rx"))), "advanced NR alias");
+        check("5G".equals(ColorOsPolicy.chooseNetworkType("5G", "5GA", "", "", "")), "bound text wins");
         check("LTE+".equals(ColorOsPolicy.networkType(new GetterLegacyIcon())), "old icon group getter fallback");
         for (String hidden : new String[] {"Unknown", "DataDisabled", "NotDefaultData", "WFC", "CWF", "debug"}) {
             check(ColorOsPolicy.networkType(new LegacyIconModel(hidden)).isEmpty(), "non-RAT state is not a label");

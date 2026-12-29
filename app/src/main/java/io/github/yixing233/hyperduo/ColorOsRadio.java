@@ -17,26 +17,39 @@ final class ColorOsRadio {
         final int dataId;
         final int dataSlot;
         final DuoPolicy.Radio[] services;
+        private final ServiceState[] registration;
         final DuoPolicy.Radio radio;
         final DuoPolicy.Radio reportedRadio;
 
         Sample(List<SubscriptionInfo> subscriptions, int dataId, int dataSlot,
                DuoPolicy.Radio[] services, DuoPolicy.Radio radio) {
-            this(subscriptions, dataId, dataSlot, services, radio, radio);
+            this(subscriptions, dataId, dataSlot, services, radio, radio, null);
         }
 
         private Sample(List<SubscriptionInfo> subscriptions, int dataId, int dataSlot,
-                       DuoPolicy.Radio[] services, DuoPolicy.Radio radio, DuoPolicy.Radio reportedRadio) {
+                       DuoPolicy.Radio[] services, DuoPolicy.Radio radio, DuoPolicy.Radio reportedRadio,
+                       ServiceState[] registration) {
             this.subscriptions = subscriptions;
             this.dataId = dataId;
             this.dataSlot = dataSlot;
             this.services = services;
+            this.registration = registration;
             this.radio = radio;
             this.reportedRadio = reportedRadio;
         }
 
         Sample displayedAs(DuoPolicy.Radio displayed) {
-            return new Sample(subscriptions, dataId, dataSlot, services, displayed, reportedRadio);
+            return new Sample(subscriptions, dataId, dataSlot, services, displayed, reportedRadio, registration);
+        }
+
+        // Reuse the existing WWAN snapshot. No extra per-host TelephonyManager calls.
+        String dataType(int slot) {
+            if (registration == null || slot < 0 || slot >= registration.length) return "";
+            ServiceState state = registration[slot];
+            Object rat = Refl.callByName(state, "getDataNetworkType");
+            if (!(rat instanceof Integer data)) return "";
+            Object nr = data == 13 || data == 19 ? Refl.callByName(state, "getNrState") : null;
+            return ColorOsPolicy.dataType(data, nr);
         }
 
         String registrationKey() {
@@ -82,6 +95,7 @@ final class ColorOsRadio {
             int dataId = SubscriptionManager.getDefaultDataSubscriptionId();
             int dataSlot = -1;
             DuoPolicy.Radio[] services = unknown().services;
+            ServiceState[] registration = new ServiceState[services.length];
             for (SubscriptionInfo info : subscriptions) {
                 if (info == null) continue;
                 int slot = info.getSimSlotIndex();
@@ -92,6 +106,7 @@ final class ColorOsRadio {
                     if (service != null) {
                         Object data = Refl.callByName(service, "getDataRegistrationState");
                         if (!(data instanceof Number)) data = Refl.callByName(service, "getDataRegState");
+                        if (Integer.valueOf(0).equals(data)) registration[slot] = service;
                         Object emergency = Refl.callByName(service, "isEmergencyOnly");
                         services[slot] = DuoPolicy.service(service.getState(),
                                 data instanceof Number ? ((Number) data).intValue() : -1,
@@ -114,8 +129,8 @@ final class ColorOsRadio {
                 }
             }
             Boolean present = subscriptions.isEmpty() ? simPresent(telephony) : Boolean.TRUE;
-            return new Sample(subscriptions, dataId, dataSlot, services,
-                    DuoPolicy.radio(false, subscriptions.size(), present, dataSlot, services));
+            DuoPolicy.Radio radio = DuoPolicy.radio(false, subscriptions.size(), present, dataSlot, services);
+            return new Sample(subscriptions, dataId, dataSlot, services, radio, radio, registration);
         } catch (RuntimeException unavailable) {
             return unknown();
         }

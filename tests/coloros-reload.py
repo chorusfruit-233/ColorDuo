@@ -49,8 +49,6 @@ files = {
  public void registerTelephonyCallback(java.util.concurrent.Executor e,TelephonyCallback c){
   if(deny)throw new SecurityException(); callback=c;registered++; }
  public void unregisterTelephonyCallback(TelephonyCallback c){if(c!=callback)throw new AssertionError();removed++;callback=null;}
- public int nrState;
- public Object getServiceState(){return this;} public int getNrState(){return nrState;}
  public int getDataNetworkType(){return data;} public int getVoiceNetworkType(){return voice;}
  public void emit(int n,int o){((TelephonyCallback.DisplayInfoListener)callback).onDisplayInfoChanged(new TelephonyDisplayInfo(n,o));} }''',
 'io/github/libxposed/api/XposedModuleInterface.java': '''package io.github.libxposed.api; public interface XposedModuleInterface {
@@ -104,15 +102,7 @@ public class ReloadTest {
   check(a.registered==1,"repaint does not duplicate listeners");
   a.emit(13,3);check(ColorOsNetworkType.read(11).equals("5G"),"NSA label independent of native visibility");
   check(ColorOsNetworkType.read(22).equals("5G"),"data SIM switch reads the selected line");
-  a.nrState=2;
-  check(ColorOsNetworkType.dataType(11).equals("4G"),"NSA capability alone is LTE");
-  a.nrState=3;
-  check(ColorOsNetworkType.dataType(11).equals("5G"),"connected NR secondary cell");
-  b.emit(20,5);
-  check(ColorOsNetworkType.dataType(22).equals("5G"),"NR data ignores branding");
-  check(ColorOsNetworkType.read(22).equals("5G+"),"system mode preserves enhanced override");
   a.emit(0,0);a.data=0;a.voice=13;check(ColorOsNetworkType.read(11).equals("4G"),"data off retains voice RAT");
-  check(ColorOsNetworkType.dataType(11).isEmpty(),"unknown data allows native fallback");
   a.voice=0;check(ColorOsNetworkType.read(11).isEmpty(),"explicit unknown clears previous 5G");
   ColorOsNetworkType.sync(c,List.of(new SubscriptionInfo(22)));
   check(a.removed==1,"removed SIM listener released");

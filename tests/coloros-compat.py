@@ -192,7 +192,7 @@ class CompatTest {
         refreshHosts();
         check("LTE+".equals(mobile.networkType("4G", id -> "", false)),"periodic host refresh retains a type-only subscription");
         ((Flow)mobile.iconGroup).value=new LegacyIconModel("5G_PLUS");
-        check("5G+".equals(mobile.networkType("4G", id -> "", false)),"native RAT changes do not retain the initial value");
+        check("5G".equals(mobile.networkType("4G", id -> "", false)),"native RAT changes do not retain the initial value");
         mobile.type=new Flow(new IconResource(123));
         SIGNAL_FLOWS.active.add(mobile.type);
         check("5G".equals(mobile.networkType("", id -> "ic_5g_mobiledata", true)),
@@ -201,11 +201,14 @@ class CompatTest {
                 "genuine plus drawable remains enhanced");
         check("5GA".equals(mobile.networkType("", id -> "stat_sys_data_5ga", false)),
                 "5GA stays distinct");
-        check("5G+".equals(mobile.networkType("", id -> {throw new IllegalArgumentException();}, false)),
+        check("5G".equals(mobile.networkType("", id -> {throw new IllegalArgumentException();}, false)),
                 "unavailable resource falls back to group");
         ((Flow)mobile.type).value=new OverriddenIcon("5G_PLUS", 456);
         check("5G".equals(mobile.networkType("", id -> id == 456 ? "stat_sys_data_5g" : "", false)),
                 "carrier override iconId wins over its inherited name");
+        ((Flow)mobile.iconGroup).value=new LegacyIconModel("5G_PLUS_PLUS_6Rx");
+        check("5GA".equals(mobile.networkType("", id -> "ic_5g_mobiledata", false)),
+                "existing ColorOS 5GA group survives a generic wrapper");
         ((Flow)mobile.type).value=null;
         ((Flow)mobile.iconGroup).value=new LegacyIconModel("Unknown");
         check("4G".equals(mobile.networkType("4G", id -> "", false)),"unknown native group falls back without inventing a label");

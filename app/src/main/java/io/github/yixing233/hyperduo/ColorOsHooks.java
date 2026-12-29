@@ -969,10 +969,11 @@ final class ColorOsHooks {
             String mapped = ColorOsPolicy.networkType(group);
             String groupDrawable = ColorOsPolicy.networkDrawable(group, resourceName);
             String groupLabel = ColorOsPolicy.drawableType(groupDrawable);
+            if (groupLabel.isEmpty() || "5GA".equals(mapped)) groupLabel = mapped;
             if (debug) typeDetails = " binder=" + renderedType + " drawable=" + drawable
                     + " wrapper=" + label + " group=" + ColorOsPolicy.nativeMember(group, "name", "getName")
                     + " groupDrawable=" + groupDrawable;
-            return ColorOsPolicy.chooseNetworkType(renderedType, groupLabel.isEmpty() ? mapped : groupLabel,
+            return ColorOsPolicy.chooseNetworkType(renderedType, groupLabel,
                     label, ColorOsPolicy.networkType(SIGNAL_FLOWS.read(cellularType, null)), radio);
         }
     }
@@ -1383,7 +1384,7 @@ final class ColorOsHooks {
                         state.mobileLevel = state.slotLevels[slot];
                         boolean useData = mobileAppearance.ownsType() && TrioConfig.get().dataRadioType;
                         boolean debug = TrioConfig.debugLog();
-                        String data = useData ? ColorOsNetworkType.dataType(id) : "";
+                        String data = useData ? radio.dataType(slot) : "";
                         String nativeType = mobile == null || (!data.isEmpty() && !debug) ? ""
                                 : mobile.networkType("", meter.getResources()::getResourceEntryName, debug);
                         state.mobileType = data.isEmpty() ? nativeType : data;

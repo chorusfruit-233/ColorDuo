@@ -49,22 +49,6 @@ final class ColorOsNetworkType {
         }
     }
 
-    static String dataType(int subscriptionId) {
-        Line line = LINES.get(subscriptionId);
-        if (line == null) return "";
-        int data;
-        try { data = line.manager.getDataNetworkType(); }
-        catch (RuntimeException unavailable) { return ""; }
-        Object nrState = null;
-        if (data == 13 || data == 19) {
-            try {
-                // Hidden on some SDKs. Only NR_STATE_CONNECTED (3) confirms LTE + NR.
-                nrState = Refl.callByName(line.manager.getServiceState(), "getNrState");
-            } catch (RuntimeException unavailable) { /* retain the known LTE anchor */ }
-        }
-        return ColorOsPolicy.dataType(data, nrState);
-    }
-
     static String read(int subscriptionId) {
         Line line = LINES.get(subscriptionId);
         if (line == null) return "";
