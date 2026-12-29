@@ -1354,15 +1354,21 @@ final class ColorOsHooks {
                         int level = ColorOsPolicy.mobileLevel(integer(Refl.callByName(signal, "getLevel"), -1),
                                 integer(Refl.callByName(signal, "getNumberOfLevels"), -1), inService);
                         if (level >= 0) state.slotLevels[slot] = level;
+                        if (inService && mobileAppearance.measuredSignal) {
+                            state.slotLevels[slot] = TrioState.measuredOrSystem(id, state.slotLevels[slot]);
+                        }
                     } else if (signal != null) {
                         // Satellite models share the icon channel, but are not cellular bars.
                         state.slotLevels[slot] = -1;
+                    } else if (mobileAppearance.measuredSignal && radio.services[slot] == DuoPolicy.Radio.AVAILABLE) {
+                        state.slotLevels[slot] = TrioState.measuredOrSystem(id, state.slotLevels[slot]);
                     }
                     if (DuoPolicy.hasNotice(radio.services[slot])) state.slotLevels[slot] = 0;
                     if (id == dataId || (dataId < 0 && state.mobileLevel < 0)) {
                         state.mobileLevel = state.slotLevels[slot];
                         state.mobileType = mobile == null ? "" : mobile.networkType("");
                         if (state.mobileType.isEmpty()) state.mobileType = ColorOsNetworkType.read(id);
+                        state.mobileType = ColorOsPolicy.displayType(Build.MODEL, state.mobileType);
                         if (state.dataSlot < 0) state.dataSlot = slot;
                         if (state.mobileService == DuoPolicy.Radio.UNKNOWN && mobile != null) {
                             Object service = value(mobile.inService);

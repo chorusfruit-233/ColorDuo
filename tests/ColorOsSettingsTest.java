@@ -70,6 +70,15 @@ public final class ColorOsSettingsTest {
     }
 
     public static void main(String[] args) {
+        TrioSettings system = TrioSettings.defaults();
+        check(!system.measuredSignal && !TrioSettings.fromBundle(new Bundle()).measuredSignal,
+                "system bars by default and on upgrade");
+        TrioSettings measured = system.copy();
+        measured.measuredSignal = true;
+        check(TrioAppearance.of(measured.copy()).measuredSignal, "measurement survives copy");
+        check(TrioSettings.fromBundle(measured.toBundle()).measuredSignal, "measurement survives reload");
+        check(system.applyKeyFrom(measured, Prefs.KEY_MEASURED_SIGNAL) && system.measuredSignal,
+                "measurement live update");
         componentOffsetSettings();
         cacheInvalidation();
         powerSavingSnapshots();

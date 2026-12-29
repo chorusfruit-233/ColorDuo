@@ -153,6 +153,8 @@
 
 
 
+    <string name="measured_signal_title">按实测指标计算信号强度（实验性）</string>
+    <string name="measured_signal_summary">根据每张 SIM 卡的 RSRP、RSRQ 和 SINR 估算 4G / 5G 信号格数。关闭或数据不足时沿用系统格数。</string>
     <string name="data_sim_only_title">仅显示上网卡</string>
 
 

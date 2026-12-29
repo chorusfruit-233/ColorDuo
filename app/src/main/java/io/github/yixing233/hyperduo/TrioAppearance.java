@@ -121,6 +121,7 @@ public final class TrioAppearance {
     public final boolean showSim2;
     /** The user wants only the current data SIM in the out-of-ring reading. */
     public final boolean dataSimOnly;
+    public final boolean measuredSignal;
     /** The battery percentage is drawn. */
     public final boolean value;
     /** The charging bolt toggle; the free ring gives it a slot independent of the percentage. */
@@ -420,6 +421,7 @@ public final class TrioAppearance {
         showSim1 = c.showSim1;
         showSim2 = c.showSim2;
         dataSimOnly = c.dataSimOnly;
+        measuredSignal = c.measuredSignal;
         value = c.showValue;
         // Visibility is independent of charging state and slot placement.
         boltWanted = c.showBolt;

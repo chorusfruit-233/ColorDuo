@@ -74,6 +74,7 @@ internal enum class ContentControl(val owner: TrioSettingsPart) {
      */
     Stacked(TrioSettingsPart.Mobile),
     DataSim(TrioSettingsPart.Mobile),
+    MeasuredSignal(TrioSettingsPart.Mobile),
     Sim1(TrioSettingsPart.Mobile),
     Sim2(TrioSettingsPart.Mobile),
     PairShape(TrioSettingsPart.Mobile),
@@ -132,7 +133,7 @@ internal fun contentControlsFor(part: TrioSettingsPart, settings: TrioSettings):
             ContentControl.SignalLayout,ContentControl.SimPair,ContentControl.Sim1,ContentControl.Sim2,
             ContentControl.PairSim1,ContentControl.PairSim2,ContentControl.DataSim,
             ContentControl.PairShape,ContentControl.PairMirror,ContentControl.PairReverse,
-            ContentControl.PairSingle).indexOf(control)
+            ContentControl.PairSingle,ContentControl.MeasuredSignal).indexOf(control)
     }
 }
 
@@ -265,6 +266,10 @@ internal fun ContentControlRow(
         // The signal's position is no longer a switch: a card placed in a third is drawn
         // there, and a card that is not placed hands the reading back to MIUI. There is no
         // third state to choose between, so the old row is gone.
+        ContentControl.MeasuredSignal -> ContentToggle(a.measuredSignal,
+            R.string.measured_signal_title, R.string.measured_signal_summary, master) { value ->
+                update { it.setMeasuredSignal(value) }
+            }
         ContentControl.DataSim -> ContentToggle(a.dataSimOnly, R.string.data_sim_only_title,
             null, master) { value -> update { it.setDataSimOnly(value) } }
         ContentControl.SignalLayout -> ContentChoice(

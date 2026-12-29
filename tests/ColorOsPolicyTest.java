@@ -6,6 +6,22 @@ import java.util.Set;
 /** Run with tests/coloros-policy.sh; no Android runtime or phone is needed. */
 public final class ColorOsPolicyTest {
     public static void main(String[] args) {
+        check("5G".equals(ColorOsPolicy.displayType("PJE110", ColorOsPolicy.radioType(20, 5, 20, 0))),
+                "Ace 3 ordinary NR override");
+        check("5G".equals(ColorOsPolicy.displayType("PJE110",
+                ColorOsPolicy.networkType(new LegacyIconModel("5G_PLUS")))), "Ace 3 enhanced icon");
+        check("5GA".equals(ColorOsPolicy.displayType("PJE110",
+                ColorOsPolicy.networkType(new LegacyIconModel("5G_PLUS_PLUS_6Rx")))), "Ace 3 advanced icon");
+        check("5G+".equals(ColorOsPolicy.displayType("PJZ110", "5G+")), "other devices retain plus");
+        check("4G+".equals(ColorOsPolicy.displayType("PJE110", "4G+")), "LTE unaffected");
+        int missing = Integer.MAX_VALUE;
+        equal(-1, ColorOsPolicy.measuredLevel(true, missing, -10, 15), "missing NR power");
+        equal(-1, ColorOsPolicy.measuredLevel(false, -150, -10, 15), "invalid LTE power");
+        equal(0, ColorOsPolicy.measuredLevel(true, -125, -20, -10), "weak NR");
+        equal(4, ColorOsPolicy.measuredLevel(false, -90, -9, 20), "excellent LTE");
+        equal(2, ColorOsPolicy.measuredLevel(true, -110, missing, missing), "power only");
+        equal(2, ColorOsPolicy.measuredLevel(true, -90, -21, -10), "quality reduces bars");
+        equal(3, ColorOsPolicy.measuredLevel(false, -90, missing, -10), "missing quality ignored");
         equal(4, ColorOsPolicy.mobileLevel(4, 5, true), "four-bar full service");
         equal(4, ColorOsPolicy.mobileLevel(5, 6, true), "five-bar full service");
         equal(2, ColorOsPolicy.mobileLevel(3, 6, true), "five-bar intermediate service");
