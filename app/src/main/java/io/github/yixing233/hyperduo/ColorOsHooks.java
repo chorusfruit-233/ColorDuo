@@ -1257,7 +1257,7 @@ final class ColorOsHooks {
             state.chargingPaused = observedCharge == DuoPolicy.Charge.PAUSED;
             ColorOsChargeSpeed.Sample protocol = observedSpeed;
             ColorOsChargeTier tier = ColorOsChargeTier.resolve(state.charging, charge, viewModel, battery,
-                    protocol, this::nativeChargeColor);
+                    protocol, this::nativeChargeColor, TrioConfig.get().protocolFirst);
             state.chargingSpeed = tier.speed;
             state.quickCharging = state.charging && tier.speed != ChargeSpeed.NORMAL;
             String speedNote = "ColorOS charge speed: tier=" + tier.speed

@@ -134,6 +134,7 @@ public final class TrioSettings {
      */
     public boolean dataSimOnly;
     public boolean measuredSignal;
+    public boolean protocolFirst;
 
     public boolean roleColors;
     public int criticalOnDark;
@@ -400,6 +401,7 @@ public final class TrioSettings {
         s.showSim2 = Prefs.DEF_SHOW_SIM_2;
         s.dataSimOnly = Prefs.DEF_DATA_SIM_ONLY;
         s.measuredSignal = Prefs.DEF_MEASURED_SIGNAL;
+        s.protocolFirst = Prefs.DEF_PROTOCOL_FIRST;
         s.perfPower = Prefs.DEF_PERF_POWER;
         s.perfTemp = Prefs.DEF_PERF_TEMP;
         s.perfTempChargingOnly = Prefs.DEF_PERF_TEMP_CHARGING_ONLY;
@@ -608,6 +610,7 @@ public final class TrioSettings {
         }
         s.dataSimOnly = p.getBoolean(Prefs.KEY_DATA_SIM_ONLY, Prefs.DEF_DATA_SIM_ONLY);
         s.measuredSignal = p.getBoolean(Prefs.KEY_MEASURED_SIGNAL, Prefs.DEF_MEASURED_SIGNAL);
+        s.protocolFirst = p.getBoolean(Prefs.KEY_PROTOCOL_FIRST, Prefs.DEF_PROTOCOL_FIRST);
         s.perfPower = p.getBoolean(Prefs.KEY_PERF_POWER, Prefs.DEF_PERF_POWER);
         s.perfTemp = p.getBoolean(Prefs.KEY_PERF_TEMP, Prefs.DEF_PERF_TEMP);
         s.perfTempChargingOnly = p.getBoolean(Prefs.KEY_PERF_TEMP_CHARGING_ONLY,
@@ -1079,6 +1082,7 @@ public final class TrioSettings {
         s.showSim2 = showSim2;
         s.dataSimOnly = dataSimOnly;
         s.measuredSignal = measuredSignal;
+        s.protocolFirst = protocolFirst;
         s.perfPower = perfPower;
         s.perfTemp = perfTemp;
         s.perfTempChargingOnly = perfTempChargingOnly;
@@ -1247,6 +1251,7 @@ public final class TrioSettings {
             case Prefs.KEY_SHOW_SIM_2: showSim2 = src.showSim2; return true;
             case Prefs.KEY_DATA_SIM_ONLY: dataSimOnly = src.dataSimOnly; return true;
             case Prefs.KEY_MEASURED_SIGNAL: measuredSignal = src.measuredSignal; return true;
+            case Prefs.KEY_PROTOCOL_FIRST: protocolFirst = src.protocolFirst; return true;
             case Prefs.KEY_PERF_POWER: perfPower = src.perfPower; return true;
             case Prefs.KEY_PERF_TEMP: perfTemp = src.perfTemp; return true;
             case Prefs.KEY_PERF_TEMP_CHARGING_ONLY: perfTempChargingOnly = src.perfTempChargingOnly; return true;
@@ -1418,6 +1423,7 @@ public final class TrioSettings {
                 s.trioStyle);
         s.dataSimOnly = bundle.getBoolean(Prefs.KEY_DATA_SIM_ONLY, Prefs.DEF_DATA_SIM_ONLY);
         s.measuredSignal = bundle.getBoolean(Prefs.KEY_MEASURED_SIGNAL, Prefs.DEF_MEASURED_SIGNAL);
+        s.protocolFirst = bundle.getBoolean(Prefs.KEY_PROTOCOL_FIRST, Prefs.DEF_PROTOCOL_FIRST);
         s.perfPower = bundle.getBoolean(Prefs.KEY_PERF_POWER, Prefs.DEF_PERF_POWER);
         s.perfTemp = bundle.getBoolean(Prefs.KEY_PERF_TEMP, Prefs.DEF_PERF_TEMP);
         s.perfTempChargingOnly = bundle.getBoolean(
@@ -1659,6 +1665,7 @@ public final class TrioSettings {
         b.putBoolean(Prefs.styledKey(Prefs.KEY_SHOW_SIM_2, style), showSim2);
         b.putBoolean(Prefs.KEY_DATA_SIM_ONLY, dataSimOnly);
         b.putBoolean(Prefs.KEY_MEASURED_SIGNAL, measuredSignal);
+        b.putBoolean(Prefs.KEY_PROTOCOL_FIRST, protocolFirst);
         b.putBoolean(Prefs.KEY_PERF_POWER, perfPower);
         b.putBoolean(Prefs.KEY_PERF_TEMP, perfTemp);
         b.putBoolean(Prefs.KEY_PERF_TEMP_CHARGING_ONLY, perfTempChargingOnly);
@@ -1831,6 +1838,7 @@ public final class TrioSettings {
                 && showSim2 == s.showSim2
                 && dataSimOnly == s.dataSimOnly
                 && measuredSignal == s.measuredSignal
+                && protocolFirst == s.protocolFirst
                 // The two performance readouts are stored settings like any
                 // other, and the same issue 25 trap applies: the settings screen
                 // holds the snapshot in a mutableStateOf whose default policy is

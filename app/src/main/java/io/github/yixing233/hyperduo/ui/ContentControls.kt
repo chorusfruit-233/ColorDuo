@@ -46,6 +46,7 @@ internal enum class ContentControl(val owner: TrioSettingsPart) {
     SplitLink(TrioSettingsPart.Structure),
     SplitCap(TrioSettingsPart.Structure),
     PausedGray(TrioSettingsPart.Battery),
+    ChargePalette(TrioSettingsPart.Battery),
     ChargeFlow(TrioSettingsPart.Battery),
     ChargeFlowDirection(TrioSettingsPart.Battery),
     // --- per component: its own switch ----------------------------------------
@@ -237,6 +238,11 @@ internal fun ContentControlRow(
             summaryRes = R.string.pair_visibility_summary,
             dependencies = master,
         ) { value -> update { it.setShowSim2(value) } }
+        ContentControl.ChargePalette -> ContentChoice(if (settings.protocolFirst) 1 else 0,
+            R.string.charge_palette_title, R.string.charge_palette_summary,
+            listOf(R.string.drawing_theme_system, R.string.charge_palette_protocol), master) { value ->
+                update { it.setProtocolFirst(value == 1) }
+            }
         ContentControl.ChargeFlow -> ContentToggle(settings.chargeFlow,
             R.string.charge_flow_title, R.string.charge_flow_summary, master) { value ->
                 update { it.setChargeFlow(value) }

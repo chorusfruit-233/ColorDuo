@@ -70,6 +70,10 @@ public final class ColorOsSettingsTest {
     }
 
     public static void main(String[] args) {
+        TrioSettings palette = TrioSettings.defaults();
+        check(!palette.protocolFirst, "system charging palette by default");
+        palette.protocolFirst = true;
+        check(TrioSettings.fromBundle(palette.copy().toBundle()).protocolFirst, "protocol palette survives reload");
         TrioSettings system = TrioSettings.defaults();
         check(!system.measuredSignal && !TrioSettings.fromBundle(new Bundle()).measuredSignal,
                 "system bars by default and on upgrade");

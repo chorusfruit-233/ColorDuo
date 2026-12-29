@@ -79,8 +79,18 @@ public class ChargeSpeedTest {
   }
   check(ColorOsChargeTier.resolve(true,model,vm,null,svooc,THEME).speed==ChargeSpeed.NORMAL);
   check(ColorOsChargeTier.resolve(true,model,vm,null,pd,THEME).speed==ChargeSpeed.QUICK);
+  // #30: the same green native icon can represent distinct charging protocols.
+  check(ColorOsChargeTier.resolve(true,model,vm,null,ufcs,THEME,true).speed==ChargeSpeed.FLASH);
+  check(ColorOsChargeTier.resolve(true,model,vm,null,svooc,THEME,true).speed==ChargeSpeed.SUPER);
+  check(ColorOsChargeTier.resolve(true,model,vm,null,pd,THEME,true).speed==ChargeSpeed.QUICK);
+  check(ColorOsChargeTier.resolve(false,model,vm,null,svooc,THEME,true).speed==ChargeSpeed.NORMAL);
+  model.heat=true;
+  check(ColorOsChargeTier.resolve(true,model,vm,null,svooc,THEME,true).speed==ChargeSpeed.NORMAL);
+  model.heat=false;
+  check(ColorOsChargeTier.resolve(true,null,null,null,null,THEME,true).speed==ChargeSpeed.NORMAL);
   Charge flagged=new Charge(44){public boolean getUfcsCharging(){return true;}};
   flagged.superVooc=false;
+  check(ColorOsChargeTier.resolve(true,flagged,null,null,null,THEME,true).speed==ChargeSpeed.FLASH);
   check(ColorOsChargeTier.resolve(true,flagged,null,null,null,THEME).speed==ChargeSpeed.QUICK);
   vm.chargeIconColor=HIGH;
   check(ColorOsChargeTier.resolve(true,model,vm,null,svooc,n->HIGH).speed==ChargeSpeed.FLASH);
