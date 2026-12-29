@@ -267,6 +267,8 @@ class SettingsRepository(context: Context) {
         e.putBoolean(k, value) }
 
     fun setDataSimOnly(value: Boolean) = writeBoolean(Prefs.KEY_DATA_SIM_ONLY, value)
+    fun setDuoMode(value: Boolean) = writeBoolean(Prefs.KEY_DUO_MODE, value)
+    fun setDuoBars(value: Boolean) = writeBoolean(Prefs.KEY_DUO_BARS, value)
 
     // ------------------------------------------------------- performance readouts
 

@@ -145,6 +145,14 @@ internal fun ContentControlRow(
 ) {
     val a = TrioAppearance.of(settings)
     val master = listOf(a.glyph to R.string.master_title)
+    // While Duo manages placement, edit the top through its usual component picker.
+    if (a.duoMode) when (control) {
+        ContentControl.Wifi, ContentControl.Bolt, ContentControl.Clock, ContentControl.Type,
+        ContentControl.TypeHideOnWifi, ContentControl.ChargingShowsValue, ContentControl.Mobile,
+        ContentControl.Sim1, ContentControl.Sim2, ContentControl.SimPair, ContentControl.SignalLayout,
+        ContentControl.MemoryPosition -> return
+        else -> Unit
+    }
     val positioned = when (control) {
         ContentControl.Value -> TrioZones.Part.VALUE
 
@@ -167,7 +175,7 @@ internal fun ContentControlRow(
         WifiPositionControl(settings, ringSettings, update)
         return
     }
-    if (a.ring && positioned != null) {
+    if (a.ring && !a.duoMode && positioned != null) {
         RingPositionControl(positioned, ringSettings, update)
         if (control == ContentControl.Type || control == ContentControl.Clock) return
     }
@@ -607,7 +615,7 @@ private fun ContentToggle(
  *   on nothing, which is what the per-card rows need when the signal is outside the ring.
  */
 @Composable
-private fun ContentChoice(
+internal fun ContentChoice(
     selected: Int,
     title: Int,
     summaryRes: Int?,

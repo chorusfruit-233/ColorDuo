@@ -38,6 +38,12 @@
     <string name="drawing_move_title">Move it here?</string>
     <string name="drawing_move_summary">%1$s is currently in %2$s. Moving it here takes it out of %2$s.</string>
     <string name="drawing_move_confirm">Move here</string>
+    <string name="duo_mode">Duo mode</string>
+    <string name="duo_mode_summary">On Wi-Fi, show the Wi-Fi icon above the usual signal dots. On mobile data, show signal strength above the network type.</string>
+    <string name="duo_locked">Duo controls this area. Turn it off to edit the layout.</string>
+    <string name="duo_mobile_style">Mobile signal style</string>
+    <string name="duo_original">Original dots</string>
+    <string name="duo_bars">Bars + dots</string>
     <string name="drawing_priority_add">Add component</string>
     <string name="drawing_occupant_clock">Time</string>
     <string name="drawing_clock_fixed">The clock is fixed in the capsule; its size and weight can be adjusted.</string>

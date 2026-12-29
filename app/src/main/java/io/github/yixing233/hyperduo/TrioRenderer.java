@@ -628,7 +628,7 @@ public final class TrioRenderer {
                     DuoPolicy.automaticLevels(slots, dataSlot), sims, shownType, role, fg, appearance, radioMuted, wifiStandard);
         } else {
             drawRingLayout(canvas, level, charging, boltColor, wifiLevel, mobileLevel,
-                    slots, sims, shownType, role, fg, appearance, wifiConnected, radioMuted, flowPhase, wifiStandard);
+                    slots, dataSlot, sims, shownType, role, fg, appearance, wifiConnected, radioMuted, flowPhase, wifiStandard);
         }
 
         canvas.restoreToCount(save);
@@ -645,17 +645,17 @@ public final class TrioRenderer {
      */
     private static void drawRingLayout(Canvas canvas, int level, boolean charging,
                                        int boltColor, int wifiLevel, int mobileLevel,
-                                       int[] slotLevels, int sims, String mobileType, int role,
+                                       int[] slotLevels, int dataSlot, int sims, String mobileType, int role,
                                        int fg, TrioAppearance a, boolean wifiConnected, boolean radioMuted, float flowPhase, String wifiStandard) {
         final TrioAppearance.Ring r = a.ring(level, charging, wifiLevel, mobileType, sims,
                 wifiConnected);
         drawFreeRing(canvas, level, boltColor, wifiLevel, mobileLevel,
-                slotLevels, mobileType, role, fg, a, r, radioMuted, flowPhase, wifiStandard);
+                slotLevels, dataSlot, mobileType, role, fg, a, r, radioMuted, flowPhase, wifiStandard);
     }
 
     /** Explicit slots share the editor's thirds and fit ink on BOTH axes. */
     private static void drawFreeRing(Canvas c, int level, int boltColor, int wifiLevel,
-                                     int mobileLevel, int[] levels, String type, int role, int fg,
+                                     int mobileLevel, int[] levels, int dataSlot, String type, int role, int fg,
                                      TrioAppearance a, TrioAppearance.Ring r, boolean radioMuted, float flowPhase, String wifiStandard) {
         final float topOpening = ringOpeningDegrees(a,r,0,level,type);
         final float bottomOpening = ringOpeningDegrees(a,r,2,level,type);
@@ -711,6 +711,15 @@ public final class TrioRenderer {
                 c.translate(-TrioGeometry.BOLT_CX_REF, -TrioGeometry.BOLT_INK_CY);
                 FILL.setColor(boltColor);
                 c.drawPath(BOLT, FILL);
+            } else if (a.duoBars && z == Prefs.ZONE_CENTRE && part == Prefs.PART_MOBILE) {
+                final int primary = DuoPolicy.primarySlot(dataSlot, levels);
+                final int bars = primary < 0 ? mobileLevel : levels[primary];
+                final int dots = primary < 0 ? -1 : levels[1 - primary];
+                // Mirror the existing stack so the tallest bar is on the left.
+                final float scale = a.signalIconScaleFactor();
+                c.scale(-scale, scale);
+                c.translate(-width / 2f, -height / 2f);
+                drawStack(c, width, height, bars, dots, fg, a, 0f, 0f);
             } else if (part == Prefs.PART_SIM_PAIR) {
                 drawSimPairRing(c, levels, z,
                         4f * a.dotScaleFactor(), fg, a);
@@ -2394,7 +2403,7 @@ public final class TrioRenderer {
             arc(c, TrioGeometry.W_CX, TrioGeometry.W2_CY, TrioGeometry.W2_R,
                     TrioGeometry.W2_START, TrioGeometry.W2_SWEEP);
         }
-        if (level >= 1 || (level == 0 && a.followsTypePosition())) {
+        if (level >= 1 || (level == 0 && (a.duoMode || a.followsTypePosition()))) {
             FILL.setColor(fg);
             c.drawPath(WIFI_DOT, FILL);
         }
@@ -2546,6 +2555,11 @@ public final class TrioRenderer {
      */
     static boolean drawOutSignal(Canvas c, int width, int height, int bars, int dots,
                                  int fg, TrioAppearance a) {
+        return drawStack(c, width, height, bars, dots, fg, a, a.mobileDx, a.mobileDy);
+    }
+
+    private static boolean drawStack(Canvas c, float width, float height, int bars, int dots,
+                                     int fg, TrioAppearance a, float dx, float dy) {
         if (bars < 0 || width <= 0 || height <= 0) {
             return false;
         }
@@ -2557,16 +2571,16 @@ public final class TrioRenderer {
         // it would make the same bars a third taller whenever the dot row is
         // absent.
         final float inkH = outSignalInkH(dotRow);
-        final float scale = Math.min(width / (inkW+2f*Math.abs(a.mobileDx)), height / (TrioGeometry.STACK_INK_H+2f*Math.abs(a.mobileDy)));
+        final float scale = Math.min(width / (inkW+2f*Math.abs(dx)), height / (TrioGeometry.STACK_INK_H+2f*Math.abs(dy)));
         if (scale <= 0f) {
             return false;
         }
         final int columns = TrioGeometry.STACK_COLUMNS;
-        final float x0 = (width - inkW * scale) / 2f+a.mobileDx*scale;
+        final float x0 = (width - inkW * scale) / 2f+dx*scale;
         // One baseline for all four bars: the steps are in the tops, which is
         // what makes the row read as a level rather than as four separate bars.
         final float baseline = (height - inkH * scale) / 2f
-                + TrioGeometry.STACK_BAR_H[columns - 1] * scale+a.mobileDy*scale;
+                + TrioGeometry.STACK_BAR_H[columns - 1] * scale+dy*scale;
         final float barW = TrioGeometry.STACK_BAR_W * scale;
         final float radius = barW / 2f;
         final float dotR = TrioGeometry.STACK_DOT_D * scale / 2f;

@@ -768,7 +768,10 @@ public final class TrioZones {
      */
     public static boolean accepts(Zone zone, Part part, TrioSettings current) {
         if (zone == null) return false;
-        if (current != null && !TrioAppearance.of(current).zoneVisible(zone.ordinal())) return false;
+        if (current != null) {
+            TrioAppearance a = TrioAppearance.of(current);
+            if (!a.zoneVisible(zone.ordinal()) || a.duoOwns(zone.ordinal())) return false;
+        }
         if (zone == Zone.MIDDLE && Prefs.isSignalRow(encodePart(part))) return false;
         if (current == null || part == null) {
             return true;
@@ -991,6 +994,10 @@ public final class TrioZones {
         for (int z = 0; z < Prefs.ZONE_COUNT; z++) {
             final java.util.List<Integer> list = new java.util.ArrayList<>();
             for (int existing : current.ringZones[z]) {
+                if (current.duoMode && current.trioStyle == Prefs.STYLE_RING && z != 0) {
+                    list.add(existing);
+                    continue;
+                }
                 // Drop the id everywhere, then re-add it at the target's front: that single
                 // rule gives add, promote and move without three separate paths.
                 if (existing == id
@@ -1038,6 +1045,7 @@ public final class TrioZones {
         if (current == null || zone < 0 || zone >= Prefs.ZONE_COUNT) {
             return current;
         }
+        if (TrioAppearance.of(current).duoOwns(zone)) return current;
         final int[] list = current.ringZones[zone];
         if (index < 0 || index >= list.length) {
             return current;
@@ -1067,6 +1075,7 @@ public final class TrioZones {
         if (current == null || zone < 0 || zone >= Prefs.ZONE_COUNT) {
             return current;
         }
+        if (TrioAppearance.of(current).duoOwns(zone)) return current;
         final TrioSettings next = current.copy();
         final int[][] zones = TrioSettings.copyZones(current.ringZones);
         final int[] list = zones[zone];
@@ -1097,6 +1106,7 @@ public final class TrioZones {
      * the switch solver, because it is the one arrangement with no bands to place into.
      */
     public static java.util.List<Part> placementChoices(Zone zone, TrioSettings current, int sims) {
+        if (TrioAppearance.of(current).duoOwns(zone.ordinal())) return java.util.Collections.emptyList();
         return hasSlots(current)
                 ? ringChoices(zone)
                 : choices(zone, current.trioStyle == Prefs.STYLE_RECT, current, sims);

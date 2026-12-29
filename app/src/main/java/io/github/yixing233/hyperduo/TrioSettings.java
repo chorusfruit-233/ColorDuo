@@ -133,6 +133,8 @@ public final class TrioSettings {
      * Draws only the current data SIM in the out-of-ring reading, leaving the other out.
      */
     public boolean dataSimOnly;
+    public boolean duoMode;
+    public boolean duoBars;
 
     public boolean roleColors;
     public int criticalOnDark;
@@ -398,6 +400,8 @@ public final class TrioSettings {
         s.showSim1 = Prefs.DEF_SHOW_SIM_1;
         s.showSim2 = Prefs.DEF_SHOW_SIM_2;
         s.dataSimOnly = Prefs.DEF_DATA_SIM_ONLY;
+        s.duoMode = Prefs.DEF_DUO_MODE;
+        s.duoBars = Prefs.DEF_DUO_BARS;
         s.perfPower = Prefs.DEF_PERF_POWER;
         s.perfTemp = Prefs.DEF_PERF_TEMP;
         s.perfTempChargingOnly = Prefs.DEF_PERF_TEMP_CHARGING_ONLY;
@@ -605,6 +609,8 @@ public final class TrioSettings {
             s.showSim1 = true;
         }
         s.dataSimOnly = p.getBoolean(Prefs.KEY_DATA_SIM_ONLY, Prefs.DEF_DATA_SIM_ONLY);
+        s.duoMode = p.getBoolean(Prefs.KEY_DUO_MODE, Prefs.DEF_DUO_MODE);
+        s.duoBars = p.getBoolean(Prefs.KEY_DUO_BARS, Prefs.DEF_DUO_BARS);
         s.perfPower = p.getBoolean(Prefs.KEY_PERF_POWER, Prefs.DEF_PERF_POWER);
         s.perfTemp = p.getBoolean(Prefs.KEY_PERF_TEMP, Prefs.DEF_PERF_TEMP);
         s.perfTempChargingOnly = p.getBoolean(Prefs.KEY_PERF_TEMP_CHARGING_ONLY,
@@ -992,6 +998,8 @@ public final class TrioSettings {
         }
         final TrioSettings s = copy();
         s.trioStyle = Prefs.normalizeTrioStyle(style);
+        s.duoMode = other.duoMode;
+        s.duoBars = other.duoBars;
         s.showWifi = other.showWifi;
         s.showMobile = other.showMobile;
         s.showValue = other.showValue;
@@ -1075,6 +1083,8 @@ public final class TrioSettings {
         s.showSim1 = showSim1;
         s.showSim2 = showSim2;
         s.dataSimOnly = dataSimOnly;
+        s.duoMode = duoMode;
+        s.duoBars = duoBars;
         s.perfPower = perfPower;
         s.perfTemp = perfTemp;
         s.perfTempChargingOnly = perfTempChargingOnly;
@@ -1242,6 +1252,8 @@ public final class TrioSettings {
             case Prefs.KEY_SHOW_SIM_1: showSim1 = src.showSim1; return true;
             case Prefs.KEY_SHOW_SIM_2: showSim2 = src.showSim2; return true;
             case Prefs.KEY_DATA_SIM_ONLY: dataSimOnly = src.dataSimOnly; return true;
+            case Prefs.KEY_DUO_MODE: duoMode = src.duoMode; return true;
+            case Prefs.KEY_DUO_BARS: duoBars = src.duoBars; return true;
             case Prefs.KEY_PERF_POWER: perfPower = src.perfPower; return true;
             case Prefs.KEY_PERF_TEMP: perfTemp = src.perfTemp; return true;
             case Prefs.KEY_PERF_TEMP_CHARGING_ONLY: perfTempChargingOnly = src.perfTempChargingOnly; return true;
@@ -1412,6 +1424,8 @@ public final class TrioSettings {
         s.showSim2 = readStyledBoolean(bundle, Prefs.KEY_SHOW_SIM_2, Prefs.DEF_SHOW_SIM_2,
                 s.trioStyle);
         s.dataSimOnly = bundle.getBoolean(Prefs.KEY_DATA_SIM_ONLY, Prefs.DEF_DATA_SIM_ONLY);
+        s.duoMode = bundle.getBoolean(Prefs.KEY_DUO_MODE, Prefs.DEF_DUO_MODE);
+        s.duoBars = bundle.getBoolean(Prefs.KEY_DUO_BARS, Prefs.DEF_DUO_BARS);
         s.perfPower = bundle.getBoolean(Prefs.KEY_PERF_POWER, Prefs.DEF_PERF_POWER);
         s.perfTemp = bundle.getBoolean(Prefs.KEY_PERF_TEMP, Prefs.DEF_PERF_TEMP);
         s.perfTempChargingOnly = bundle.getBoolean(
@@ -1652,6 +1666,8 @@ public final class TrioSettings {
         b.putBoolean(Prefs.styledKey(Prefs.KEY_SHOW_SIM_1, style), showSim1);
         b.putBoolean(Prefs.styledKey(Prefs.KEY_SHOW_SIM_2, style), showSim2);
         b.putBoolean(Prefs.KEY_DATA_SIM_ONLY, dataSimOnly);
+        b.putBoolean(Prefs.KEY_DUO_MODE, duoMode);
+        b.putBoolean(Prefs.KEY_DUO_BARS, duoBars);
         b.putBoolean(Prefs.KEY_PERF_POWER, perfPower);
         b.putBoolean(Prefs.KEY_PERF_TEMP, perfTemp);
         b.putBoolean(Prefs.KEY_PERF_TEMP_CHARGING_ONLY, perfTempChargingOnly);
@@ -1823,6 +1839,8 @@ public final class TrioSettings {
                 && showSim1 == s.showSim1
                 && showSim2 == s.showSim2
                 && dataSimOnly == s.dataSimOnly
+                && duoMode == s.duoMode
+                && duoBars == s.duoBars
                 // The two performance readouts are stored settings like any
                 // other, and the same issue 25 trap applies: the settings screen
                 // holds the snapshot in a mutableStateOf whose default policy is

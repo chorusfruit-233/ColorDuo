@@ -38,6 +38,12 @@
     <string name="drawing_move_title">移到这一处？</string>
     <string name="drawing_move_summary">%1$s 目前在%2$s。移到这里后，%2$s 就不再有它了。</string>
     <string name="drawing_move_confirm">移到这里</string>
+    <string name="duo_mode">Duo 模式</string>
+    <string name="duo_mode_summary">Wi-Fi 下中部显示 Wi-Fi 图标，下部沿用原信号点。使用移动数据时，中部显示信号，下部显示网络类型。</string>
+    <string name="duo_locked">此区域由 Duo 模式接管，关闭后可恢复编辑。</string>
+    <string name="duo_mobile_style">移动数据信号样式</string>
+    <string name="duo_original">原版信号点</string>
+    <string name="duo_bars">信号柱 + 信号点</string>
     <string name="drawing_priority_add">添加组件</string>
     <string name="show_sim_1_title">显示卡一信号点</string>
     <string name="show_sim_1_summary">把卡一自己的信号画成一行四点。</string>
