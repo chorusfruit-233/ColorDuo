@@ -418,6 +418,17 @@
     <string name="advanced_hide">Hide advanced options</string>
     <string name="color_reset_component">Reset component colours</string>
     <string name="color_reset_all">Reset all colours</string>
+    <string name="backup_title">Configuration backup</string>
+    <string name="backup_export">Export settings</string>
+    <string name="backup_import">Import settings</string>
+    <string name="backup_summary">Save both layouts and the active style to a JSON file for sharing or migration.</string>
+    <string name="backup_confirm_summary">This replaces both layouts and switches to the saved style. Local fonts and debug logging stay unchanged. Consider exporting your current settings first.</string>
+    <string name="backup_confirm">Replace and import</string>
+    <string name="backup_exported">Settings exported</string>
+    <string name="backup_imported">Settings imported</string>
+    <string name="backup_write_error">Export failed. Check the destination and available space.</string>
+    <string name="backup_read_error">Choose a readable, compatible ColorDuo JSON file.</string>
+    <string name="backup_apply_error">Could not save settings. Check available space.</string>
 <string name="app_preferences">App interface</string>
 <string name="updates_section">Updates and project</string>
 <string name="diagnostics_title">Diagnostics and device</string>
