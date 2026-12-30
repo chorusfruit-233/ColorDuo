@@ -68,15 +68,15 @@ public final class StyleProfiles {
 
     public static synchronized TrioSettings read(SharedPreferences prefs, float density, int requested) {
         int style = Prefs.normalizeTrioStyle(requested);
-        TrioSettings base = TrioSettings.from(prefs, density, style);
         if (style == active(prefs) || prefs.getInt(INACTIVE + Prefs.KEY_TRIO_STYLE, -1) != style)
-            return base;
-        // Use the style's wire keys and types, retaining live global values and
-        // normal migration defaults for keys added in later versions.
-        Bundle values = base.toBundle();
+            return TrioSettings.from(prefs, density, style);
+        // Older archives lack newer options. Only shared keys should read live
+        // values, otherwise the first edit after upgrading leaks across styles.
+        TrioSettings defaults = TrioSettings.defaults();
+        defaults.trioStyle = style;
+        Bundle values = defaults.toBundle();
         for (String key : values.keySet()) {
-            if (shared(key)) continue;
-            String stored = INACTIVE + Prefs.styledBase(key);
+            String stored = shared(key) ? key : INACTIVE + Prefs.styledBase(key);
             Object value = values.get(key);
             if (value instanceof Boolean v) values.putBoolean(key, prefs.getBoolean(stored, v));
             else if (value instanceof Integer v) values.putInt(key, prefs.getInt(stored, v));

@@ -81,6 +81,35 @@ public final class StyleProfilesTest {
         }
     }
 
+    private static void upgradeNewOptions(int first, int other) {
+        Memory p = new Memory();
+        // Simulate a 0.4.11 archive, which predates these options.
+        p.edit().putInt(Prefs.KEY_TRIO_STYLE, first)
+                .putInt("inactive." + Prefs.KEY_TRIO_STYLE, other)
+                .putInt("inactive." + Prefs.KEY_GLYPH_SCALE, 135).commit();
+        check(StyleProfiles.initialize(p, 3f), "0.4.11 upgrade");
+        p.edit().putBoolean(Prefs.KEY_PROTOCOL_FIRST, true)
+                .putBoolean(Prefs.KEY_MEASURED_SIGNAL, true)
+                .putBoolean(Prefs.KEY_DATA_RADIO_TYPE, true)
+                .putBoolean(Prefs.KEY_DUO_MODE, true)
+                .putBoolean(Prefs.KEY_DUO_BARS, false)
+                .putString(Prefs.KEY_DUO_TOP, "10|||")
+                .putInt(Prefs.KEY_COLOR_CHARGING_PAUSED_ON_LIGHT, 0xff999911)
+                .putInt(Prefs.KEY_COLOR_CHARGING_PAUSED_ON_DARK, 0xff222233).commit();
+        TrioSettings edited = TrioSettings.from(p, 3f);
+        TrioSettings inactive = StyleProfiles.read(p, 3f, other);
+        check(inactive.glyphScale == 135 && !inactive.protocolFirst && !inactive.measuredSignal
+                && !inactive.dataRadioType && !inactive.duoMode && inactive.duoBars
+                && inactive.encodedDuoTop().isEmpty()
+                && inactive.chargingPausedOnLight == Prefs.DEF_COLOR_CHARGING_PAUSED_ON_LIGHT
+                && inactive.chargingPausedOnDark == Prefs.DEF_COLOR_CHARGING_PAUSED_ON_DARK,
+                "new options must not leak to the previous version's archived style");
+        check(StyleProfiles.select(p, 3f, other) && inactive.equals(TrioSettings.from(p, 3f)),
+                "upgraded archive matches preview");
+        check(StyleProfiles.select(p, 3f, first) && edited.equals(TrioSettings.from(p, 3f)),
+                "new options survive switching back");
+    }
+
     private static void memoryTypography() {
         Memory p = new Memory();
         p.edit().putInt(Prefs.KEY_TRIO_STYLE, Prefs.STYLE_RING)
@@ -165,6 +194,8 @@ public final class StyleProfilesTest {
         restoreProfiles();
         previewFonts();
         memoryTypography();
+        upgradeNewOptions(Prefs.STYLE_RING, Prefs.STYLE_CAPSULE);
+        upgradeNewOptions(Prefs.STYLE_CAPSULE, Prefs.STYLE_RING);
         upgrade(Prefs.STYLE_RING, Prefs.STYLE_CAPSULE);
         upgrade(Prefs.STYLE_CAPSULE, Prefs.STYLE_RING);
         System.out.println("Style migration, edits, fonts, preview, restart and both transports passed");
