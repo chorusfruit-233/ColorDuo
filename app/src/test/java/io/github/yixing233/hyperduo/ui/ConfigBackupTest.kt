@@ -16,6 +16,15 @@ class ConfigBackupTest {
         assertEquals(backup, ConfigBackup.read(backup.encode().byteInputStream()))
     }
 
+    @Test fun rejectInvalidEncodingAndNonPrimitiveSettings() {
+        assertThrows(java.nio.charset.CharacterCodingException::class.java) {
+            ConfigBackup.read(byteArrayOf(0xc3.toByte(), 0x28).inputStream())
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            ConfigBackup.read(backup.encode().replace("true", "[true]").byteInputStream())
+        }
+    }
+
     @Test fun rejectInvalidDocuments() {
         for (text in listOf("", "{}", backup.encode().dropLast(1),
             backup.copy(format = "other").encode(), backup.copy(version = 2).encode(),

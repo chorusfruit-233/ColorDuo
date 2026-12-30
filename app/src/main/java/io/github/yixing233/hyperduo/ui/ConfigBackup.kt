@@ -26,6 +26,9 @@ internal data class ConfigBackup(
     fun validate(): ImportedProfiles {
         val first = decode(Prefs.STYLE_RING, ring)
         val second = decode(Prefs.STYLE_CAPSULE, capsule)
+        // Shared controls have only one stored value, regardless of which profile is active.
+        require(first.enabled == second.enabled && first.hideHd == second.hideHd &&
+            first.navStyle == second.navStyle && first.navLabels == second.navLabels)
         return if (active == Prefs.STYLE_RING) ImportedProfiles(first, second)
             else ImportedProfiles(second, first)
     }

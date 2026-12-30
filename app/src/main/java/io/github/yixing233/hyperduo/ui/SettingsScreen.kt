@@ -414,9 +414,10 @@ fun SettingsScreen(repository: SettingsRepository) {
         ActivityResultContracts.CreateDocument("application/json"),
     ) { uri ->
         if (uri != null) {
-            val snapshot = repository.backup()
+            // Snapshot both profiles before yielding to the picker callback's IO job.
+            val snapshot = runCatching { repository.backup() }
             fileTask(R.string.backup_write_error, {
-                val bytes = snapshot.encode().encodeToByteArray()
+                val bytes = snapshot.getOrThrow().encode().encodeToByteArray()
                 checkNotNull(resolver.openOutputStream(uri, "wt")).use { it.write(bytes) }
             }) { showMessage(context.getString(R.string.backup_exported)) }
         }
