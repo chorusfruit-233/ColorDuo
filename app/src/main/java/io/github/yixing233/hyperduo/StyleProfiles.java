@@ -96,6 +96,20 @@ public final class StyleProfiles {
         return old.equals(prefs.getString(visible ? other : current, "")) ? "" : old;
     }
 
+    /** Publish both validated snapshots in one edit, preserving local font ownership. */
+    public static synchronized boolean restore(SharedPreferences prefs, float density,
+                                               TrioSettings active, TrioSettings other) {
+        if (active.trioStyle == other.trioStyle) throw new IllegalArgumentException();
+        TrioSettings local = read(prefs, density, active.trioStyle);
+        active.fontPath = local.fontPath;
+        active.debugLog = local.debugLog;
+        other.fontPath = read(prefs, density, other.trioStyle).fontPath;
+        SharedPreferences.Editor editor = prefs.edit();
+        archive(editor, other);
+        active.writeTo(editor);
+        return editor.commit();
+    }
+
     public static synchronized boolean select(SharedPreferences prefs, float density, int requested) {
         int style = Prefs.normalizeTrioStyle(requested);
         if (style == active(prefs)) return false;

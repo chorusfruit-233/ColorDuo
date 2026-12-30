@@ -109,6 +109,33 @@ public final class StyleProfilesTest {
         check(changed.equals(StyleProfiles.read(p, 3f, Prefs.STYLE_CAPSULE)), "capsule preview preserved");
     }
 
+    private static void restoreProfiles() {
+        Memory prefs = new Memory();
+        prefs.edit().putInt(Prefs.KEY_TRIO_STYLE, Prefs.STYLE_RING)
+                .putBoolean(Prefs.KEY_DEBUG_LOG, true)
+                .putString(Prefs.KEY_FONT_PATH, "/local/ring.ttf")
+                .putInt("inactive." + Prefs.KEY_TRIO_STYLE, Prefs.STYLE_CAPSULE)
+                .putString("inactive." + Prefs.KEY_FONT_PATH, "/local/cap.ttf").commit();
+        TrioSettings ring = TrioSettings.defaults(), cap = TrioSettings.defaults();
+        ring.trioStyle = Prefs.STYLE_RING;
+        cap.trioStyle = Prefs.STYLE_CAPSULE;
+        ring.glyphScale = 110;
+        cap.glyphScale = 130;
+        cap.fontPath = ring.fontPath = "/foreign.ttf";
+        cap.ringZones[0] = new int[]{Prefs.PART_VALUE};
+        int before = prefs.commits;
+        check(StyleProfiles.restore(prefs, 3f, cap, ring) && prefs.commits == before + 1,
+                "restore both profiles in one commit");
+        TrioSettings active = TrioSettings.from(prefs, 3f);
+        check(active.trioStyle == Prefs.STYLE_CAPSULE && active.glyphScale == 130
+                && active.ringZones[0][0] == Prefs.PART_VALUE && active.debugLog
+                && active.fontPath.equals("/local/cap.ttf"), "restore selected style and retain local settings");
+        check(StyleProfiles.select(prefs, 3f, Prefs.STYLE_RING), "switch after restore");
+        active = TrioSettings.from(prefs, 3f);
+        check(active.glyphScale == 110 && active.fontPath.equals("/local/ring.ttf")
+                && active.debugLog, "restore archived style");
+    }
+
     private static void previewFonts() throws Exception {
         var a = java.nio.file.Files.createTempFile("ring", ".ttf");
         var b = java.nio.file.Files.createTempFile("capsule", ".ttf");
@@ -127,6 +154,7 @@ public final class StyleProfilesTest {
     }
 
     public static void main(String[] args) throws Exception {
+        restoreProfiles();
         previewFonts();
         memoryTypography();
         upgrade(Prefs.STYLE_RING, Prefs.STYLE_CAPSULE);

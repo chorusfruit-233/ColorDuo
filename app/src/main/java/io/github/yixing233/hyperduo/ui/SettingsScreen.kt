@@ -111,6 +111,9 @@ import io.github.yixing233.hyperduo.TrioAppearance
 import io.github.yixing233.hyperduo.TrioPreviewView
 import io.github.yixing233.hyperduo.TrioSettings
 import io.github.yixing233.hyperduo.FrameworkService
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -389,6 +392,41 @@ fun SettingsScreen(repository: SettingsRepository) {
         }
     }
 
+    var pendingImport by remember { mutableStateOf<ImportedProfiles?>(null) }
+    var fileBusy by remember { mutableStateOf(false) }
+    val resolver = context.contentResolver
+    fun <T> fileTask(failure: Int, work: () -> T, done: (T) -> Unit) {
+        if (fileBusy) return
+        fileBusy = true
+        scope.launch {
+            try {
+                done(withContext(Dispatchers.IO) { work() })
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                showMessage(context.getString(failure))
+            } finally {
+                fileBusy = false
+            }
+        }
+    }
+    val exportPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri ->
+        if (uri != null) {
+            val snapshot = repository.backup()
+            fileTask(R.string.backup_write_error, {
+                val bytes = snapshot.encode().encodeToByteArray()
+                checkNotNull(resolver.openOutputStream(uri, "wt")).use { it.write(bytes) }
+            }) { showMessage(context.getString(R.string.backup_exported)) }
+        }
+    }
+    val importPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) fileTask(R.string.backup_read_error, {
+            checkNotNull(resolver.openInputStream(uri)).use { ConfigBackup.read(it).validate() }
+        }) { pendingImport = it }
+    }
+
     // ------------------------------------------------------------------- font
 
     // The picked file is copied into shared storage and its path is then written
@@ -562,6 +600,9 @@ fun SettingsScreen(repository: SettingsRepository) {
                                 }
                                 SettingsTab.About -> aboutTab(
                                     settingsState.value, serviceState.value, updater, showMessage,
+                                    fileBusy = fileBusy,
+                                    onExport = { exportPicker.launch("ColorDuo-${System.currentTimeMillis()}.json") },
+                                    onImport = { importPicker.launch(arrayOf("*/*")) },
                                     onRestart = { restarter.reset(); restarting = true },
                                 ) { block -> update(block) }
                             }
@@ -654,8 +695,28 @@ fun SettingsScreen(repository: SettingsRepository) {
                 onDismiss = { restarting = false },
             )
 
-            ResetColorsDialog(
+            ConfirmSettingsDialog(
+                show = pendingImport != null,
+                title = R.string.backup_import,
+                summary = R.string.backup_confirm_summary,
+                confirm = R.string.backup_confirm,
+                onDismiss = { pendingImport = null },
+                onConfirm = {
+                    pendingImport?.let { profiles ->
+                        pendingImport = null
+                        if (runCatching { update { it.restore(profiles) } }.isSuccess) {
+                            showMessage(context.getString(R.string.backup_imported))
+                        } else {
+                            showMessage(context.getString(R.string.backup_apply_error))
+                        }
+                    }
+                },
+            )
+            ConfirmSettingsDialog(
                 show = resettingColors,
+                title = R.string.color_reset,
+                summary = R.string.color_reset_dialog_summary,
+                confirm = R.string.color_reset_confirm,
                 onDismiss = { resettingColors = false },
                 onConfirm = {
                     update { it.resetRoleColors() }
@@ -1422,9 +1483,28 @@ private fun LazyListScope.aboutTab(
     service: FrameworkService?,
     updater: UpdateController,
     showMessage: (String) -> Unit,
+    fileBusy: Boolean,
+    onExport: () -> Unit,
+    onImport: () -> Unit,
     onRestart: () -> Unit,
     update: ((SettingsRepository) -> Unit) -> Unit,
 ) {
+    item { SectionTitle(stringResource(R.string.backup_title)) }
+    item {
+        Card {
+            ArrowPreference(
+                title = stringResource(R.string.backup_export),
+                summary = stringResource(R.string.backup_summary),
+                enabled = !fileBusy,
+                onClick = onExport,
+            )
+            ArrowPreference(
+                title = stringResource(R.string.backup_import),
+                enabled = !fileBusy,
+                onClick = onImport,
+            )
+        }
+    }
     item { SectionTitle(stringResource(R.string.app_preferences)) }
     item {
         Card {
@@ -2092,21 +2172,24 @@ private fun RestartDialog(
 }
 
 /**
- * The confirmation for resetting the three role colours.
+ * Confirmation for changes that replace saved settings.
  *
  * <p>Same [OverlayDialog] shell as the restart confirmation, so it stays inside
  * the Scaffold's content lambda for the same reason.
  */
 @Composable
-private fun ResetColorsDialog(
+private fun ConfirmSettingsDialog(
     show: Boolean,
+    title: Int,
+    summary: Int,
+    confirm: Int,
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
 ) {
     OverlayDialog(
         show = show,
-        title = stringResource(R.string.color_reset),
-        summary = stringResource(R.string.color_reset_dialog_summary),
+        title = stringResource(title),
+        summary = stringResource(summary),
         onDismissRequest = onDismiss,
     ) {
         Row(
@@ -2123,7 +2206,7 @@ private fun ResetColorsDialog(
                 colors = ButtonDefaults.buttonColorsPrimary(),
                 modifier = Modifier.weight(1f),
             ) {
-                Text(text = stringResource(R.string.color_reset_confirm))
+                Text(text = stringResource(confirm))
             }
         }
     }

@@ -63,6 +63,15 @@ class SettingsRepository(context: Context) {
         }
     }
 
+    internal fun backup(): ConfigBackup = ConfigBackup.capture(
+        style(), readForStyle(Prefs.STYLE_RING), readForStyle(Prefs.STYLE_CAPSULE),
+    )
+
+    internal fun restore(profiles: ImportedProfiles) {
+        check(StyleProfiles.restore(preferences(), density, profiles.active, profiles.other))
+        syncAllToFramework()
+    }
+
     /** The current values, as the preview should render them. */
     fun read(): TrioSettings = TrioSettings.from(preferences(), density)
 

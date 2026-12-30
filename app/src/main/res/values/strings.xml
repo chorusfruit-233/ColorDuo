@@ -433,6 +433,17 @@
     <string name="advanced_hide">收起高级参数</string>
     <string name="color_reset_component">恢复本组件配色</string>
     <string name="color_reset_all">恢复全部配色</string>
+    <string name="backup_title">配置备份</string>
+    <string name="backup_export">导出配置</string>
+    <string name="backup_import">导入配置</string>
+    <string name="backup_summary">将圆环、胶囊和当前样式保存为 JSON 文件，方便分享或换机。</string>
+    <string name="backup_confirm_summary">导入将覆盖本机圆环和胶囊配置，并切换到备份中的样式。保留本机字体和调试日志设置。建议先导出当前配置。</string>
+    <string name="backup_confirm">覆盖并导入</string>
+    <string name="backup_exported">配置已导出</string>
+    <string name="backup_imported">配置已导入</string>
+    <string name="backup_write_error">导出失败，请检查保存位置和可用空间</string>
+    <string name="backup_read_error">无法读取配置，请选择有效且版本兼容的 ColorDuo JSON 文件</string>
+    <string name="backup_apply_error">无法保存配置，请检查可用空间</string>
 <string name="app_preferences">应用界面</string>
 <string name="updates_section">更新与项目</string>
 <string name="diagnostics_title">诊断与设备信息</string>
