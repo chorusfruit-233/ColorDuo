@@ -4,12 +4,13 @@
 
 离线检查与构建结果、参考固件数据和真机反馈分别记录，具体边界见 [适配与验证记录](COLOROS17.md)。
 
-## 0.4.12-test1
+## 0.4.12-test2
 
 - 电量轮廓新增「按协议优先」和充电暂停配色，默认仍跟随系统。适用于希望区分 UFCS 和 SUPERVOOC 的用户。[#30](https://github.com/chorusfruit-233/ColorDuo/issues/30)
 - 改进 5G、5G+ 和 5GA 标签识别，可选按数据连接判断制式、按实测信号估算格数。[#32](https://github.com/chorusfruit-233/ColorDuo/pull/32)
 - 圆环可开启 Duo 模式，随网络切换中下部显示，顶部单独保存。[#33](https://github.com/chorusfruit-233/ColorDuo/pull/33)
 - 「更多」新增配置备份，可导入导出圆环与胶囊配置，保留本机字体和调试日志设置。[#34](https://github.com/chorusfruit-233/ColorDuo/pull/34)
+- 从旧版升级后，圆环和胶囊的新增选项保持独立。
 
 提供 modern 和 legacy 签名测试包。覆盖安装后重启 SystemUI 或手机。
 
