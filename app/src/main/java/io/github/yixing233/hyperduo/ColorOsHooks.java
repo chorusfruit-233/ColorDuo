@@ -961,20 +961,25 @@ final class ColorOsHooks {
 
         String networkType(String radio, java.util.function.IntFunction<String> resourceName, boolean debug) {
             // Empty binder text is a visibility decision, not evidence that the RAT is unknown.
+            if (!debug && renderedType != null && !renderedType.isEmpty()) return renderedType;
             Object wrapper = SIGNAL_FLOWS.read(type, null);
+            Object cellular = SIGNAL_FLOWS.read(cellularType, null);
             Object group = SIGNAL_FLOWS.read(iconGroup, null);
             String drawable = ColorOsPolicy.networkDrawable(wrapper, resourceName);
             String label = ColorOsPolicy.drawableType(drawable);
             if (label.isEmpty()) label = ColorOsPolicy.networkType(wrapper);
+            // Some builds expose the overridden icon only on the cellular view model.
+            String cellDrawable = ColorOsPolicy.networkDrawable(cellular, resourceName);
+            String cellLabel = ColorOsPolicy.drawableType(cellDrawable);
+            if (cellLabel.isEmpty()) cellLabel = ColorOsPolicy.networkType(cellular);
             String mapped = ColorOsPolicy.networkType(group);
             String groupDrawable = ColorOsPolicy.networkDrawable(group, resourceName);
             String groupLabel = ColorOsPolicy.drawableType(groupDrawable);
             if (groupLabel.isEmpty() || "5GA".equals(mapped)) groupLabel = mapped;
             if (debug) typeDetails = " binder=" + renderedType + " drawable=" + drawable
                     + " wrapper=" + label + " group=" + ColorOsPolicy.nativeMember(group, "name", "getName")
-                    + " groupDrawable=" + groupDrawable;
-            return ColorOsPolicy.chooseNetworkType(renderedType, groupLabel,
-                    label, ColorOsPolicy.networkType(SIGNAL_FLOWS.read(cellularType, null)), radio);
+                    + " groupDrawable=" + groupDrawable + " cellularDrawable=" + cellDrawable;
+            return ColorOsPolicy.chooseNetworkType(renderedType, groupLabel, label, cellLabel, radio);
         }
     }
 

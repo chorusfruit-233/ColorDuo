@@ -203,7 +203,9 @@ class LayoutControlsTest {
     @Test fun batteryAndBoltEditorsHaveIndependentColorRows() {
         val battery = roleColorsForEditor(TrioSettingsPart.Battery)
         val bolt = roleColorsForEditor(TrioSettingsPart.Bolt)
-        assertEquals(6, battery.size)
+        assertEquals(listOf(RoleColor.Low, RoleColor.Charging, RoleColor.QuickCharging,
+            RoleColor.FlashCharging, RoleColor.SuperCharging, RoleColor.Critical, RoleColor.ChargingPaused), battery)
+        assertTrue(contentControlsFor(TrioSettingsPart.Battery, settings()).contains(ContentControl.ChargePalette))
         assertEquals(4, bolt.size)
         assertTrue(battery.toSet().intersect(bolt.toSet()).isEmpty())
         assertTrue(roleColorsForEditor(TrioSettingsPart.Appearance).isEmpty())
@@ -213,11 +215,15 @@ class LayoutControlsTest {
 
     @Test fun colorPickersReadTheSelectedComponentAndTheme() {
         val s = settings().apply {
+            chargingPausedOnDark = 0xff111222.toInt()
+            chargingPausedOnLight = 0xff333444.toInt()
             flashChargingOnDark = 0xffa12233.toInt()
             flashChargingOnLight = 0xffb23344.toInt()
             boltFlashChargingOnDark = 0xff1122aa.toInt()
             boltFlashChargingOnLight = 0xff2233bb.toInt()
         }
+        assertEquals(s.chargingPausedOnDark, colorFor(s, RoleColor.ChargingPaused, true))
+        assertEquals(s.chargingPausedOnLight, colorFor(s, RoleColor.ChargingPaused, false))
         assertEquals(s.flashChargingOnDark, colorFor(s, RoleColor.FlashCharging, true))
         assertEquals(s.flashChargingOnLight, colorFor(s, RoleColor.FlashCharging, false))
         assertEquals(s.boltFlashChargingOnDark, colorFor(s, RoleColor.BoltFlashCharging, true))

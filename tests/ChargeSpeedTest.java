@@ -91,6 +91,9 @@ public class ChargeSpeedTest {
   Charge flagged=new Charge(44){public boolean getUfcsCharging(){return true;}};
   flagged.superVooc=false;
   check(ColorOsChargeTier.resolve(true,flagged,null,null,null,THEME,true).speed==ChargeSpeed.FLASH);
+  check(ColorOsChargeTier.resolve(true,model,vm,null,null,THEME,true).speed==ChargeSpeed.SUPER);
+  check(ColorOsChargeTier.resolve(true,flagged,null,null,svooc,THEME,true).speed==ChargeSpeed.SUPER);
+  check(ColorOsChargeTier.resolve(true,model,vm,null,ufcs,THEME).speed==ChargeSpeed.QUICK);
   check(ColorOsChargeTier.resolve(true,flagged,null,null,null,THEME).speed==ChargeSpeed.QUICK);
   vm.chargeIconColor=HIGH;
   check(ColorOsChargeTier.resolve(true,model,vm,null,svooc,n->HIGH).speed==ChargeSpeed.FLASH);

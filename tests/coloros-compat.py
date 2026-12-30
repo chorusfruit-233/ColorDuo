@@ -193,6 +193,11 @@ class CompatTest {
         check("LTE+".equals(mobile.networkType("4G", id -> "", false)),"periodic host refresh retains a type-only subscription");
         ((Flow)mobile.iconGroup).value=new LegacyIconModel("5G_PLUS");
         check("5G".equals(mobile.networkType("4G", id -> "", false)),"native RAT changes do not retain the initial value");
+        mobile.cellularType=new Flow(new OverriddenIcon("5G_PLUS", 456));
+        SIGNAL_FLOWS.active.add(mobile.cellularType);
+        check("5G+".equals(mobile.networkType("", id -> "ic_5g_plus_mobiledata", false)),
+                "cellular-only icon retains a confirmed plus without a wrapper");
+        ((Flow)mobile.cellularType).value=null;
         mobile.type=new Flow(new IconResource(123));
         SIGNAL_FLOWS.active.add(mobile.type);
         check("5G".equals(mobile.networkType("", id -> "ic_5g_mobiledata", true)),
