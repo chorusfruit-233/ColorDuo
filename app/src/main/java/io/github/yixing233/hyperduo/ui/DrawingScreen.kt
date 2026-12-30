@@ -1269,7 +1269,7 @@ private fun ZonePickerDialog(
                     //               and the tap is confirmed before it happens.
                     val inZone = chain.contains(id)
                     val elsewhere = if (inZone) null else TrioZones.Zone.entries.firstOrNull { z ->
-                        z != zone && appearance.ringZones[z.ordinal].contains(id)
+                        z != zone && !appearance.duoOwns(z.ordinal) && appearance.ringZones[z.ordinal].contains(id)
                     }
                     // A refusal has two shapes here, and they are different sentences. The
                     // ring's middle does not hold a signal row at all - a rule about the

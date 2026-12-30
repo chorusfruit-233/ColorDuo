@@ -715,7 +715,7 @@ public final class TrioRenderer {
             } else if (a.duoBars && z == Prefs.ZONE_CENTRE && part == Prefs.PART_MOBILE) {
                 final int primary = DuoPolicy.primarySlot(dataSlot, levels);
                 final int bars = primary < 0 ? mobileLevel : levels[primary];
-                final int dots = primary < 0 ? -1 : levels[1 - primary];
+                final int dots = primary < 0 || a.dataSimOnly ? -1 : levels[1 - primary];
                 // Mirror the existing stack so the tallest bar is on the left.
                 final float scale = a.signalIconScaleFactor();
                 c.scale(-scale, scale);

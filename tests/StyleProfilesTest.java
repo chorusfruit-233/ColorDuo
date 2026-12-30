@@ -120,7 +120,10 @@ public final class StyleProfilesTest {
         ring.trioStyle = Prefs.STYLE_RING;
         cap.trioStyle = Prefs.STYLE_CAPSULE;
         ring.glyphScale = 110;
+        ring.duoMode = ring.protocolFirst = ring.measuredSignal = true;
+        ring = TrioZones.withPiece(ring, 0, TrioZones.Part.MEMORY);
         cap.glyphScale = 130;
+        cap.dataRadioType = true;
         cap.fontPath = ring.fontPath = "/foreign.ttf";
         cap.ringZones[0] = new int[]{Prefs.PART_VALUE};
         int before = prefs.commits;
@@ -130,10 +133,15 @@ public final class StyleProfilesTest {
         check(active.trioStyle == Prefs.STYLE_CAPSULE && active.glyphScale == 130
                 && active.ringZones[0][0] == Prefs.PART_VALUE && active.debugLog
                 && active.fontPath.equals("/local/cap.ttf"), "restore selected style and retain local settings");
+        check(active.dataRadioType && !active.protocolFirst && !active.measuredSignal,
+                "active capsule retains its independent sources");
         check(StyleProfiles.select(prefs, 3f, Prefs.STYLE_RING), "switch after restore");
         active = TrioSettings.from(prefs, 3f);
         check(active.glyphScale == 110 && active.fontPath.equals("/local/ring.ttf")
                 && active.debugLog, "restore archived style");
+        check(active.duoMode && active.protocolFirst && active.measuredSignal && !active.dataRadioType
+                && TrioAppearance.of(active).ringZones[0][0] == Prefs.PART_MEMORY,
+                "Duo top and palette survive archiving and switching");
     }
 
     private static void previewFonts() throws Exception {

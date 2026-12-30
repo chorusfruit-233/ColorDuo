@@ -139,6 +139,42 @@ public final class ColorOsRenderingTest {
         }
     }
 
+    private static void duoTopEditing() {
+        TrioSettings base = TrioSettings.defaults();
+        base.trioStyle = Prefs.STYLE_RING;
+        base.showWifi = base.showSim1 = base.showSim2 = true;
+        base.showBolt = false;
+        base.mobileTypeMode = Prefs.MOBILE_TYPE_OUT_RING;
+        base.signalMode = Prefs.SIGNAL_OUT_RING;
+        base.ringZones = Prefs.decodeLayout("1,6|3|9|");
+        TrioSettings s = base.copy();
+        s.duoMode = true;
+        check(TrioAppearance.of(s).ring(90,false,3,"5G",2).parts[0] == Prefs.PART_CLOCK,
+                "Duo skips the Wi-Fi duplicate and shows the next top candidate");
+        check(TrioZones.withPiece(s,1,TrioZones.Part.BOLT) == s, "Duo protects the centre");
+        s = TrioZones.withPiece(s,0,TrioZones.Part.VALUE);
+        s = TrioZones.withPiece(s,0,TrioZones.Part.BOLT);
+        check(TrioAppearance.of(s).ring(90,true,3,"5G",2).parts[0] == Prefs.PART_BOLT,
+                "Duo can place a previously disabled bolt");
+        s = TrioZones.moveWithin(s,0,0,1);
+        s = TrioSettings.fromBundle(s.toBundle());
+        check(TrioAppearance.of(s).ring(90,true,3,"5G",2).parts[0] == Prefs.PART_VALUE,
+                "Duo reordering survives transport");
+        s = TrioZones.withoutAt(s,0,0);
+        s = TrioZones.withPiece(s,0,TrioZones.Part.TYPE);
+        check(TrioAppearance.of(s).ring(90,true,-1,"5G",2).parts[0] == Prefs.PART_BOLT,
+                "Duo does not show the data type twice");
+        s.duoMode = false;
+        check(java.util.Arrays.deepEquals(base.ringZones, TrioAppearance.of(s).ringZones)
+                && !s.showBolt && s.signalMode == base.signalMode && s.mobileTypeMode == base.mobileTypeMode,
+                "leaving Duo restores all original placements and switches");
+        s.duoMode = true;
+        s = TrioZones.withPiece(s,0,null);
+        TrioSettings reload = TrioSettings.fromBundle(s.toBundle(), base);
+        check(reload.duoMode && TrioAppearance.of(reload).ringZones[0].length == 0,
+                "cleared Duo top stays empty after a live update");
+    }
+
     private static void duoMode() {
         TrioSettings cfg = TrioSettings.defaults();
         cfg.trioStyle = Prefs.STYLE_RING;
@@ -174,6 +210,15 @@ public final class ColorOsRenderingTest {
                     && !f.bars.get(3).equals(f.bars.get(0))
                     && !f.circleColors.get(1).equals(f.circleColors.get(0)), "SIM 2 bars and SIM 1 dots");
         }
+        cfg.dataSimOnly = true;
+        state.dataSlot = 0;
+        try (Frame f = new Frame()) {
+            TrioRenderer.drawSizedState(f,240,240,state,cfg,2f,false);
+            check(f.bars.size() == 4 && f.circles.isEmpty() && !f.bars.get(0).equals(f.bars.get(1)),
+                    "data-only Duo bars switch to SIM 1 and omit the SIM 2 row");
+        }
+        cfg.dataSimOnly = false;
+        state.dataSlot = 1;
         state.slotLevels[0] = -1;
         state.sims = 1;
         try (Frame f = new Frame()) {
@@ -194,6 +239,7 @@ public final class ColorOsRenderingTest {
 
     public static void main(String[] args) throws Exception {
         duoMode();
+        duoTopEditing();
         componentHorizontalOffsets();
         adaptiveRingOpenings();
         physicalSizing();

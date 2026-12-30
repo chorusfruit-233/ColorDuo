@@ -96,8 +96,8 @@ internal enum class ContentControl(val owner: TrioSettingsPart) {
      * rather than a way of expressing the same thing twice.
      */
     Type(TrioSettingsPart.Type),
-    /** Drops the label while the arcs are on; see Prefs.KEY_TYPE_HIDE_ON_WIFI. */
     TypeSource(TrioSettingsPart.Type),
+    /** Drops the label while the arcs are on; see Prefs.KEY_TYPE_HIDE_ON_WIFI. */
     TypeHideOnWifi(TrioSettingsPart.Type),
     HideHd(TrioSettingsPart.Type),
     // --- readouts and fixed pieces --------------------------------------------
@@ -116,6 +116,15 @@ internal fun contentControlsFor(part: TrioSettingsPart, settings: TrioSettings):
     val inside = a.slotted && !a.signalOutOfRing
     val paired = inside && a.hasRingPart(Prefs.PART_SIM_PAIR)
     return ContentControl.entries.filter { control ->
+        // Only the top picker owns placement in Duo. Hide the unused controls
+        // before building sections so there are no empty headings or inactive rows.
+        if (a.duoMode) when (control) {
+            ContentControl.Wifi, ContentControl.Bolt, ContentControl.Clock, ContentControl.Type,
+            ContentControl.TypeHideOnWifi, ContentControl.ChargingShowsValue, ContentControl.Mobile,
+            ContentControl.Sim1, ContentControl.Sim2, ContentControl.SimPair, ContentControl.SignalLayout,
+            ContentControl.Value, ContentControl.MemoryPosition -> return@filter false
+            else -> Unit
+        }
         control.owner == part && control !in listOf(ContentControl.Enabled, ContentControl.Style) && when (control) {
             ContentControl.CapsuleColumns -> a.capsule
             ContentControl.SplitMode, ContentControl.ChargingShowsValue -> a.ring
@@ -127,7 +136,8 @@ internal fun contentControlsFor(part: TrioSettingsPart, settings: TrioSettings):
             ContentControl.PairSingle -> paired
             ContentControl.Sim1, ContentControl.Sim2 -> inside && !paired
             ContentControl.Stacked -> a.signalOutOfRing
-            ContentControl.DataSim -> (a.signalOutOfRing && a.stackedSignal) || a.hasRingPart(Prefs.PART_MOBILE)
+            ContentControl.DataSim -> if (a.duoMode) a.duoBars
+                else (a.signalOutOfRing && a.stackedSignal) || a.hasRingPart(Prefs.PART_MOBILE)
             else -> true
         }
     }.sortedBy { control ->
@@ -148,14 +158,6 @@ internal fun ContentControlRow(
 ) {
     val a = TrioAppearance.of(settings)
     val master = listOf(a.glyph to R.string.master_title)
-    // While Duo manages placement, edit the top through its usual component picker.
-    if (a.duoMode) when (control) {
-        ContentControl.Wifi, ContentControl.Bolt, ContentControl.Clock, ContentControl.Type,
-        ContentControl.TypeHideOnWifi, ContentControl.ChargingShowsValue, ContentControl.Mobile,
-        ContentControl.Sim1, ContentControl.Sim2, ContentControl.SimPair, ContentControl.SignalLayout,
-        ContentControl.MemoryPosition -> return
-        else -> Unit
-    }
     val positioned = when (control) {
         ContentControl.Value -> TrioZones.Part.VALUE
 

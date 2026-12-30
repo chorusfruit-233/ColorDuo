@@ -59,6 +59,21 @@ class LayoutControlsTest {
         signalMode = Prefs.SIGNAL_IN_RING
     }
 
+    @Test fun duoOnlyOffersDataLineFilteringForBars() {
+        val s = settings().apply {
+            duoMode = true
+            duoBars = true
+            ringZones = Prefs.decodeLayout("3||9|")
+            showSim1 = true
+        }
+        assertTrue(ContentControl.DataSim in contentControlsFor(TrioSettingsPart.Mobile, s))
+        assertFalse(ContentControl.SignalLayout in contentControlsFor(TrioSettingsPart.Mobile, s))
+        assertFalse(ContentControl.ChargingShowsValue in contentControlsFor(TrioSettingsPart.Value, s))
+        assertTrue(ContentControl.TypeSource in contentControlsFor(TrioSettingsPart.Type, s))
+        s.duoBars = false
+        assertFalse(ContentControl.DataSim in contentControlsFor(TrioSettingsPart.Mobile, s))
+    }
+
     @Test fun overallScaleControlAllowsThreeHundredPercent() {
         val s = settings()
         val a = TrioAppearance.of(s)

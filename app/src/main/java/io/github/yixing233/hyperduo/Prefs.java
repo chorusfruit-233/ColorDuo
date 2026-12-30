@@ -736,6 +736,7 @@ public final class Prefs {
     public static final String KEY_PROTOCOL_FIRST = "protocol_first";
     public static final String KEY_DUO_MODE = "duo_mode";
     public static final String KEY_DUO_BARS = "duo_bars";
+    public static final String KEY_DUO_TOP = "duo_top";
     /**
      * Draws the battery's charging power - watts, with one decimal below 10W - in
      * the status bar, in the same out-of-ring strip as the network type.

@@ -984,20 +984,16 @@ public final class TrioZones {
         }
         final TrioSettings next = current.copy();
         final int id = encodePart(want);
+        final int[][] source = current.editableZones();
         if (id == Prefs.PART_NONE) {
-            final int[][] cleared = TrioSettings.copyZones(current.ringZones);
-            cleared[zone] = new int[0];
-            next.ringZones = cleared;
+            source[zone] = new int[0];
+            next.applyEditedZones(source);
             return next;
         }
         final java.util.List<java.util.List<Integer>> lists = new java.util.ArrayList<>();
         for (int z = 0; z < Prefs.ZONE_COUNT; z++) {
             final java.util.List<Integer> list = new java.util.ArrayList<>();
-            for (int existing : current.ringZones[z]) {
-                if (current.duoMode && current.trioStyle == Prefs.STYLE_RING && z != 0) {
-                    list.add(existing);
-                    continue;
-                }
+            for (int existing : source[z]) {
                 // Drop the id everywhere, then re-add it at the target's front: that single
                 // rule gives add, promote and move without three separate paths.
                 if (existing == id
@@ -1020,7 +1016,9 @@ public final class TrioZones {
                 zones[z][i] = list.get(i);
             }
         }
-        next.ringZones = zones;
+        next.applyEditedZones(zones);
+        // The automatic layout owns its switches. Do not change the user's normal ring.
+        if (next.trioStyle == Prefs.STYLE_RING && next.duoMode) return next;
         // A placed piece needs its own switch on, or the zone would reserve space it then
         // draws nothing in.
         if (want == Part.WIFI) next.showWifi = true;
@@ -1046,12 +1044,12 @@ public final class TrioZones {
             return current;
         }
         if (TrioAppearance.of(current).duoOwns(zone)) return current;
-        final int[] list = current.ringZones[zone];
+        final int[][] zones = current.editableZones();
+        final int[] list = zones[zone];
         if (index < 0 || index >= list.length) {
             return current;
         }
         final TrioSettings next = current.copy();
-        final int[][] zones = TrioSettings.copyZones(current.ringZones);
         final java.util.List<Integer> kept = new java.util.ArrayList<>();
         for (int i = 0; i < list.length; i++) {
             if (i != index) {
@@ -1062,7 +1060,7 @@ public final class TrioZones {
         for (int i = 0; i < zones[zone].length; i++) {
             zones[zone][i] = kept.get(i);
         }
-        next.ringZones = zones;
+        next.applyEditedZones(zones);
         return next;
     }
 
@@ -1077,7 +1075,7 @@ public final class TrioZones {
         }
         if (TrioAppearance.of(current).duoOwns(zone)) return current;
         final TrioSettings next = current.copy();
-        final int[][] zones = TrioSettings.copyZones(current.ringZones);
+        final int[][] zones = current.editableZones();
         final int[] list = zones[zone];
         final int to = index + delta;
         if (index < 0 || index >= list.length || to < 0 || to >= list.length) {
@@ -1088,7 +1086,7 @@ public final class TrioZones {
         final int swapped = list[index];
         list[index] = list[to];
         list[to] = swapped;
-        next.ringZones = zones;
+        next.applyEditedZones(zones);
         return next;
     }
 

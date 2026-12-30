@@ -430,7 +430,7 @@ public final class TrioAppearance {
         capsuleColumns = c.capsuleColumns == 3 ? 3 : 2;
         ring = c.trioStyle == Prefs.STYLE_RING;
         slotted = !rect;
-        ringZones = TrioSettings.copyZones(c.ringZones);
+        ringZones = c.editableZones();
         duoMode = ring && c.duoMode;
         duoBars = duoMode && c.duoBars;
         duoDots = duoMode ? duoWifiRow(c) : Prefs.PART_NONE;
@@ -446,13 +446,15 @@ public final class TrioAppearance {
         signalOutOfRing = !duoMode && c.signalMode == Prefs.SIGNAL_OUT_RING;
         stackedSignal = c.stackedSignal;
         dualSim = c.dualSim;
-        showSim1 = c.showSim1;
-        showSim2 = c.showSim2;
+        boolean editedTop = duoMode && c.duoTop != null;
+        boolean topPair = editedTop && hasRingPart(Prefs.PART_SIM_PAIR) && duoDots != Prefs.PART_SIM_PAIR;
+        showSim1 = c.showSim1 || topPair || (editedTop && hasRingPart(Prefs.PART_SIM_1));
+        showSim2 = c.showSim2 || topPair || (editedTop && hasRingPart(Prefs.PART_SIM_2));
         dataSimOnly = c.dataSimOnly;
         measuredSignal = c.measuredSignal;
-        value = c.showValue;
+        value = c.showValue || (editedTop && hasRingPart(Prefs.PART_VALUE));
         // Visibility is independent of charging state and slot placement.
-        boltWanted = c.showBolt;
+        boltWanted = c.showBolt || (editedTop && hasRingPart(Prefs.PART_BOLT));
         centreValue = c.valueCentred && ring;
         typeMode = duoMode ? Prefs.MOBILE_TYPE_IN_RING : c.mobileTypeMode;
         typeInRing = typeMode == Prefs.MOBILE_TYPE_IN_RING;
@@ -1072,7 +1074,25 @@ public final class TrioAppearance {
             parts = new int[Prefs.ZONE_COUNT];
             // Route-based suppression applies even when no replacement occupies the cell.
             final boolean yieldType = a.hidesTypeForWifi(wifiConnected);
-            for (int z = 0; z < Prefs.ZONE_COUNT; z++) {
+            if (a.duoMode) {
+                int centre = wifiConnected ? Prefs.PART_WIFI
+                        : a.duoBars ? Prefs.PART_MOBILE : a.duoDots;
+                int bottom = wifiConnected ? a.duoDots
+                        : mobileType.isEmpty() ? Prefs.PART_NONE : Prefs.PART_TYPE;
+                parts[Prefs.ZONE_CENTRE] = centre;
+                parts[Prefs.ZONE_BOTTOM] = bottom;
+                // A normal ring can already have Wi-Fi or the RAT in its top slot.
+                // Fall through to its next candidate instead of painting the same item twice.
+                for (int id : frameZones[0]) {
+                    if (id == centre || id == bottom || (Prefs.isSignalRow(id)
+                            && ((!wifiConnected && a.duoBars) || a.duoDots == Prefs.PART_SIM_PAIR))) continue;
+                    if (hasInk(a, id, level, charging, wifiLevel, mobileType)) {
+                        parts[0] = id;
+                        break;
+                    }
+                }
+            }
+            for (int z = 0; !a.duoMode && z < Prefs.ZONE_COUNT; z++) {
                 // The zone draws the FIRST candidate that has something to show this frame.
                 //
                 // That is what makes the list a fallback chain rather than a stack: with
@@ -1088,12 +1108,6 @@ public final class TrioAppearance {
                 // refusal is enforced here rather than trusted to have arrived.
                 parts[z] = firstDrawableInk(a, frameZones[z], z,
                         level, charging, wifiLevel, mobileType, yieldType);
-            }
-            if (a.duoMode) {
-                parts[Prefs.ZONE_CENTRE] = wifiConnected ? Prefs.PART_WIFI
-                        : a.duoBars ? Prefs.PART_MOBILE : a.duoDots;
-                parts[Prefs.ZONE_BOTTOM] = wifiConnected ? a.duoDots
-                        : mobileType.isEmpty() ? Prefs.PART_NONE : Prefs.PART_TYPE;
             }
             // A charger puts the number in the middle, whatever the layout arranged there.
             //

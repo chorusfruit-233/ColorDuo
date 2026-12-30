@@ -138,6 +138,27 @@ public final class TrioSettings {
     public boolean protocolFirst;
     public boolean duoMode;
     public boolean duoBars;
+    // Null inherits the regular top until the first Duo edit. Empty is an explicit blank.
+    int[] duoTop;
+
+    public String encodedDuoTop() {
+        return duoTop == null ? "" : Prefs.encodeLayout(new int[][] {duoTop});
+    }
+
+    private static int[] readDuoTop(String saved) {
+        return saved == null || saved.isEmpty() ? null : Prefs.decodeLayout(saved)[0];
+    }
+
+    int[][] editableZones() {
+        int[][] zones = copyZones(ringZones);
+        if (trioStyle == Prefs.STYLE_RING && duoMode && duoTop != null) zones[0] = duoTop.clone();
+        return zones;
+    }
+
+    void applyEditedZones(int[][] zones) {
+        if (trioStyle == Prefs.STYLE_RING && duoMode) duoTop = zones[0];
+        else ringZones = zones;
+    }
 
     public boolean roleColors;
     public int criticalOnDark;
@@ -624,6 +645,7 @@ public final class TrioSettings {
         s.protocolFirst = p.getBoolean(Prefs.KEY_PROTOCOL_FIRST, Prefs.DEF_PROTOCOL_FIRST);
         s.duoMode = p.getBoolean(Prefs.KEY_DUO_MODE, Prefs.DEF_DUO_MODE);
         s.duoBars = p.getBoolean(Prefs.KEY_DUO_BARS, Prefs.DEF_DUO_BARS);
+        s.duoTop = readDuoTop(p.getString(Prefs.KEY_DUO_TOP, ""));
         s.perfPower = p.getBoolean(Prefs.KEY_PERF_POWER, Prefs.DEF_PERF_POWER);
         s.perfTemp = p.getBoolean(Prefs.KEY_PERF_TEMP, Prefs.DEF_PERF_TEMP);
         s.perfTempChargingOnly = p.getBoolean(Prefs.KEY_PERF_TEMP_CHARGING_ONLY,
@@ -1015,6 +1037,7 @@ public final class TrioSettings {
         s.trioStyle = Prefs.normalizeTrioStyle(style);
         s.duoMode = other.duoMode;
         s.duoBars = other.duoBars;
+        s.duoTop = other.duoTop == null ? null : other.duoTop.clone();
         s.showWifi = other.showWifi;
         s.showMobile = other.showMobile;
         s.showValue = other.showValue;
@@ -1103,6 +1126,7 @@ public final class TrioSettings {
         s.protocolFirst = protocolFirst;
         s.duoMode = duoMode;
         s.duoBars = duoBars;
+        s.duoTop = duoTop == null ? null : duoTop.clone();
         s.perfPower = perfPower;
         s.perfTemp = perfTemp;
         s.perfTempChargingOnly = perfTempChargingOnly;
@@ -1277,6 +1301,7 @@ public final class TrioSettings {
             case Prefs.KEY_PROTOCOL_FIRST: protocolFirst = src.protocolFirst; return true;
             case Prefs.KEY_DUO_MODE: duoMode = src.duoMode; return true;
             case Prefs.KEY_DUO_BARS: duoBars = src.duoBars; return true;
+            case Prefs.KEY_DUO_TOP: duoTop = src.duoTop == null ? null : src.duoTop.clone(); return true;
             case Prefs.KEY_PERF_POWER: perfPower = src.perfPower; return true;
             case Prefs.KEY_PERF_TEMP: perfTemp = src.perfTemp; return true;
             case Prefs.KEY_PERF_TEMP_CHARGING_ONLY: perfTempChargingOnly = src.perfTempChargingOnly; return true;
@@ -1454,6 +1479,7 @@ public final class TrioSettings {
         s.protocolFirst = bundle.getBoolean(Prefs.KEY_PROTOCOL_FIRST, Prefs.DEF_PROTOCOL_FIRST);
         s.duoMode = bundle.getBoolean(Prefs.KEY_DUO_MODE, Prefs.DEF_DUO_MODE);
         s.duoBars = bundle.getBoolean(Prefs.KEY_DUO_BARS, Prefs.DEF_DUO_BARS);
+        s.duoTop = readDuoTop(bundle.getString(Prefs.KEY_DUO_TOP, ""));
         s.perfPower = bundle.getBoolean(Prefs.KEY_PERF_POWER, Prefs.DEF_PERF_POWER);
         s.perfTemp = bundle.getBoolean(Prefs.KEY_PERF_TEMP, Prefs.DEF_PERF_TEMP);
         s.perfTempChargingOnly = bundle.getBoolean(
@@ -1701,6 +1727,7 @@ public final class TrioSettings {
         b.putBoolean(Prefs.KEY_PROTOCOL_FIRST, protocolFirst);
         b.putBoolean(Prefs.KEY_DUO_MODE, duoMode);
         b.putBoolean(Prefs.KEY_DUO_BARS, duoBars);
+        b.putString(Prefs.KEY_DUO_TOP, encodedDuoTop());
         b.putBoolean(Prefs.KEY_PERF_POWER, perfPower);
         b.putBoolean(Prefs.KEY_PERF_TEMP, perfTemp);
         b.putBoolean(Prefs.KEY_PERF_TEMP_CHARGING_ONLY, perfTempChargingOnly);
@@ -1879,6 +1906,7 @@ public final class TrioSettings {
                 && protocolFirst == s.protocolFirst
                 && duoMode == s.duoMode
                 && duoBars == s.duoBars
+                && java.util.Arrays.equals(duoTop, s.duoTop)
                 // The two performance readouts are stored settings like any
                 // other, and the same issue 25 trap applies: the settings screen
                 // holds the snapshot in a mutableStateOf whose default policy is

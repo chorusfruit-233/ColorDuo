@@ -152,6 +152,10 @@ class SettingsRepository(context: Context) {
 
     /** Publish one layout edit as a single local/remote transaction and one broadcast. */
     fun applyRingAssignment(next: TrioSettings) {
+        if (next.trioStyle == Prefs.STYLE_RING && next.duoMode) {
+            writeString(Prefs.KEY_DUO_TOP, next.encodedDuoTop())
+            return
+        }
         // The arrangement being written is the snapshot's own, not the stored one: the caller
         // built `next` for a specific style, and a layout written under the wrong key would
         // show up in the other arrangement on the next style switch.
