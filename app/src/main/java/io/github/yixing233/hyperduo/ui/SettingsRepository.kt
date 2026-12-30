@@ -270,6 +270,8 @@ class SettingsRepository(context: Context) {
     fun setMeasuredSignal(value: Boolean) = writeBoolean(Prefs.KEY_MEASURED_SIGNAL, value)
     fun setDataRadioType(value: Boolean) = writeBoolean(Prefs.KEY_DATA_RADIO_TYPE, value)
     fun setProtocolFirst(value: Boolean) = writeBoolean(Prefs.KEY_PROTOCOL_FIRST, value)
+    fun setDuoMode(value: Boolean) = writeBoolean(Prefs.KEY_DUO_MODE, value)
+    fun setDuoBars(value: Boolean) = writeBoolean(Prefs.KEY_DUO_BARS, value)
 
     // ------------------------------------------------------- performance readouts
 

@@ -136,6 +136,8 @@ public final class TrioSettings {
     public boolean measuredSignal;
     public boolean dataRadioType;
     public boolean protocolFirst;
+    public boolean duoMode;
+    public boolean duoBars;
 
     public boolean roleColors;
     public int criticalOnDark;
@@ -406,6 +408,8 @@ public final class TrioSettings {
         s.measuredSignal = Prefs.DEF_MEASURED_SIGNAL;
         s.dataRadioType = Prefs.DEF_DATA_RADIO_TYPE;
         s.protocolFirst = Prefs.DEF_PROTOCOL_FIRST;
+        s.duoMode = Prefs.DEF_DUO_MODE;
+        s.duoBars = Prefs.DEF_DUO_BARS;
         s.perfPower = Prefs.DEF_PERF_POWER;
         s.perfTemp = Prefs.DEF_PERF_TEMP;
         s.perfTempChargingOnly = Prefs.DEF_PERF_TEMP_CHARGING_ONLY;
@@ -618,6 +622,8 @@ public final class TrioSettings {
         s.measuredSignal = p.getBoolean(Prefs.KEY_MEASURED_SIGNAL, Prefs.DEF_MEASURED_SIGNAL);
         s.dataRadioType = p.getBoolean(Prefs.KEY_DATA_RADIO_TYPE, Prefs.DEF_DATA_RADIO_TYPE);
         s.protocolFirst = p.getBoolean(Prefs.KEY_PROTOCOL_FIRST, Prefs.DEF_PROTOCOL_FIRST);
+        s.duoMode = p.getBoolean(Prefs.KEY_DUO_MODE, Prefs.DEF_DUO_MODE);
+        s.duoBars = p.getBoolean(Prefs.KEY_DUO_BARS, Prefs.DEF_DUO_BARS);
         s.perfPower = p.getBoolean(Prefs.KEY_PERF_POWER, Prefs.DEF_PERF_POWER);
         s.perfTemp = p.getBoolean(Prefs.KEY_PERF_TEMP, Prefs.DEF_PERF_TEMP);
         s.perfTempChargingOnly = p.getBoolean(Prefs.KEY_PERF_TEMP_CHARGING_ONLY,
@@ -1007,6 +1013,8 @@ public final class TrioSettings {
         }
         final TrioSettings s = copy();
         s.trioStyle = Prefs.normalizeTrioStyle(style);
+        s.duoMode = other.duoMode;
+        s.duoBars = other.duoBars;
         s.showWifi = other.showWifi;
         s.showMobile = other.showMobile;
         s.showValue = other.showValue;
@@ -1093,6 +1101,8 @@ public final class TrioSettings {
         s.measuredSignal = measuredSignal;
         s.dataRadioType = dataRadioType;
         s.protocolFirst = protocolFirst;
+        s.duoMode = duoMode;
+        s.duoBars = duoBars;
         s.perfPower = perfPower;
         s.perfTemp = perfTemp;
         s.perfTempChargingOnly = perfTempChargingOnly;
@@ -1265,6 +1275,8 @@ public final class TrioSettings {
             case Prefs.KEY_MEASURED_SIGNAL: measuredSignal = src.measuredSignal; return true;
             case Prefs.KEY_DATA_RADIO_TYPE: dataRadioType = src.dataRadioType; return true;
             case Prefs.KEY_PROTOCOL_FIRST: protocolFirst = src.protocolFirst; return true;
+            case Prefs.KEY_DUO_MODE: duoMode = src.duoMode; return true;
+            case Prefs.KEY_DUO_BARS: duoBars = src.duoBars; return true;
             case Prefs.KEY_PERF_POWER: perfPower = src.perfPower; return true;
             case Prefs.KEY_PERF_TEMP: perfTemp = src.perfTemp; return true;
             case Prefs.KEY_PERF_TEMP_CHARGING_ONLY: perfTempChargingOnly = src.perfTempChargingOnly; return true;
@@ -1440,6 +1452,8 @@ public final class TrioSettings {
         s.measuredSignal = bundle.getBoolean(Prefs.KEY_MEASURED_SIGNAL, Prefs.DEF_MEASURED_SIGNAL);
         s.dataRadioType = bundle.getBoolean(Prefs.KEY_DATA_RADIO_TYPE, Prefs.DEF_DATA_RADIO_TYPE);
         s.protocolFirst = bundle.getBoolean(Prefs.KEY_PROTOCOL_FIRST, Prefs.DEF_PROTOCOL_FIRST);
+        s.duoMode = bundle.getBoolean(Prefs.KEY_DUO_MODE, Prefs.DEF_DUO_MODE);
+        s.duoBars = bundle.getBoolean(Prefs.KEY_DUO_BARS, Prefs.DEF_DUO_BARS);
         s.perfPower = bundle.getBoolean(Prefs.KEY_PERF_POWER, Prefs.DEF_PERF_POWER);
         s.perfTemp = bundle.getBoolean(Prefs.KEY_PERF_TEMP, Prefs.DEF_PERF_TEMP);
         s.perfTempChargingOnly = bundle.getBoolean(
@@ -1685,6 +1699,8 @@ public final class TrioSettings {
         b.putBoolean(Prefs.KEY_MEASURED_SIGNAL, measuredSignal);
         b.putBoolean(Prefs.KEY_DATA_RADIO_TYPE, dataRadioType);
         b.putBoolean(Prefs.KEY_PROTOCOL_FIRST, protocolFirst);
+        b.putBoolean(Prefs.KEY_DUO_MODE, duoMode);
+        b.putBoolean(Prefs.KEY_DUO_BARS, duoBars);
         b.putBoolean(Prefs.KEY_PERF_POWER, perfPower);
         b.putBoolean(Prefs.KEY_PERF_TEMP, perfTemp);
         b.putBoolean(Prefs.KEY_PERF_TEMP_CHARGING_ONLY, perfTempChargingOnly);
@@ -1861,6 +1877,8 @@ public final class TrioSettings {
                 && measuredSignal == s.measuredSignal
                 && dataRadioType == s.dataRadioType
                 && protocolFirst == s.protocolFirst
+                && duoMode == s.duoMode
+                && duoBars == s.duoBars
                 // The two performance readouts are stored settings like any
                 // other, and the same issue 25 trap applies: the settings screen
                 // holds the snapshot in a mutableStateOf whose default policy is

@@ -98,6 +98,7 @@ import top.yukonga.miuix.kmp.basic.IconButton
 import androidx.compose.ui.graphics.vector.ImageVector
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.preference.ArrowPreference
+import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
@@ -310,7 +311,7 @@ private fun DrawingEditorCard(
         // that cell's picker like any other.
         openZone = zone
         pressed = zone
-        picking = zone
+        picking = zone.takeUnless { appearance.duoOwns(it.ordinal) }
     }
     /**
      * Edit one zone's priority list.
@@ -380,7 +381,11 @@ private fun DrawingEditorCard(
                 // "flip something" but "put something else here", so pointing at the
                 // zone is choosing which slot to fill, and the list follows.
                 onPickZone = chooseZone,
-                onEditZone = { zone ->
+                onEditZone = edit@ { zone ->
+                    if (appearance.duoOwns(zone.ordinal)) {
+                        openZone = zone
+                        return@edit
+                    }
                     val part = TrioZones.occupant(
                         zone, appearance, scene.level, scene.charging,
                         scene.wifiLevel, PREVIEW_TYPE, sims,
@@ -454,7 +459,8 @@ private fun DrawingEditorCard(
                     .padding(bottom = 12.dp),
             )
 
-            val chain = appearance.ringZones[openZone.ordinal]
+            val locked = appearance.duoOwns(openZone.ordinal)
+            val chain = if (locked) intArrayOf() else appearance.ringZones[openZone.ordinal]
             // Shown whenever the signal is out of ring, not only when a signal row happens to
             // be in this zone's list. Two different things go wrong without it, and both read
             // as "the module stopped working":
@@ -476,7 +482,7 @@ private fun DrawingEditorCard(
             Column(modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) {
                 if (chain.isEmpty()) {
                     Text(
-                        text = stringResource(R.string.drawing_priority_empty_summary),
+                        text = stringResource(if (locked) R.string.duo_locked else R.string.drawing_priority_empty_summary),
                         style = MiuixTheme.textStyles.footnote2,
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
@@ -503,12 +509,30 @@ private fun DrawingEditorCard(
             }
 
             Button(
+                enabled = !locked,
                 onClick = { picking = openZone },
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
             ) {
                 Text(stringResource(R.string.drawing_priority_add))
             }
-
+            if (appearance.ring) {
+                SwitchPreference(
+                    checked = settings.duoMode,
+                    title = stringResource(R.string.duo_mode),
+                    summary = stringResource(R.string.duo_mode_summary),
+                    insideMargin = DrawingItemMargin,
+                    onCheckedChange = { enabled ->
+                        lastSelection = null
+                        update { it.setDuoMode(enabled) }
+                    },
+                )
+                if (appearance.duoMode) {
+                    ContentChoice(
+                        if (settings.duoBars) 1 else 0, R.string.duo_mobile_style, null,
+                        listOf(R.string.duo_original, R.string.duo_bars), emptyList(),
+                    ) { index -> update { it.setDuoBars(index == 1) } }
+                }
+            }
 
         }
 
@@ -540,7 +564,7 @@ private fun DrawingEditorCard(
         }
     }
 
-    val pickZone = picking
+    val pickZone = picking?.takeUnless { appearance.duoOwns(it.ordinal) }
     if (pickZone != null) {
         ZonePickerDialog(
             zone = pickZone,

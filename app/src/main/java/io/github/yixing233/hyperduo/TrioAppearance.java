@@ -80,6 +80,13 @@ public final class TrioAppearance {
      * correct only while the capsule had no cells, and this feature exists because it did.
      */
     public final boolean slotted;
+    public final boolean duoMode;
+    public final boolean duoBars;
+    private final int duoDots;
+
+    public boolean duoOwns(int zone) {
+        return duoMode && (zone == Prefs.ZONE_CENTRE || zone == Prefs.ZONE_BOTTOM);
+    }
     /** The master switch. False hands every slot back to MIUI. */
     public final boolean glyph;
     /** The Wi-Fi arcs are wanted; ink also needs a signal - see {@link #wifiInk}. */
@@ -400,6 +407,17 @@ public final class TrioAppearance {
     public final int[] outOrder;
     public final int typeWeight;
 
+    // Keep the configured bottom SIM row, including physical slot identity and pair styling.
+    // A fresh ring has no placements, so it uses the data-line meter.
+    private static int duoWifiRow(TrioSettings c) {
+        for (int id : c.ringZones[Prefs.ZONE_BOTTOM]) {
+            if (id == Prefs.PART_SIM_PAIR && (c.showSim1 || c.showSim2)
+                    || id == Prefs.PART_SIM_1 && c.showSim1
+                    || id == Prefs.PART_SIM_2 && c.showSim2) return id;
+        }
+        return Prefs.PART_MOBILE;
+    }
+
     private TrioAppearance(TrioSettings c) {
         style = c.trioStyle;
         rect = c.trioStyle == Prefs.STYLE_RECT;
@@ -413,11 +431,19 @@ public final class TrioAppearance {
         ring = c.trioStyle == Prefs.STYLE_RING;
         slotted = !rect;
         ringZones = TrioSettings.copyZones(c.ringZones);
+        duoMode = ring && c.duoMode;
+        duoBars = duoMode && c.duoBars;
+        duoDots = duoMode ? duoWifiRow(c) : Prefs.PART_NONE;
+        if (duoMode) {
+            // Only the appearance owns these cells. Never serialize the temporary layout.
+            ringZones[Prefs.ZONE_CENTRE] = new int[] {Prefs.PART_WIFI};
+            ringZones[Prefs.ZONE_BOTTOM] = new int[] {Prefs.PART_TYPE, duoDots};
+        }
 
         glyph = c.enabled;
-        wifi = c.showWifi;
-        mobile = c.showMobile;
-        signalOutOfRing = c.signalMode == Prefs.SIGNAL_OUT_RING;
+        wifi = duoMode || c.showWifi;
+        mobile = duoMode || c.showMobile;
+        signalOutOfRing = !duoMode && c.signalMode == Prefs.SIGNAL_OUT_RING;
         stackedSignal = c.stackedSignal;
         dualSim = c.dualSim;
         showSim1 = c.showSim1;
@@ -428,11 +454,11 @@ public final class TrioAppearance {
         // Visibility is independent of charging state and slot placement.
         boltWanted = c.showBolt;
         centreValue = c.valueCentred && ring;
-        typeMode = c.mobileTypeMode;
-        typeInRing = c.mobileTypeMode == Prefs.MOBILE_TYPE_IN_RING;
-        typeOutOfRing = c.mobileTypeMode == Prefs.MOBILE_TYPE_OUT_RING;
-        typeHideOnWifi = c.typeHideOnWifi;
-        chargingShowsValue = c.chargingShowsValue;
+        typeMode = duoMode ? Prefs.MOBILE_TYPE_IN_RING : c.mobileTypeMode;
+        typeInRing = typeMode == Prefs.MOBILE_TYPE_IN_RING;
+        typeOutOfRing = typeMode == Prefs.MOBILE_TYPE_OUT_RING;
+        typeHideOnWifi = !duoMode && c.typeHideOnWifi;
+        chargingShowsValue = !duoMode && c.chargingShowsValue;
         fontPath = c.fontPath == null ? "" : c.fontPath;
         perfPower = c.perfPower;
         perfTemp = c.perfTemp;
@@ -671,7 +697,7 @@ public final class TrioAppearance {
 
     /** Whether the Wi-Fi arcs carry ink at this signal level. */
     public boolean wifiInk(int wifiLevel) {
-        return ownsWifi() && wifiLevel >= (followsTypePosition() ? 0 : 1);
+        return ownsWifi() && wifiLevel >= (duoMode || followsTypePosition() ? 0 : 1);
     }
 
     /** The caller supplies display Wi-Fi presence, already resolved from the default route. */
@@ -805,7 +831,7 @@ public final class TrioAppearance {
      * covers the out-of-ring case.
      */
     public boolean foldsMobile() {
-        return signalDots() || drawsAnySimRow() || stackedOut();
+        return duoMode || signalDots() || drawsAnySimRow() || stackedOut();
     }
 
     /** Whether the network type is drawn at all, in either position. */
@@ -1062,6 +1088,12 @@ public final class TrioAppearance {
                 // refusal is enforced here rather than trusted to have arrived.
                 parts[z] = firstDrawableInk(a, frameZones[z], z,
                         level, charging, wifiLevel, mobileType, yieldType);
+            }
+            if (a.duoMode) {
+                parts[Prefs.ZONE_CENTRE] = wifiConnected ? Prefs.PART_WIFI
+                        : a.duoBars ? Prefs.PART_MOBILE : a.duoDots;
+                parts[Prefs.ZONE_BOTTOM] = wifiConnected ? a.duoDots
+                        : mobileType.isEmpty() ? Prefs.PART_NONE : Prefs.PART_TYPE;
             }
             // A charger puts the number in the middle, whatever the layout arranged there.
             //

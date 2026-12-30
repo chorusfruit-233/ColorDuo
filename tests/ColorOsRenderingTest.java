@@ -34,6 +34,11 @@ public final class ColorOsRenderingTest {
         final List<java.awt.geom.Rectangle2D> outlineBounds = new ArrayList<>();
         final List<Float> textStrokes = new ArrayList<>();
         final List<Float> textUnitScales = new ArrayList<>();
+        final List<Integer> bars = new ArrayList<>();
+        @Override public void drawRoundRect(RectF rect, float rx, float ry, Paint paint) {
+            bars.add(paint.getColor());
+            super.drawRoundRect(rect, rx, ry, paint);
+        }
         float textSize;
 
         Frame() { this(new BufferedImage(480, 400, BufferedImage.TYPE_INT_ARGB).createGraphics()); }
@@ -134,7 +139,61 @@ public final class ColorOsRenderingTest {
         }
     }
 
+    private static void duoMode() {
+        TrioSettings cfg = TrioSettings.defaults();
+        cfg.trioStyle = Prefs.STYLE_RING;
+        cfg.enabled = cfg.showValue = cfg.showSim1 = cfg.showSim2 = true;
+        cfg.ringZones[0] = new int[]{Prefs.PART_VALUE};
+        cfg.ringZones[1] = new int[]{Prefs.PART_WIFI};
+        cfg.ringZones[2] = new int[]{Prefs.PART_SIM_PAIR};
+        check(!TrioAppearance.of(cfg).duoBars, "Duo style inactive by default");
+        cfg.duoMode = cfg.duoBars = cfg.chargingShowsValue = true;
+        TrioSettings saved = TrioSettings.fromBundle(cfg.toBundle());
+        check(saved.duoMode && saved.duoBars, "Duo preferences survive reload");
+        check(TrioZones.withoutAt(cfg, 2, 0) == cfg, "Duo protects saved bottom");
+        TrioState state = new TrioState();
+        state.level = 66;
+        state.slotLevels = new int[]{1,3};
+        state.dataSlot = 1;
+        state.mobileLevel = 3;
+        state.sims = 2;
+        state.mobileType = "5G";
+        state.wifiPresent = true;
+        state.wifiLevel = 3;
+        try (Frame f = new Frame()) {
+            TrioRenderer.drawSizedState(f,240,240,state,cfg,2f,false);
+            check(f.bars.isEmpty() && !f.wifiArcBounds.isEmpty() && f.circles.size()==8,
+                    "Wi-Fi keeps the original pair");
+        }
+        state.wifiPresent = false;
+        state.charging = true;
+        try (Frame f = new Frame()) {
+            TrioRenderer.drawSizedState(f,240,240,state,cfg,2f,false);
+            check(f.texts.contains("66") && f.texts.contains("5G"), "top and type while charging");
+            check(f.bars.size()==4 && f.circles.size()==4 && f.bars.get(2).equals(f.bars.get(0))
+                    && !f.bars.get(3).equals(f.bars.get(0))
+                    && !f.circleColors.get(1).equals(f.circleColors.get(0)), "SIM 2 bars and SIM 1 dots");
+        }
+        state.slotLevels[0] = -1;
+        state.sims = 1;
+        try (Frame f = new Frame()) {
+            TrioRenderer.drawSizedState(f,240,240,state,cfg,2f,false);
+            check(f.bars.size()==4 && f.circles.isEmpty(), "no phantom secondary SIM");
+        }
+        cfg.duoBars = false;
+        try (Frame f = new Frame()) {
+            TrioRenderer.drawSizedState(f,240,240,state,cfg,2f,false);
+            check(f.bars.isEmpty() && f.circles.size()==4, "original mobile dots");
+        }
+        cfg.duoBars = true;
+        for (int style : new int[]{Prefs.STYLE_RECT, Prefs.STYLE_CAPSULE}) {
+            cfg.trioStyle = style;
+            check(!TrioAppearance.of(cfg).duoBars, "non-ring ignores Duo");
+        }
+    }
+
     public static void main(String[] args) throws Exception {
+        duoMode();
         componentHorizontalOffsets();
         adaptiveRingOpenings();
         physicalSizing();
