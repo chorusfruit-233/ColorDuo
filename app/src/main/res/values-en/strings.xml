@@ -127,6 +127,10 @@
 
     <string name="type_hide_on_wifi_title">Follow the active Internet connection</string>
     <string name="type_hide_on_wifi_summary">Follow the active Internet route. Automatically replace an inner network type with Wi-Fi arcs in the same position, without placing Wi-Fi separately.</string>
+    <string name="type_source_title">Network type source</string>
+    <string name="type_source_summary">Show 4G for LTE and 5G for NR, including LTE with a connected NR secondary cell. Follow the system when the data network is unavailable.</string>
+    <string name="type_source_system">Follow status bar</string>
+    <string name="type_source_radio">Data connection</string>
     <string name="show_mobile_type_title">Network type</string>
     <string name="show_mobile_type_summary">Shows the data SIM network type, such as 4G or 5G, inside or beside the icon.</string>
     <string name="mobile_type_off">Off</string>
@@ -135,6 +139,8 @@
 
 
 
+    <string name="measured_signal_title">Estimate signal bars from measurements (experimental)</string>
+    <string name="measured_signal_summary">Use RSRP, RSRQ and SINR for each 4G or 5G SIM. Use system bars when disabled or measurements are insufficient.</string>
     <string name="data_sim_only_title">Data SIM only</string>
 
 
@@ -161,6 +167,7 @@
     <string name="color_quick_charging_title">Fast charging color</string>
     <string name="color_flash_charging_title">Flash charging color</string>
     <string name="color_super_charging_title">Super flash charging color</string>
+    <string name="color_charging_paused_title">Paused charging color</string>
     <string name="color_critical_title">Critical battery color</string>
     <string name="color_field_summary">Tap to pick a color</string>
     <string name="color_on_dark">Dark background</string>
@@ -343,7 +350,7 @@
     <string name="font_applied">Applied %1$s</string>
     <string name="font_not_a_font">That file is not a font (only .ttf / .otf), ignored</string>
     <string name="font_failed">Could not install the font, please try again</string>
-    <string name="paused_gray_title">Grayscale while plugged in but not charging</string>
+    <string name="paused_gray_title">Paused charging color scope</string>
     <string name="paused_gray_summary">Applies to paused charging and bypass power, without affecting normal charging.</string>
     <string name="paused_gray_ring">Battery ring only</string>
     <string name="paused_gray_all">All icons</string>
@@ -398,6 +405,9 @@
     <string name="readability_actual_hint">Simulated readings at the current DPI. Available space on the actual status bar may differ. The large preview above is for editing.</string>
     <string name="hide_hd_title">Hide HD icon</string>
     <string name="hide_hd_summary">Hide the system HD icon when enabled; return control to the system when disabled.</string>
+    <string name="charge_palette_title">Charging color source</string>
+    <string name="charge_palette_summary">Prefer flash charging colors for UFCS and super flash charging colors for SUPERVOOC. Follow the system if the protocol is unknown.</string>
+    <string name="charge_palette_protocol">Prefer protocol</string>
     <string name="charge_flow_title">Charging flow animation</string>
     <string name="charge_flow_summary">Sweep a highlight along the charged battery outline. Stops when charging pauses or disconnects.</string>
     <string name="charge_flow_direction_title">Flow direction</string>

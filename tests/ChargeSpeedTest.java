@@ -79,8 +79,18 @@ public class ChargeSpeedTest {
   }
   check(ColorOsChargeTier.resolve(true,model,vm,null,svooc,THEME).speed==ChargeSpeed.NORMAL);
   check(ColorOsChargeTier.resolve(true,model,vm,null,pd,THEME).speed==ChargeSpeed.QUICK);
+  // #30: the same green native icon can represent distinct charging protocols.
+  check(ColorOsChargeTier.resolve(true,model,vm,null,ufcs,THEME,true).speed==ChargeSpeed.FLASH);
+  check(ColorOsChargeTier.resolve(true,model,vm,null,svooc,THEME,true).speed==ChargeSpeed.SUPER);
+  check(ColorOsChargeTier.resolve(true,model,vm,null,pd,THEME,true).speed==ChargeSpeed.QUICK);
+  check(ColorOsChargeTier.resolve(false,model,vm,null,svooc,THEME,true).speed==ChargeSpeed.NORMAL);
+  model.heat=true;
+  check(ColorOsChargeTier.resolve(true,model,vm,null,svooc,THEME,true).speed==ChargeSpeed.NORMAL);
+  model.heat=false;
+  check(ColorOsChargeTier.resolve(true,null,null,null,null,THEME,true).speed==ChargeSpeed.NORMAL);
   Charge flagged=new Charge(44){public boolean getUfcsCharging(){return true;}};
   flagged.superVooc=false;
+  check(ColorOsChargeTier.resolve(true,flagged,null,null,null,THEME,true).speed==ChargeSpeed.FLASH);
   check(ColorOsChargeTier.resolve(true,flagged,null,null,null,THEME).speed==ChargeSpeed.QUICK);
   vm.chargeIconColor=HIGH;
   check(ColorOsChargeTier.resolve(true,model,vm,null,svooc,n->HIGH).speed==ChargeSpeed.FLASH);
@@ -128,6 +138,12 @@ public class ChargeSpeedTest {
    check(TrioRenderer.boltColor(a,speed,fg,true)==fg);
   }
   s.pausedGrayAll=true;check(TrioRenderer.boltColor(TrioAppearance.of(s),ChargeSpeed.SUPER,0xffffffff,true)==DuoPolicy.pausedColor(0xffffffff));
+  s.chargingPausedOnDark=0xff102030;s.chargingPausedOnLight=0xffeeddaa;
+  check(TrioRenderer.boltColor(TrioAppearance.of(s),ChargeSpeed.SUPER,0xccffffff,true)==0xcc102030);
+  check(TrioRenderer.boltColor(TrioAppearance.of(s),ChargeSpeed.NORMAL,0xff000000,true)==0xffeeddaa);
+  s.roleColors=false;
+  check(TrioRenderer.boltColor(TrioAppearance.of(s),ChargeSpeed.NORMAL,0xff000000,true)==DuoPolicy.pausedColor(0xff000000));
+  s.roleColors=true;
   s.superChargingOnDark=0xff123456;s.flashChargingOnLight=0xff654321;
   check(s.equals(s.copy()));check(s.equals(TrioSettings.fromBundle(s.toBundle())));
   check(DuoPolicy.charge(2,1,Boolean.TRUE)==DuoPolicy.Charge.PAUSED);

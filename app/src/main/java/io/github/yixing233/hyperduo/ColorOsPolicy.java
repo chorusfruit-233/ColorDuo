@@ -70,6 +70,27 @@ final class ColorOsPolicy {
         return reported * 2;
     }
 
+    // Experimental 0..4 scale. Require power and give it twice the weight of each
+    // quality metric. Ignore unavailable/out-of-range values, including MAX_VALUE.
+    static int measuredLevel(boolean nr, int rsrp, int rsrq, int sinr) {
+        if (rsrp < (nr ? -156 : -140) || rsrp > (nr ? -31 : -43)) return -1;
+        int sum = 2 * bars(rsrp, -120, -110, -100, -90);
+        int weight = 2;
+        if (rsrq >= (nr ? -43 : -34) && rsrq <= (nr ? 20 : 3)) {
+            sum += bars(rsrq, -19, -15, -12, -9);
+            weight++;
+        }
+        if (sinr >= (nr ? -23 : -20) && sinr <= (nr ? 40 : 30)) {
+            sum += bars(sinr, -5, 0, 10, 20);
+            weight++;
+        }
+        return Math.round((float) sum / weight);
+    }
+
+    private static int bars(int value, int poor, int fair, int good, int excellent) {
+        return value >= excellent ? 4 : value >= good ? 3 : value >= fair ? 2 : value >= poor ? 1 : 0;
+    }
+
     static int mobileLevel(int level, int numberOfLevels, boolean inService) {
         if (!inService) return 0;
         if (level < 0 || numberOfLevels < 2) return -1;
@@ -102,21 +123,53 @@ final class ColorOsPolicy {
         if (!(name instanceof String)) return "";
         return switch ((String) name) {
             case "G", "E", "1X", "3G", "H", "H+", "4G", "4G+", "LTE", "LTE+",
-                    "4G LTE", "4G LTE+", "5Ge", "5G", "5GA" -> (String) name;
-            case "5GBasic", "5GBasic_6Rx", "5GSA" -> "5G";
-            case "5G_PLUS", "5GUWB", "5GUWB_6Rx" -> "5G+";
+                    "4G LTE", "4G LTE+", "5Ge", "5G", "5G+", "5GA" -> (String) name;
+            // Keep ColorDuo's existing ColorOS 5GA alias independent of Android NR_ADVANCED.
             case "5G_PLUS_PLUS_6Rx" -> "5GA";
+            // Internal QTI tiers and the pre-override group do not establish the displayed suffix.
+            case "5GBasic", "5GBasic_6Rx", "5GSA", "5G_PLUS", "5GUWB", "5GUWB_6Rx",
+                    "5G_PLUS_PLUS" -> "5G";
             default -> ""; // WFC, disabled data and unknown states fall back to telephony.
         };
+    }
+
+    // The UI flow can carry Icon.Resource.res or NetworkTypeIconModel.iconId.
+    // Carrier overrides may change the drawable while retaining the original group name.
+    static String networkDrawable(Object icon, java.util.function.IntFunction<String> resourceName) {
+        if (icon == null || icon instanceof CharSequence) return "";
+        Object id = nativeMember(icon, "res", "getRes");
+        if (!(id instanceof Integer)) id = nativeMember(icon, "iconId", "getIconId");
+        if (!(id instanceof Integer) || (Integer) id == 0) return "";
+        try {
+            return resourceName.apply((Integer) id);
+        } catch (RuntimeException missingResource) {
+            return "";
+        }
+    }
+
+    static String drawableType(String name) {
+        // Match complete RAT suffixes only. Unknown vendor assets retain the model fallback.
+        if (name == null) return "";
+        if (name.endsWith("_mobiledata")) name = name.substring(0, name.length() - "_mobiledata".length());
+        if (name.endsWith("_3_5g") || name.endsWith("_3_5g_plus")) return "";
+        if (name.endsWith("_5ga") || name.endsWith("_5g_a")) return "5GA";
+        if (name.endsWith("_5g_plus") || name.endsWith("_5gplus")) return "5G+";
+        if (name.endsWith("_5g")) return "5G";
+        if (name.endsWith("_4g_plus") || name.endsWith("_4gplus")) return "4G+";
+        if (name.endsWith("_4g")) return "4G";
+        return "";
     }
 
     /** Android network/override constants, kept numeric so these rules run without Android. */
     static String radioType(int displayNetwork, int override, int data, int voice) {
         int network = data != 0 ? data : displayNetwork != 0 ? displayNetwork : voice;
         if (displayNetwork != 0 && (data == 0 || data == displayNetwork)) {
-            if (override == 3) return "5G";       // NR_NSA
-            if (override == 5) return "5G+";      // NR_ADVANCED
-            if (override == 1 || override == 2) return "4G+"; // LTE_CA / LTE_ADVANCED_PRO
+            // CarrierConfig maps NR states to display overrides, not a universal logo.
+            // Only native text or a recognized drawable establishes the enhanced label.
+            boolean lte = displayNetwork == 13 || displayNetwork == 19;
+            if ((lte || displayNetwork == 20) && (override == 3 || override == 4 || override == 5))
+                return "5G"; // NSA, legacy NSA mmWave, NR_ADVANCED
+            if (lte && (override == 1 || override == 2)) return "4G+";
         }
         return switch (network) {
             case 1 -> "G";
@@ -133,9 +186,19 @@ final class ColorOsPolicy {
         };
     }
 
+    // NSA capability (display override 3) alone does not imply an active NR secondary cell.
+    static String dataType(int data, Object nrState) {
+        if (data == 13 || data == 19) return Integer.valueOf(3).equals(nrState) ? "5G" : "4G";
+        return radioType(0, 0, data, 0);
+    }
+
     static String chooseNetworkType(String rendered, String mapped, String wrapper,
                                     String cellular, String radio) {
-        for (String label : new String[] {rendered, mapped, wrapper, cellular, radio}) {
+        // Keep the original 5GA group priority below bound text. For ordinary vs plus,
+        // the UI icon is more specific than the group it was derived from.
+        if (rendered != null && !rendered.isEmpty()) return rendered;
+        if ("5GA".equals(mapped)) return mapped;
+        for (String label : new String[] {wrapper, cellular, mapped, radio}) {
             if (label != null && !label.isEmpty()) return label;
         }
         return "";

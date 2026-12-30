@@ -17,6 +17,11 @@ final class ColorOsChargeTier {
 
     static ColorOsChargeTier resolve(boolean charging, Object charge, Object viewModel, Object battery,
                                      ColorOsChargeSpeed.Sample sample, Colors colors) {
+        return resolve(charging, charge, viewModel, battery, sample, colors, false);
+    }
+
+    static ColorOsChargeTier resolve(boolean charging, Object charge, Object viewModel, Object battery,
+                                     ColorOsChargeSpeed.Sample sample, Colors colors, boolean protocolFirst) {
         if (!charging) return new ColorOsChargeTier(ChargeSpeed.NORMAL, "inactive");
 
         if (sample == null) sample = ColorOsChargeSpeed.Sample.UNKNOWN;
@@ -24,6 +29,17 @@ final class ColorOsChargeTier {
         if (!Boolean.FALSE.equals(Refl.callByName(charge, "getCharging"))) {
             // Heat is a separate orange indication, never a flash charging tier.
             if (flag(charge, "getHeatStateActive")) return regular(charge, protocol, "heat");
+            if (protocolFirst) {
+                if (protocol != null) return new ColorOsChargeTier(protocol, "protocol");
+                // Some devices deny access to protocol_type but expose protocol flags.
+                if (flag(charge, "getSuperVoocCharging"))
+                    return new ColorOsChargeTier(ChargeSpeed.SUPER, "protocol_flags");
+                if (flag(charge, "getUfcsCharging") || flag(charge, "getVoocCharging")
+                        || flag(charge, "getWirelessVoocCharging"))
+                    return new ColorOsChargeTier(ChargeSpeed.FLASH, "protocol_flags");
+                if (flag(charge, "getPdCharging") || flag(charge, "getPpsCharging"))
+                    return new ColorOsChargeTier(ChargeSpeed.QUICK, "protocol_flags");
+            }
             ChargeSpeed display = displayedSpeed(charge, viewModel, battery, colors);
             if (display == ChargeSpeed.NORMAL) return green(charge, sample, "system_color");
             if (display != null) return new ColorOsChargeTier(display, "system_color");

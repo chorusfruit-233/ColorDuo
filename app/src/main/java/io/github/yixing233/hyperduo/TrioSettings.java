@@ -133,6 +133,9 @@ public final class TrioSettings {
      * Draws only the current data SIM in the out-of-ring reading, leaving the other out.
      */
     public boolean dataSimOnly;
+    public boolean measuredSignal;
+    public boolean dataRadioType;
+    public boolean protocolFirst;
 
     public boolean roleColors;
     public int criticalOnDark;
@@ -145,6 +148,8 @@ public final class TrioSettings {
     public int flashChargingOnLight;
     public int superChargingOnDark;
     public int superChargingOnLight;
+    public int chargingPausedOnDark;
+    public int chargingPausedOnLight;
     public int boltChargingOnDark;
     public int boltChargingOnLight;
     public int boltQuickChargingOnDark;
@@ -254,7 +259,7 @@ public final class TrioSettings {
     public boolean typeHideOnWifi;
     /** While charging the ring centre shows the percentage; see {@link Prefs#KEY_CHARGING_SHOWS_VALUE}. */
     public boolean chargingShowsValue;
-    /** False: gray only the battery ring. True: gray the complete paused glyph. */
+    /** Apply the paused color to the entire glyph instead of just the battery ring. */
     public boolean pausedGrayAll;
     public boolean chargeFlow;
     public int chargeFlowDirection;
@@ -398,6 +403,9 @@ public final class TrioSettings {
         s.showSim1 = Prefs.DEF_SHOW_SIM_1;
         s.showSim2 = Prefs.DEF_SHOW_SIM_2;
         s.dataSimOnly = Prefs.DEF_DATA_SIM_ONLY;
+        s.measuredSignal = Prefs.DEF_MEASURED_SIGNAL;
+        s.dataRadioType = Prefs.DEF_DATA_RADIO_TYPE;
+        s.protocolFirst = Prefs.DEF_PROTOCOL_FIRST;
         s.perfPower = Prefs.DEF_PERF_POWER;
         s.perfTemp = Prefs.DEF_PERF_TEMP;
         s.perfTempChargingOnly = Prefs.DEF_PERF_TEMP_CHARGING_ONLY;
@@ -422,6 +430,8 @@ public final class TrioSettings {
         s.flashChargingOnLight = Prefs.DEF_COLOR_FLASH_CHARGING_ON_LIGHT;
         s.superChargingOnDark = Prefs.DEF_COLOR_SUPER_CHARGING_ON_DARK;
         s.superChargingOnLight = Prefs.DEF_COLOR_SUPER_CHARGING_ON_LIGHT;
+        s.chargingPausedOnDark = Prefs.DEF_COLOR_CHARGING_PAUSED_ON_DARK;
+        s.chargingPausedOnLight = Prefs.DEF_COLOR_CHARGING_PAUSED_ON_LIGHT;
         s.boltChargingOnDark = s.chargingOnDark;
         s.boltChargingOnLight = s.chargingOnLight;
         s.boltQuickChargingOnDark = s.quickChargingOnDark;
@@ -605,6 +615,9 @@ public final class TrioSettings {
             s.showSim1 = true;
         }
         s.dataSimOnly = p.getBoolean(Prefs.KEY_DATA_SIM_ONLY, Prefs.DEF_DATA_SIM_ONLY);
+        s.measuredSignal = p.getBoolean(Prefs.KEY_MEASURED_SIGNAL, Prefs.DEF_MEASURED_SIGNAL);
+        s.dataRadioType = p.getBoolean(Prefs.KEY_DATA_RADIO_TYPE, Prefs.DEF_DATA_RADIO_TYPE);
+        s.protocolFirst = p.getBoolean(Prefs.KEY_PROTOCOL_FIRST, Prefs.DEF_PROTOCOL_FIRST);
         s.perfPower = p.getBoolean(Prefs.KEY_PERF_POWER, Prefs.DEF_PERF_POWER);
         s.perfTemp = p.getBoolean(Prefs.KEY_PERF_TEMP, Prefs.DEF_PERF_TEMP);
         s.perfTempChargingOnly = p.getBoolean(Prefs.KEY_PERF_TEMP_CHARGING_ONLY,
@@ -645,6 +658,8 @@ public final class TrioSettings {
         s.flashChargingOnLight = p.getInt(Prefs.KEY_COLOR_FLASH_CHARGING_ON_LIGHT, Prefs.DEF_COLOR_FLASH_CHARGING_ON_LIGHT);
         s.superChargingOnDark = p.getInt(Prefs.KEY_COLOR_SUPER_CHARGING_ON_DARK, Prefs.DEF_COLOR_SUPER_CHARGING_ON_DARK);
         s.superChargingOnLight = p.getInt(Prefs.KEY_COLOR_SUPER_CHARGING_ON_LIGHT, Prefs.DEF_COLOR_SUPER_CHARGING_ON_LIGHT);
+        s.chargingPausedOnDark = p.getInt(Prefs.KEY_COLOR_CHARGING_PAUSED_ON_DARK, Prefs.DEF_COLOR_CHARGING_PAUSED_ON_DARK);
+        s.chargingPausedOnLight = p.getInt(Prefs.KEY_COLOR_CHARGING_PAUSED_ON_LIGHT, Prefs.DEF_COLOR_CHARGING_PAUSED_ON_LIGHT);
         s.boltChargingOnDark = p.getInt(Prefs.KEY_COLOR_BOLT_CHARGING_ON_DARK, s.chargingOnDark);
         s.boltChargingOnLight = p.getInt(Prefs.KEY_COLOR_BOLT_CHARGING_ON_LIGHT, s.chargingOnLight);
         s.boltQuickChargingOnDark = p.getInt(Prefs.KEY_COLOR_BOLT_QUICK_CHARGING_ON_DARK, s.quickChargingOnDark);
@@ -1075,6 +1090,9 @@ public final class TrioSettings {
         s.showSim1 = showSim1;
         s.showSim2 = showSim2;
         s.dataSimOnly = dataSimOnly;
+        s.measuredSignal = measuredSignal;
+        s.dataRadioType = dataRadioType;
+        s.protocolFirst = protocolFirst;
         s.perfPower = perfPower;
         s.perfTemp = perfTemp;
         s.perfTempChargingOnly = perfTempChargingOnly;
@@ -1099,6 +1117,8 @@ public final class TrioSettings {
         s.flashChargingOnLight = flashChargingOnLight;
         s.superChargingOnDark = superChargingOnDark;
         s.superChargingOnLight = superChargingOnLight;
+        s.chargingPausedOnDark = chargingPausedOnDark;
+        s.chargingPausedOnLight = chargingPausedOnLight;
         s.boltChargingOnDark = boltChargingOnDark;
         s.boltChargingOnLight = boltChargingOnLight;
         s.boltQuickChargingOnDark = boltQuickChargingOnDark;
@@ -1242,6 +1262,9 @@ public final class TrioSettings {
             case Prefs.KEY_SHOW_SIM_1: showSim1 = src.showSim1; return true;
             case Prefs.KEY_SHOW_SIM_2: showSim2 = src.showSim2; return true;
             case Prefs.KEY_DATA_SIM_ONLY: dataSimOnly = src.dataSimOnly; return true;
+            case Prefs.KEY_MEASURED_SIGNAL: measuredSignal = src.measuredSignal; return true;
+            case Prefs.KEY_DATA_RADIO_TYPE: dataRadioType = src.dataRadioType; return true;
+            case Prefs.KEY_PROTOCOL_FIRST: protocolFirst = src.protocolFirst; return true;
             case Prefs.KEY_PERF_POWER: perfPower = src.perfPower; return true;
             case Prefs.KEY_PERF_TEMP: perfTemp = src.perfTemp; return true;
             case Prefs.KEY_PERF_TEMP_CHARGING_ONLY: perfTempChargingOnly = src.perfTempChargingOnly; return true;
@@ -1265,6 +1288,8 @@ public final class TrioSettings {
             case Prefs.KEY_COLOR_FLASH_CHARGING_ON_LIGHT: flashChargingOnLight = src.flashChargingOnLight; return true;
             case Prefs.KEY_COLOR_SUPER_CHARGING_ON_DARK: superChargingOnDark = src.superChargingOnDark; return true;
             case Prefs.KEY_COLOR_SUPER_CHARGING_ON_LIGHT: superChargingOnLight = src.superChargingOnLight; return true;
+            case Prefs.KEY_COLOR_CHARGING_PAUSED_ON_DARK: chargingPausedOnDark = src.chargingPausedOnDark; return true;
+            case Prefs.KEY_COLOR_CHARGING_PAUSED_ON_LIGHT: chargingPausedOnLight = src.chargingPausedOnLight; return true;
             case Prefs.KEY_COLOR_BOLT_CHARGING_ON_DARK: boltChargingOnDark = src.boltChargingOnDark; return true;
             case Prefs.KEY_COLOR_BOLT_CHARGING_ON_LIGHT: boltChargingOnLight = src.boltChargingOnLight; return true;
             case Prefs.KEY_COLOR_BOLT_QUICK_CHARGING_ON_DARK: boltQuickChargingOnDark = src.boltQuickChargingOnDark; return true;
@@ -1412,6 +1437,9 @@ public final class TrioSettings {
         s.showSim2 = readStyledBoolean(bundle, Prefs.KEY_SHOW_SIM_2, Prefs.DEF_SHOW_SIM_2,
                 s.trioStyle);
         s.dataSimOnly = bundle.getBoolean(Prefs.KEY_DATA_SIM_ONLY, Prefs.DEF_DATA_SIM_ONLY);
+        s.measuredSignal = bundle.getBoolean(Prefs.KEY_MEASURED_SIGNAL, Prefs.DEF_MEASURED_SIGNAL);
+        s.dataRadioType = bundle.getBoolean(Prefs.KEY_DATA_RADIO_TYPE, Prefs.DEF_DATA_RADIO_TYPE);
+        s.protocolFirst = bundle.getBoolean(Prefs.KEY_PROTOCOL_FIRST, Prefs.DEF_PROTOCOL_FIRST);
         s.perfPower = bundle.getBoolean(Prefs.KEY_PERF_POWER, Prefs.DEF_PERF_POWER);
         s.perfTemp = bundle.getBoolean(Prefs.KEY_PERF_TEMP, Prefs.DEF_PERF_TEMP);
         s.perfTempChargingOnly = bundle.getBoolean(
@@ -1450,6 +1478,8 @@ public final class TrioSettings {
         s.flashChargingOnLight = bundle.getInt(Prefs.KEY_COLOR_FLASH_CHARGING_ON_LIGHT, Prefs.DEF_COLOR_FLASH_CHARGING_ON_LIGHT);
         s.superChargingOnDark = bundle.getInt(Prefs.KEY_COLOR_SUPER_CHARGING_ON_DARK, Prefs.DEF_COLOR_SUPER_CHARGING_ON_DARK);
         s.superChargingOnLight = bundle.getInt(Prefs.KEY_COLOR_SUPER_CHARGING_ON_LIGHT, Prefs.DEF_COLOR_SUPER_CHARGING_ON_LIGHT);
+        s.chargingPausedOnDark = bundle.getInt(Prefs.KEY_COLOR_CHARGING_PAUSED_ON_DARK, Prefs.DEF_COLOR_CHARGING_PAUSED_ON_DARK);
+        s.chargingPausedOnLight = bundle.getInt(Prefs.KEY_COLOR_CHARGING_PAUSED_ON_LIGHT, Prefs.DEF_COLOR_CHARGING_PAUSED_ON_LIGHT);
         s.boltChargingOnDark = bundle.getInt(Prefs.KEY_COLOR_BOLT_CHARGING_ON_DARK, s.chargingOnDark);
         s.boltChargingOnLight = bundle.getInt(Prefs.KEY_COLOR_BOLT_CHARGING_ON_LIGHT, s.chargingOnLight);
         s.boltQuickChargingOnDark = bundle.getInt(Prefs.KEY_COLOR_BOLT_QUICK_CHARGING_ON_DARK, s.quickChargingOnDark);
@@ -1652,6 +1682,9 @@ public final class TrioSettings {
         b.putBoolean(Prefs.styledKey(Prefs.KEY_SHOW_SIM_1, style), showSim1);
         b.putBoolean(Prefs.styledKey(Prefs.KEY_SHOW_SIM_2, style), showSim2);
         b.putBoolean(Prefs.KEY_DATA_SIM_ONLY, dataSimOnly);
+        b.putBoolean(Prefs.KEY_MEASURED_SIGNAL, measuredSignal);
+        b.putBoolean(Prefs.KEY_DATA_RADIO_TYPE, dataRadioType);
+        b.putBoolean(Prefs.KEY_PROTOCOL_FIRST, protocolFirst);
         b.putBoolean(Prefs.KEY_PERF_POWER, perfPower);
         b.putBoolean(Prefs.KEY_PERF_TEMP, perfTemp);
         b.putBoolean(Prefs.KEY_PERF_TEMP_CHARGING_ONLY, perfTempChargingOnly);
@@ -1676,6 +1709,8 @@ public final class TrioSettings {
         b.putInt(Prefs.KEY_COLOR_FLASH_CHARGING_ON_LIGHT, flashChargingOnLight);
         b.putInt(Prefs.KEY_COLOR_SUPER_CHARGING_ON_DARK, superChargingOnDark);
         b.putInt(Prefs.KEY_COLOR_SUPER_CHARGING_ON_LIGHT, superChargingOnLight);
+        b.putInt(Prefs.KEY_COLOR_CHARGING_PAUSED_ON_DARK, chargingPausedOnDark);
+        b.putInt(Prefs.KEY_COLOR_CHARGING_PAUSED_ON_LIGHT, chargingPausedOnLight);
         b.putInt(Prefs.KEY_COLOR_BOLT_CHARGING_ON_DARK, boltChargingOnDark);
         b.putInt(Prefs.KEY_COLOR_BOLT_CHARGING_ON_LIGHT, boltChargingOnLight);
         b.putInt(Prefs.KEY_COLOR_BOLT_QUICK_CHARGING_ON_DARK, boltQuickChargingOnDark);
@@ -1823,6 +1858,9 @@ public final class TrioSettings {
                 && showSim1 == s.showSim1
                 && showSim2 == s.showSim2
                 && dataSimOnly == s.dataSimOnly
+                && measuredSignal == s.measuredSignal
+                && dataRadioType == s.dataRadioType
+                && protocolFirst == s.protocolFirst
                 // The two performance readouts are stored settings like any
                 // other, and the same issue 25 trap applies: the settings screen
                 // holds the snapshot in a mutableStateOf whose default policy is
@@ -1871,6 +1909,8 @@ public final class TrioSettings {
                 && flashChargingOnLight == s.flashChargingOnLight
                 && superChargingOnDark == s.superChargingOnDark
                 && superChargingOnLight == s.superChargingOnLight
+                && chargingPausedOnDark == s.chargingPausedOnDark
+                && chargingPausedOnLight == s.chargingPausedOnLight
                 && boltChargingOnDark == s.boltChargingOnDark
                 && boltChargingOnLight == s.boltChargingOnLight
                 && boltQuickChargingOnDark == s.boltQuickChargingOnDark

@@ -731,6 +731,9 @@ public final class Prefs {
      * <p>A brand-new key with a brand-new name.
      */
     public static final String KEY_DATA_SIM_ONLY = "data_sim_only";
+    public static final String KEY_MEASURED_SIGNAL = "measured_signal";
+    public static final String KEY_DATA_RADIO_TYPE = "data_radio_type";
+    public static final String KEY_PROTOCOL_FIRST = "protocol_first";
     /**
      * Draws the battery's charging power - watts, with one decimal below 10W - in
      * the status bar, in the same out-of-ring strip as the network type.
@@ -823,6 +826,8 @@ public final class Prefs {
     public static final String KEY_COLOR_FLASH_CHARGING_ON_LIGHT = "color_flash_charging_on_light";
     public static final String KEY_COLOR_SUPER_CHARGING_ON_DARK = "color_super_charging_on_dark";
     public static final String KEY_COLOR_SUPER_CHARGING_ON_LIGHT = "color_super_charging_on_light";
+    public static final String KEY_COLOR_CHARGING_PAUSED_ON_DARK = "color_charging_paused_on_dark";
+    public static final String KEY_COLOR_CHARGING_PAUSED_ON_LIGHT = "color_charging_paused_on_light";
     public static final String KEY_COLOR_BOLT_CHARGING_ON_DARK = "color_bolt_charging_on_dark";
     public static final String KEY_COLOR_BOLT_CHARGING_ON_LIGHT = "color_bolt_charging_on_light";
     public static final String KEY_COLOR_BOLT_QUICK_CHARGING_ON_DARK = "color_bolt_quick_charging_on_dark";
@@ -1450,6 +1455,9 @@ public final class Prefs {
     public static final boolean DEF_STACKED_SIGNAL = false;
     /** Off by default: the stacked reading shows both SIMs unless told otherwise. */
     public static final boolean DEF_DATA_SIM_ONLY = false;
+    public static final boolean DEF_MEASURED_SIGNAL = false;
+    public static final boolean DEF_DATA_RADIO_TYPE = false;
+    public static final boolean DEF_PROTOCOL_FIRST = false;
 
     /**
      * Off by default: the status bar keeps the shipped size it had before the
@@ -1587,6 +1595,8 @@ public final class Prefs {
     public static final int DEF_COLOR_FLASH_CHARGING_ON_LIGHT = 0xFF000080;
     public static final int DEF_COLOR_SUPER_CHARGING_ON_DARK = 0xFF800080;
     public static final int DEF_COLOR_SUPER_CHARGING_ON_LIGHT = 0xFF800080;
+    public static final int DEF_COLOR_CHARGING_PAUSED_ON_DARK = 0xFF8E8E93;
+    public static final int DEF_COLOR_CHARGING_PAUSED_ON_LIGHT = 0xFF8E8E93;
     public static final int DEF_COLOR_LOW_ON_DARK = 0xFFF2B900;
     public static final int DEF_COLOR_LOW_ON_LIGHT = 0xFFC99700;
     public static final int DEF_LOW_THRESHOLD = 20;

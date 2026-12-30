@@ -70,6 +70,24 @@ public final class ColorOsSettingsTest {
     }
 
     public static void main(String[] args) {
+        TrioSettings palette = TrioSettings.defaults();
+        check(!palette.protocolFirst, "system charging palette by default");
+        palette.protocolFirst = true;
+        check(TrioSettings.fromBundle(palette.copy().toBundle()).protocolFirst, "protocol palette survives reload");
+        TrioSettings system = TrioSettings.defaults();
+        check(!system.dataRadioType, "follow system type by default");
+        palette.dataRadioType = true;
+        check(TrioSettings.fromBundle(palette.copy().toBundle()).dataRadioType, "data type survives reload");
+        check(system.applyKeyFrom(palette, Prefs.KEY_DATA_RADIO_TYPE) && system.dataRadioType,
+                "data type live update");
+        check(!system.measuredSignal && !TrioSettings.fromBundle(new Bundle()).measuredSignal,
+                "system bars by default and on upgrade");
+        TrioSettings measured = system.copy();
+        measured.measuredSignal = true;
+        check(TrioAppearance.of(measured.copy()).measuredSignal, "measurement survives copy");
+        check(TrioSettings.fromBundle(measured.toBundle()).measuredSignal, "measurement survives reload");
+        check(system.applyKeyFrom(measured, Prefs.KEY_MEASURED_SIGNAL) && system.measuredSignal,
+                "measurement live update");
         componentOffsetSettings();
         cacheInvalidation();
         powerSavingSnapshots();

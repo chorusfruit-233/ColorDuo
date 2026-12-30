@@ -849,6 +849,20 @@ public final class ColorOsRenderingTest {
             check(!all.textColors.contains(state.tintColor)
                     && all.textColors.contains(DuoPolicy.pausedColor(state.tintColor)), "all-icons preference grays network text");
         }
+        settings.roleColors = true;
+        settings.chargingPausedOnDark = 0xff132435;
+        settings.chargingPausedOnLight = 0xffeeddaa;
+        state.tintColor = 0xffffffff;
+        try (Frame ring = new Frame(); Frame all = new Frame()) {
+            settings.pausedGrayAll = false;
+            TrioRenderer.drawState(ring, 480, 400, state, settings);
+            settings.pausedGrayAll = true;
+            TrioRenderer.drawState(all, 480, 400, state, settings);
+            check(ring.arcColors.contains(settings.chargingPausedOnDark)
+                    && ring.textColors.contains(state.tintColor), "custom pause color on ring only");
+            check(all.arcColors.contains(settings.chargingPausedOnDark)
+                    && all.textColors.contains(settings.chargingPausedOnDark), "pause tint uses original background");
+        }
         state.chargingPaused = false;
         state.charging = true;
         try (Frame ring = new Frame(); Frame all = new Frame()) {

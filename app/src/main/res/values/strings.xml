@@ -145,6 +145,10 @@
 
     <string name="type_hide_on_wifi_title">跟随实际上网网络</string>
     <string name="type_hide_on_wifi_summary">按实际上网网络，在环内网络类型的位置自动显示 Wi-Fi 弧或移动网络类型，无需单独放置 Wi-Fi。</string>
+    <string name="type_source_title">网络类型来源</string>
+    <string name="type_source_summary">按数据连接判断时，LTE 显示 4G，NR 或已连接 NR 的双连接显示 5G。无法读取数据制式时跟随系统。</string>
+    <string name="type_source_system">跟随系统状态栏</string>
+    <string name="type_source_radio">按数据连接判断</string>
     <string name="show_mobile_type_title">网络类型</string>
     <string name="show_mobile_type_summary">显示当前数据卡的 4G、5G 等网络类型，可放在图标内或图标旁。</string>
     <string name="mobile_type_off">关闭</string>
@@ -153,6 +157,8 @@
 
 
 
+    <string name="measured_signal_title">按实测指标计算信号强度（实验性）</string>
+    <string name="measured_signal_summary">根据每张 SIM 卡的 RSRP、RSRQ 和 SINR 估算 4G / 5G 信号格数。关闭或数据不足时沿用系统格数。</string>
     <string name="data_sim_only_title">仅显示上网卡</string>
 
 
@@ -179,6 +185,7 @@
     <string name="color_quick_charging_title">快充颜色</string>
     <string name="color_flash_charging_title">闪充颜色</string>
     <string name="color_super_charging_title">超级闪充颜色</string>
+    <string name="color_charging_paused_title">充电暂停颜色</string>
     <string name="color_critical_title">危险电量颜色</string>
     <string name="color_field_summary">点按选择颜色</string>
     <string name="color_on_dark">深色背景</string>
@@ -342,7 +349,7 @@
     <string name="font_applied">已应用字体 %1$s</string>
     <string name="font_not_a_font">这个文件不是字体（只支持 .ttf / .otf），已忽略</string>
     <string name="font_failed">字体安装失败，请重试</string>
-    <string name="paused_gray_title">连接电源但未充电时的灰度范围</string>
+    <string name="paused_gray_title">充电暂停颜色应用范围</string>
     <string name="paused_gray_summary">适用于充电暂停、旁路供电等状态，不影响正常充电。</string>
     <string name="paused_gray_ring">仅电量环</string>
     <string name="paused_gray_all">全部图标</string>
@@ -397,6 +404,9 @@
     <string name="readability_actual_hint">按当前 DPI 绘制的模拟数据；真实状态栏以所在页面的可用空间为准。上方大图用于编辑。</string>
     <string name="hide_hd_title">隐藏 HD 图标</string>
     <string name="hide_hd_summary">开启时隐藏系统 HD 图标，关闭时交还系统。</string>
+    <string name="charge_palette_title">充电配色依据</string>
+    <string name="charge_palette_summary">按协议优先时，UFCS 使用闪充配色，SUPERVOOC 使用超级闪充配色。无法识别协议时跟随系统。</string>
+    <string name="charge_palette_protocol">按协议优先</string>
     <string name="charge_flow_title">充电时流光动画</string>
     <string name="charge_flow_summary">沿已充电的电量环循环扫光，暂停充电或拔电后停止。</string>
     <string name="charge_flow_direction_title">流光方向</string>

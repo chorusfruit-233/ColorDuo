@@ -66,7 +66,9 @@ public class ServiceState {
     }
     public java.util.List<Registration> registrations = java.util.List.of();
     public java.util.List<Registration> getNetworkRegistrationInfoList(){return registrations;}
-    public int voice, data;
+    public int voice, data, rat, nr;
+    public int getDataNetworkType(){return rat;}
+    public int getNrState(){return nr;}
     public boolean emergency, legacy;
     public ServiceState(int voice, int data, boolean emergency) {
         this.voice=voice; this.data=data; this.emergency=emergency;
@@ -158,6 +160,19 @@ public final class DuoPolicyTest {
         ColorOsRadio.Sample selected = sample(c);
         check(selected.dataSlot == 1 && selected.reportedRadio == Radio.NO_SERVICE && selected.radio == Radio.REGISTERING,
               "working secondary cannot conceal no service on selected data line");
+        ServiceState primary = c.phone.createForSubscriptionId(22).service;
+        ServiceState secondary = c.phone.createForSubscriptionId(11).service;
+        primary.rat = 20;
+        secondary.rat = 13;
+        secondary.nr = 2;
+        check(sample(c).dataType(1).isEmpty(), "unregistered data never reuses stale NR");
+        primary.data = 0;
+        ColorOsRadio.Sample dual = sample(c);
+        check(dual.dataType(0).equals("4G"), "NSA availability alone keeps the LTE anchor");
+        check(dual.dataType(1).equals("5G"), "NR on the other SIM stays independent");
+        secondary.nr = 3;
+        check(sample(c).dataType(0).equals("5G"), "connected NR secondary cell");
+        primary.data = 1;
         c.phone.createForSubscriptionId(22).service.emergency = true;
         ColorOsRadio.Sample emergency = sample(c);
         check(emergency.reportedRadio == Radio.EMERGENCY_ONLY && emergency.radio == Radio.REGISTERING,
@@ -386,7 +401,7 @@ with tempfile.TemporaryDirectory(prefix="colorduo-duo-") as directory:
         files.append(str(path))
     compiler = ["javac"] if shutil.which("javac") else ["java", "-m", "jdk.compiler/com.sun.tools.javac.Main"]
     subprocess.run(compiler + ["-encoding", "UTF-8", "-d", str(root)]
-                   + [str(SOURCE / name) for name in ("DuoPolicy.java", "ColorOsRadio.java", "Refl.java", "OutRingLayout.java")]
+                   + [str(SOURCE / name) for name in ("DuoPolicy.java", "ColorOsRadio.java", "ColorOsPolicy.java", "Refl.java", "OutRingLayout.java")]
                    + files, check=True)
     subprocess.run(["java", "-cp", str(root), "io.github.yixing233.hyperduo.DuoPolicyTest"], check=True)
     subprocess.run(["java", "-cp", str(root), "io.github.yixing233.hyperduo.DuoNoticeTest"], check=True)

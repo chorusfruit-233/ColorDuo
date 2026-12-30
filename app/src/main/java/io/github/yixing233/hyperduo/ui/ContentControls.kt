@@ -46,6 +46,7 @@ internal enum class ContentControl(val owner: TrioSettingsPart) {
     SplitLink(TrioSettingsPart.Structure),
     SplitCap(TrioSettingsPart.Structure),
     PausedGray(TrioSettingsPart.Battery),
+    ChargePalette(TrioSettingsPart.Battery),
     ChargeFlow(TrioSettingsPart.Battery),
     ChargeFlowDirection(TrioSettingsPart.Battery),
     // --- per component: its own switch ----------------------------------------
@@ -74,6 +75,7 @@ internal enum class ContentControl(val owner: TrioSettingsPart) {
      */
     Stacked(TrioSettingsPart.Mobile),
     DataSim(TrioSettingsPart.Mobile),
+    MeasuredSignal(TrioSettingsPart.Mobile),
     Sim1(TrioSettingsPart.Mobile),
     Sim2(TrioSettingsPart.Mobile),
     PairShape(TrioSettingsPart.Mobile),
@@ -95,6 +97,7 @@ internal enum class ContentControl(val owner: TrioSettingsPart) {
      */
     Type(TrioSettingsPart.Type),
     /** Drops the label while the arcs are on; see Prefs.KEY_TYPE_HIDE_ON_WIFI. */
+    TypeSource(TrioSettingsPart.Type),
     TypeHideOnWifi(TrioSettingsPart.Type),
     HideHd(TrioSettingsPart.Type),
     // --- readouts and fixed pieces --------------------------------------------
@@ -132,7 +135,7 @@ internal fun contentControlsFor(part: TrioSettingsPart, settings: TrioSettings):
             ContentControl.SignalLayout,ContentControl.SimPair,ContentControl.Sim1,ContentControl.Sim2,
             ContentControl.PairSim1,ContentControl.PairSim2,ContentControl.DataSim,
             ContentControl.PairShape,ContentControl.PairMirror,ContentControl.PairReverse,
-            ContentControl.PairSingle).indexOf(control)
+            ContentControl.PairSingle,ContentControl.MeasuredSignal).indexOf(control)
     }
 }
 
@@ -236,6 +239,11 @@ internal fun ContentControlRow(
             summaryRes = R.string.pair_visibility_summary,
             dependencies = master,
         ) { value -> update { it.setShowSim2(value) } }
+        ContentControl.ChargePalette -> ContentChoice(if (settings.protocolFirst) 1 else 0,
+            R.string.charge_palette_title, R.string.charge_palette_summary,
+            listOf(R.string.drawing_theme_system, R.string.charge_palette_protocol), master) { value ->
+                update { it.setProtocolFirst(value == 1) }
+            }
         ContentControl.ChargeFlow -> ContentToggle(settings.chargeFlow,
             R.string.charge_flow_title, R.string.charge_flow_summary, master) { value ->
                 update { it.setChargeFlow(value) }
@@ -265,6 +273,10 @@ internal fun ContentControlRow(
         // The signal's position is no longer a switch: a card placed in a third is drawn
         // there, and a card that is not placed hands the reading back to MIUI. There is no
         // third state to choose between, so the old row is gone.
+        ContentControl.MeasuredSignal -> ContentToggle(a.measuredSignal,
+            R.string.measured_signal_title, R.string.measured_signal_summary, master) { value ->
+                update { it.setMeasuredSignal(value) }
+            }
         ContentControl.DataSim -> ContentToggle(a.dataSimOnly, R.string.data_sim_only_title,
             null, master) { value -> update { it.setDataSimOnly(value) } }
         ContentControl.SignalLayout -> ContentChoice(
@@ -289,6 +301,11 @@ internal fun ContentControlRow(
             null,
             listOf(R.string.mobile_type_off, R.string.mobile_type_inside, R.string.mobile_type_outside),
             master) { value -> update { it.setMobileTypeMode(value) } }
+        ContentControl.TypeSource -> ContentChoice(if (settings.dataRadioType) 1 else 0,
+            R.string.type_source_title, R.string.type_source_summary,
+            listOf(R.string.type_source_system, R.string.type_source_radio), master) { value ->
+                update { it.setDataRadioType(value == 1) }
+            }
         // Only meaningful when the label is drawn somewhere: with the type off there is
         // nothing to step aside.
         ContentControl.TypeHideOnWifi -> ContentToggle(settings.typeHideOnWifi,

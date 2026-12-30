@@ -185,18 +185,35 @@ class CompatTest {
         mobile.iconGroup=new Flow(new LegacyIconModel("LTE+"));
         List<Object> wanted=new ArrayList<>();mobile.addFlows(wanted,false,true);
         check(wanted.contains(mobile.iconGroup)&&!wanted.contains(mobile.icon),"type-only layout collects old RAT flow without taking signal ownership");
-        check("4G".equals(mobile.networkType("4G")),"uncollected legacy model uses the live radio fallback");
+        check("4G".equals(mobile.networkType("4G", id -> "", false)),"uncollected legacy model uses the live radio fallback");
         SIGNAL_FLOWS.active.addAll(wanted);
-        check("LTE+".equals(mobile.networkType("4G")),"collected OS15/16 icon group supplies the native RAT");
+        check("LTE+".equals(mobile.networkType("4G", id -> "", false)),"collected OS15/16 icon group supplies the native RAT");
         TrioConfig.appearance.type=true;
         refreshHosts();
-        check("LTE+".equals(mobile.networkType("4G")),"periodic host refresh retains a type-only subscription");
+        check("LTE+".equals(mobile.networkType("4G", id -> "", false)),"periodic host refresh retains a type-only subscription");
         ((Flow)mobile.iconGroup).value=new LegacyIconModel("5G_PLUS");
-        check("5G+".equals(mobile.networkType("4G")),"native RAT changes do not retain the initial value");
+        check("5G".equals(mobile.networkType("4G", id -> "", false)),"native RAT changes do not retain the initial value");
+        mobile.type=new Flow(new IconResource(123));
+        SIGNAL_FLOWS.active.add(mobile.type);
+        check("5G".equals(mobile.networkType("", id -> "ic_5g_mobiledata", true)),
+                "ColorOS 15 rendered 5G overrides the 5G_PLUS group");
+        check("5G+".equals(mobile.networkType("", id -> "ic_5g_plus_mobiledata", false)),
+                "genuine plus drawable remains enhanced");
+        check("5GA".equals(mobile.networkType("", id -> "stat_sys_data_5ga", false)),
+                "5GA stays distinct");
+        check("5G".equals(mobile.networkType("", id -> {throw new IllegalArgumentException();}, false)),
+                "unavailable resource falls back to group");
+        ((Flow)mobile.type).value=new OverriddenIcon("5G_PLUS", 456);
+        check("5G".equals(mobile.networkType("", id -> id == 456 ? "stat_sys_data_5g" : "", false)),
+                "carrier override iconId wins over its inherited name");
+        ((Flow)mobile.iconGroup).value=new LegacyIconModel("5G_PLUS_PLUS_6Rx");
+        check("5GA".equals(mobile.networkType("", id -> "ic_5g_mobiledata", false)),
+                "existing ColorOS 5GA group survives a generic wrapper");
+        ((Flow)mobile.type).value=null;
         ((Flow)mobile.iconGroup).value=new LegacyIconModel("Unknown");
-        check("4G".equals(mobile.networkType("4G")),"unknown native group falls back without inventing a label");
+        check("4G".equals(mobile.networkType("4G", id -> "", false)),"unknown native group falls back without inventing a label");
         mobile.renderedType="5GA";
-        check("5GA".equals(mobile.networkType("4G")),"OS17 binder text retains priority");
+        check("5GA".equals(mobile.networkType("4G", id -> "", false)),"OS17 binder text retains priority");
         wanted.clear();mobile.addFlows(wanted,true,false);
         check(wanted.contains(mobile.icon)&&!wanted.contains(mobile.iconGroup),"signal-only layout leaves RAT collection alone");
         wanted.clear();mobile.addFlows(wanted,false,false);
@@ -212,6 +229,8 @@ class CompatTest {
         check(SIGNAL_FLOWS.active.isEmpty(),"master disable immediately releases all mobile collection");
         System.out.println("ColorOS 15/16/17 native ownership and network models: "+checks+" checks passed");
     }
+    record IconResource(int res) {}
+    record OverriddenIcon(String name, int iconId) {}
     static class LegacyIconModel {final String name;LegacyIconModel(String name){this.name=name;}}
 }'''
 harness = harness.replace("// HOST_METHODS", host_methods).replace("// MOBILE_CLASS", mobile)

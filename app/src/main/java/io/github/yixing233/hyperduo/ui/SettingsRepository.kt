@@ -267,6 +267,9 @@ class SettingsRepository(context: Context) {
         e.putBoolean(k, value) }
 
     fun setDataSimOnly(value: Boolean) = writeBoolean(Prefs.KEY_DATA_SIM_ONLY, value)
+    fun setMeasuredSignal(value: Boolean) = writeBoolean(Prefs.KEY_MEASURED_SIGNAL, value)
+    fun setDataRadioType(value: Boolean) = writeBoolean(Prefs.KEY_DATA_RADIO_TYPE, value)
+    fun setProtocolFirst(value: Boolean) = writeBoolean(Prefs.KEY_PROTOCOL_FIRST, value)
 
     // ------------------------------------------------------- performance readouts
 
@@ -398,6 +401,8 @@ class SettingsRepository(context: Context) {
     fun setColorFlashChargingOnLight(value: Int) = writeInt(Prefs.KEY_COLOR_FLASH_CHARGING_ON_LIGHT, value)
     fun setColorSuperChargingOnDark(value: Int) = writeInt(Prefs.KEY_COLOR_SUPER_CHARGING_ON_DARK, value)
     fun setColorSuperChargingOnLight(value: Int) = writeInt(Prefs.KEY_COLOR_SUPER_CHARGING_ON_LIGHT, value)
+    fun setColorChargingPausedOnDark(value: Int) = writeInt(Prefs.KEY_COLOR_CHARGING_PAUSED_ON_DARK, value)
+    fun setColorChargingPausedOnLight(value: Int) = writeInt(Prefs.KEY_COLOR_CHARGING_PAUSED_ON_LIGHT, value)
     fun setColorBoltChargingOnDark(value: Int) = writeInt(Prefs.KEY_COLOR_BOLT_CHARGING_ON_DARK, value)
     fun setColorBoltChargingOnLight(value: Int) = writeInt(Prefs.KEY_COLOR_BOLT_CHARGING_ON_LIGHT, value)
     fun setColorBoltQuickChargingOnDark(value: Int) = writeInt(Prefs.KEY_COLOR_BOLT_QUICK_CHARGING_ON_DARK, value)
@@ -414,6 +419,7 @@ class SettingsRepository(context: Context) {
         val keys = mapOf(
             "Low" to "low", "Critical" to "critical", "Charging" to "charging",
             "QuickCharging" to "quick_charging", "FlashCharging" to "flash_charging", "SuperCharging" to "super_charging",
+            "ChargingPaused" to "charging_paused",
             "BoltCharging" to "bolt_charging", "BoltQuickCharging" to "bolt_quick_charging",
             "BoltFlashCharging" to "bolt_flash_charging", "BoltSuperCharging" to "bolt_super_charging")
         preferences().edit(commit = true) {
@@ -439,6 +445,8 @@ class SettingsRepository(context: Context) {
             putInt(Prefs.KEY_COLOR_FLASH_CHARGING_ON_LIGHT, Prefs.DEF_COLOR_FLASH_CHARGING_ON_LIGHT)
             putInt(Prefs.KEY_COLOR_SUPER_CHARGING_ON_DARK, Prefs.DEF_COLOR_SUPER_CHARGING_ON_DARK)
             putInt(Prefs.KEY_COLOR_SUPER_CHARGING_ON_LIGHT, Prefs.DEF_COLOR_SUPER_CHARGING_ON_LIGHT)
+            putInt(Prefs.KEY_COLOR_CHARGING_PAUSED_ON_DARK, Prefs.DEF_COLOR_CHARGING_PAUSED_ON_DARK)
+            putInt(Prefs.KEY_COLOR_CHARGING_PAUSED_ON_LIGHT, Prefs.DEF_COLOR_CHARGING_PAUSED_ON_LIGHT)
             putInt(Prefs.KEY_COLOR_BOLT_CHARGING_ON_DARK, Prefs.DEF_COLOR_CHARGING_ON_DARK)
             putInt(Prefs.KEY_COLOR_BOLT_CHARGING_ON_LIGHT, Prefs.DEF_COLOR_CHARGING_ON_LIGHT)
             putInt(Prefs.KEY_COLOR_BOLT_QUICK_CHARGING_ON_DARK, Prefs.DEF_COLOR_QUICK_CHARGING_ON_DARK)

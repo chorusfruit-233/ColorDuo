@@ -621,7 +621,9 @@ final class ColorOsHooks {
             });
         }
         // Keep getter observation for firmware variants that do not inline these calls.
-        for (String getter : new String[] {"getIcon", "getNetworkTypeText"}) {
+        String typeGetter = Refl.method(type, "getNetworkTypeText") == null
+                ? "getNetworkTypeIcon" : "getNetworkTypeText";
+        for (String getter : new String[] {"getIcon", typeGetter}) {
             count += after(module, Refl.method(type, getter), call -> {
                 Object result = call.result;
                 Mobile mobile = mobileFor(call.receiver);
@@ -644,6 +646,7 @@ final class ColorOsHooks {
         if (mobile == null) return null;
         Object icon = ColorOsPolicy.nativeMember(model, "icon", "getIcon");
         Object type = ColorOsPolicy.nativeMember(model, "networkTypeText", "getNetworkTypeText");
+        if (type == null) type = ColorOsPolicy.nativeMember(model, "networkTypeIcon", "getNetworkTypeIcon");
         if (wrapper) {
             mobile.icon = icon;
             mobile.type = type;
@@ -954,12 +957,24 @@ final class ColorOsHooks {
             if (networkType) { flows.add(iconGroup); flows.add(type); flows.add(cellularType); }
         }
 
-        String networkType(String radio) {
+        String typeDetails = "";
+
+        String networkType(String radio, java.util.function.IntFunction<String> resourceName, boolean debug) {
             // Empty binder text is a visibility decision, not evidence that the RAT is unknown.
-            return ColorOsPolicy.chooseNetworkType(renderedType,
-                    ColorOsPolicy.networkType(SIGNAL_FLOWS.read(iconGroup, null)),
-                    ColorOsPolicy.networkType(SIGNAL_FLOWS.read(type, null)),
-                    ColorOsPolicy.networkType(SIGNAL_FLOWS.read(cellularType, null)), radio);
+            Object wrapper = SIGNAL_FLOWS.read(type, null);
+            Object group = SIGNAL_FLOWS.read(iconGroup, null);
+            String drawable = ColorOsPolicy.networkDrawable(wrapper, resourceName);
+            String label = ColorOsPolicy.drawableType(drawable);
+            if (label.isEmpty()) label = ColorOsPolicy.networkType(wrapper);
+            String mapped = ColorOsPolicy.networkType(group);
+            String groupDrawable = ColorOsPolicy.networkDrawable(group, resourceName);
+            String groupLabel = ColorOsPolicy.drawableType(groupDrawable);
+            if (groupLabel.isEmpty() || "5GA".equals(mapped)) groupLabel = mapped;
+            if (debug) typeDetails = " binder=" + renderedType + " drawable=" + drawable
+                    + " wrapper=" + label + " group=" + ColorOsPolicy.nativeMember(group, "name", "getName")
+                    + " groupDrawable=" + groupDrawable;
+            return ColorOsPolicy.chooseNetworkType(renderedType, groupLabel,
+                    label, ColorOsPolicy.networkType(SIGNAL_FLOWS.read(cellularType, null)), radio);
         }
     }
 
@@ -1257,7 +1272,7 @@ final class ColorOsHooks {
             state.chargingPaused = observedCharge == DuoPolicy.Charge.PAUSED;
             ColorOsChargeSpeed.Sample protocol = observedSpeed;
             ColorOsChargeTier tier = ColorOsChargeTier.resolve(state.charging, charge, viewModel, battery,
-                    protocol, this::nativeChargeColor);
+                    protocol, this::nativeChargeColor, TrioConfig.get().protocolFirst);
             state.chargingSpeed = tier.speed;
             state.quickCharging = state.charging && tier.speed != ChargeSpeed.NORMAL;
             String speedNote = "ColorOS charge speed: tier=" + tier.speed
@@ -1313,6 +1328,7 @@ final class ColorOsHooks {
             state.slotLevels = TrioState.sSlotLevels.clone();
             state.mobileLevel = -1;
             state.mobileType = "";
+            typeDetails = "";
             ColorOsRadio.Sample radio = RADIO_SAMPLER.sample(context, now);
             ColorOsNetworkType.sync(context, radio.subscriptions);
             // Reading StateFlow.value alone does not keep WhileSubscribed models live.
@@ -1354,15 +1370,28 @@ final class ColorOsHooks {
                         int level = ColorOsPolicy.mobileLevel(integer(Refl.callByName(signal, "getLevel"), -1),
                                 integer(Refl.callByName(signal, "getNumberOfLevels"), -1), inService);
                         if (level >= 0) state.slotLevels[slot] = level;
+                        if (inService && mobileAppearance.measuredSignal) {
+                            state.slotLevels[slot] = TrioState.measuredOrSystem(id, state.slotLevels[slot]);
+                        }
                     } else if (signal != null) {
                         // Satellite models share the icon channel, but are not cellular bars.
                         state.slotLevels[slot] = -1;
+                    } else if (mobileAppearance.measuredSignal && radio.services[slot] == DuoPolicy.Radio.AVAILABLE) {
+                        state.slotLevels[slot] = TrioState.measuredOrSystem(id, state.slotLevels[slot]);
                     }
                     if (DuoPolicy.hasNotice(radio.services[slot])) state.slotLevels[slot] = 0;
                     if (id == dataId || (dataId < 0 && state.mobileLevel < 0)) {
                         state.mobileLevel = state.slotLevels[slot];
-                        state.mobileType = mobile == null ? "" : mobile.networkType("");
+                        boolean useData = mobileAppearance.ownsType() && TrioConfig.get().dataRadioType;
+                        boolean debug = TrioConfig.debugLog();
+                        String data = useData ? radio.dataType(slot) : "";
+                        String nativeType = mobile == null || (!data.isEmpty() && !debug) ? ""
+                                : mobile.networkType("", meter.getResources()::getResourceEntryName, debug);
+                        state.mobileType = data.isEmpty() ? nativeType : data;
                         if (state.mobileType.isEmpty()) state.mobileType = ColorOsNetworkType.read(id);
+                        if (debug) typeDetails = " source=" + (!data.isEmpty() ? "data"
+                                : !nativeType.isEmpty() ? "system" : "telephony")
+                                + (mobile == null ? "" : mobile.typeDetails);
                         if (state.dataSlot < 0) state.dataSlot = slot;
                         if (state.mobileService == DuoPolicy.Radio.UNKNOWN && mobile != null) {
                             Object service = value(mobile.inService);
@@ -1382,12 +1411,14 @@ final class ColorOsHooks {
             noteMobile(radio);
         }
 
+        private String typeDetails = "";
+
         private void noteMobile(ColorOsRadio.Sample radio) {
             if (TrioConfig.debugLog()) {
                 String note = "ColorOS mobile: models=" + MOBILES.size() + " dataSlot=" + TrioState.sDataSlot
                         + " levels=" + java.util.Arrays.toString(state.slotLevels)
                         + " telephonyLevels=" + java.util.Arrays.toString(TrioState.sSlotLevels)
-                        + " type=" + state.mobileType
+                        + " type=" + state.mobileType + typeDetails
                         + " service=" + state.mobileService + " reported=" + radio.reportedRadio
                         + " primarySlot=" + state.dataSlot
                         + " subscriptions=" + (radio.subscriptions == null ? -1 : radio.subscriptions.size());
