@@ -188,6 +188,7 @@ public final class TrioSettings {
     public int ringStroke;
     public int arcStroke;
     public int valueSize;
+    public int valueEndSize;
     /** Numeric font weight of the value/type text, 100..900. */
     public int valueWeight;
     public int memorySize;
@@ -282,6 +283,7 @@ public final class TrioSettings {
     public boolean typeHideOnWifi;
     /** While charging the ring centre shows the percentage; see {@link Prefs#KEY_CHARGING_SHOWS_VALUE}. */
     public boolean chargingShowsValue;
+    public boolean lowShowsValue;
     /** Apply the paused color to the entire glyph instead of just the battery ring. */
     public boolean pausedGrayAll;
     public boolean chargeFlow;
@@ -379,6 +381,7 @@ public final class TrioSettings {
      * {@link #outTypeSize}.
      */
     public int perfScale;
+    public int perfMargin;
     /**
      * How heavy the two readouts are drawn, on the 100..900 scale the platform's
      * own typeface weights use. 700 is the shipped bold.
@@ -403,6 +406,7 @@ public final class TrioSettings {
     /** Extra straight-run length; see {@link Prefs#KEY_CAPSULE_LENGTH}. */
     public int capsuleLength;
     public int capsuleColumns;
+    public boolean capsuleCentered;
 
     /** Only used by the settings app: the hooked side reads this via {@code TrioConfig}. */
     public boolean debugLog;
@@ -435,6 +439,7 @@ public final class TrioSettings {
         s.perfTemp = Prefs.DEF_PERF_TEMP;
         s.perfTempChargingOnly = Prefs.DEF_PERF_TEMP_CHARGING_ONLY;
         s.perfScale = Prefs.DEF_PERF_SCALE;
+        s.perfMargin = Prefs.DEF_PERF_MARGIN;
         s.perfWeight = Prefs.DEF_PERF_WEIGHT;
         s.glyphScale = Prefs.DEF_GLYPH_SCALE;
         s.capsuleLeftDx = Prefs.DEF_CAPSULE_NUDGE;
@@ -443,6 +448,7 @@ public final class TrioSettings {
         s.capsuleRightDy = Prefs.DEF_CAPSULE_NUDGE;
         s.capsuleLength = Prefs.DEF_CAPSULE_LENGTH;
         s.capsuleColumns = Prefs.DEF_CAPSULE_COLUMNS;
+        s.capsuleCentered = Prefs.DEF_CAPSULE_CENTERED;
 
         s.roleColors = Prefs.DEF_ROLE_COLORS;
         s.criticalOnDark = Prefs.DEF_COLOR_CRITICAL_ON_DARK;
@@ -472,6 +478,7 @@ public final class TrioSettings {
         s.ringStroke = Prefs.DEF_RING_STROKE;
         s.arcStroke = Prefs.DEF_ARC_STROKE;
         s.valueSize = Prefs.DEF_VALUE_SIZE;
+        s.valueEndSize = Prefs.DEF_VALUE_END_SIZE;
         s.valueWeight = Prefs.DEF_VALUE_WEIGHT;
         s.memorySize = Prefs.DEF_VALUE_SIZE;
         s.memoryWeight = Prefs.DEF_VALUE_WEIGHT;
@@ -515,6 +522,7 @@ public final class TrioSettings {
         s.wifiStandardDy = Prefs.DEF_WIFI_STANDARD_OFFSET;
         s.typeHideOnWifi = Prefs.DEF_TYPE_HIDE_ON_WIFI;
         s.chargingShowsValue = Prefs.DEF_CHARGING_SHOWS_VALUE;
+        s.lowShowsValue = Prefs.DEF_LOW_SHOWS_VALUE;
         s.pausedGrayAll = Prefs.DEF_PAUSED_GRAY_ALL;
         s.chargeFlow = Prefs.DEF_CHARGE_FLOW;
         s.chargeFlowDirection = Prefs.DEF_CHARGE_FLOW_DIRECTION;
@@ -653,6 +661,8 @@ public final class TrioSettings {
         s.perfScale = Prefs.clamp(
                 p.getInt(Prefs.KEY_PERF_SCALE, Prefs.DEF_PERF_SCALE),
                 Prefs.MIN_PERF_SCALE, Prefs.MAX_PERF_SCALE);
+        s.perfMargin = Prefs.clamp(
+                p.getInt(Prefs.KEY_PERF_MARGIN, Prefs.DEF_PERF_MARGIN), 0, Prefs.MAX_PERF_MARGIN);
         s.perfWeight = Prefs.clamp(
                 p.getInt(Prefs.KEY_PERF_WEIGHT, Prefs.DEF_PERF_WEIGHT),
                 Prefs.MIN_PERF_WEIGHT, Prefs.MAX_PERF_WEIGHT);
@@ -675,6 +685,7 @@ public final class TrioSettings {
                 Prefs.DEF_CAPSULE_LENGTH), Prefs.MIN_CAPSULE_LENGTH,
                 Prefs.MAX_CAPSULE_LENGTH);
         s.capsuleColumns = Prefs.clamp(p.getInt(Prefs.KEY_CAPSULE_COLUMNS, Prefs.DEF_CAPSULE_COLUMNS), 2, 3);
+        s.capsuleCentered = p.getBoolean(Prefs.KEY_CAPSULE_CENTERED, Prefs.DEF_CAPSULE_CENTERED);
         s.roleColors = p.getBoolean(Prefs.KEY_ROLE_COLORS, Prefs.DEF_ROLE_COLORS);
         s.criticalOnDark = p.getInt(Prefs.KEY_COLOR_CRITICAL_ON_DARK, Prefs.DEF_COLOR_CRITICAL_ON_DARK);
         s.criticalOnLight = p.getInt(Prefs.KEY_COLOR_CRITICAL_ON_LIGHT, Prefs.DEF_COLOR_CRITICAL_ON_LIGHT);
@@ -711,6 +722,8 @@ public final class TrioSettings {
         s.valueSize = Prefs.clamp(
                 p.getInt(Prefs.KEY_VALUE_SIZE, Prefs.DEF_VALUE_SIZE),
                 Prefs.MIN_VALUE_SIZE, Prefs.maxValueSize(s.trioStyle));
+        s.valueEndSize = Prefs.clamp(
+                p.getInt(Prefs.KEY_VALUE_END_SIZE, s.valueSize), Prefs.MIN_VALUE_SIZE, Prefs.MAX_RING_VALUE_SIZE);
         s.valueWeight = Prefs.clamp(
                 p.getInt(Prefs.KEY_VALUE_WEIGHT, Prefs.DEF_VALUE_WEIGHT),
                 Prefs.MIN_VALUE_WEIGHT, Prefs.MAX_VALUE_WEIGHT);
@@ -794,6 +807,7 @@ public final class TrioSettings {
         s.chargeFlowSpeed = Prefs.clamp(p.getInt(Prefs.KEY_CHARGE_FLOW_SPEED, Prefs.DEF_CHARGE_FLOW_SPEED), Prefs.MIN_CHARGE_FLOW_SPEED, Prefs.MAX_CHARGE_FLOW_SPEED);
         s.chargingShowsValue = p.getBoolean(Prefs.KEY_CHARGING_SHOWS_VALUE,
                 Prefs.DEF_CHARGING_SHOWS_VALUE);
+        s.lowShowsValue = p.getBoolean(Prefs.KEY_LOW_SHOWS_VALUE, Prefs.DEF_LOW_SHOWS_VALUE);
         s.fontPath = readFontPath(p.getString(Prefs.KEY_FONT_PATH, Prefs.DEF_FONT_PATH));
         s.splitMode = Prefs.clamp(p.getInt(Prefs.KEY_SPLIT_MODE, Prefs.DEF_SPLIT_MODE), Prefs.MIN_SPLIT_MODE, Prefs.MAX_SPLIT_MODE);
         s.splitLink = Prefs.clamp(p.getInt(Prefs.KEY_SPLIT_LINK, Prefs.DEF_SPLIT_LINK), Prefs.MIN_SPLIT_LINK, Prefs.MAX_SPLIT_LINK);
@@ -1131,6 +1145,7 @@ public final class TrioSettings {
         s.perfTemp = perfTemp;
         s.perfTempChargingOnly = perfTempChargingOnly;
         s.perfScale = perfScale;
+        s.perfMargin = perfMargin;
         s.perfWeight = perfWeight;
         s.glyphScale = glyphScale;
         s.capsuleLeftDx = capsuleLeftDx;
@@ -1139,6 +1154,7 @@ public final class TrioSettings {
         s.capsuleRightDy = capsuleRightDy;
         s.capsuleLength = capsuleLength;
         s.capsuleColumns = capsuleColumns;
+        s.capsuleCentered = capsuleCentered;
 
         s.roleColors = roleColors;
         s.criticalOnDark = criticalOnDark;
@@ -1168,6 +1184,7 @@ public final class TrioSettings {
         s.ringStroke = ringStroke;
         s.arcStroke = arcStroke;
         s.valueSize = valueSize;
+        s.valueEndSize = valueEndSize;
         s.valueWeight = valueWeight;
         s.memorySize = memorySize;
         s.memoryWeight = memoryWeight;
@@ -1211,6 +1228,7 @@ public final class TrioSettings {
         s.wifiStandardDy = wifiStandardDy;
         s.typeHideOnWifi = typeHideOnWifi;
         s.chargingShowsValue = chargingShowsValue;
+        s.lowShowsValue = lowShowsValue;
         s.pausedGrayAll = pausedGrayAll;
         s.chargeFlow = chargeFlow;
         s.chargeFlowDirection = chargeFlowDirection;
@@ -1306,6 +1324,7 @@ public final class TrioSettings {
             case Prefs.KEY_PERF_TEMP: perfTemp = src.perfTemp; return true;
             case Prefs.KEY_PERF_TEMP_CHARGING_ONLY: perfTempChargingOnly = src.perfTempChargingOnly; return true;
             case Prefs.KEY_PERF_SCALE: perfScale = src.perfScale; return true;
+            case Prefs.KEY_PERF_MARGIN: perfMargin = src.perfMargin; return true;
         case Prefs.KEY_PERF_WEIGHT: perfWeight = src.perfWeight; return true;
             case Prefs.KEY_GLYPH_SCALE: glyphScale = src.glyphScale; return true;
             case Prefs.KEY_CAPSULE_LEFT_DX: capsuleLeftDx = src.capsuleLeftDx; return true;
@@ -1314,6 +1333,7 @@ public final class TrioSettings {
             case Prefs.KEY_CAPSULE_RIGHT_DY: capsuleRightDy = src.capsuleRightDy; return true;
             case Prefs.KEY_CAPSULE_LENGTH: capsuleLength = src.capsuleLength; return true;
             case Prefs.KEY_CAPSULE_COLUMNS: capsuleColumns = src.capsuleColumns; return true;
+            case Prefs.KEY_CAPSULE_CENTERED: capsuleCentered = src.capsuleCentered; return true;
             case Prefs.KEY_ROLE_COLORS: roleColors = src.roleColors; return true;
             case Prefs.KEY_COLOR_CRITICAL_ON_DARK: criticalOnDark = src.criticalOnDark; return true;
             case Prefs.KEY_COLOR_CRITICAL_ON_LIGHT: criticalOnLight = src.criticalOnLight; return true;
@@ -1341,6 +1361,7 @@ public final class TrioSettings {
             case Prefs.KEY_RING_STROKE: ringStroke = src.ringStroke; return true;
             case Prefs.KEY_ARC_STROKE: arcStroke = src.arcStroke; return true;
             case Prefs.KEY_VALUE_SIZE: valueSize = src.valueSize; return true;
+            case Prefs.KEY_VALUE_END_SIZE: valueEndSize = src.valueEndSize; return true;
             case Prefs.KEY_VALUE_WEIGHT: valueWeight = src.valueWeight; return true;
             case Prefs.KEY_MEMORY_SIZE: memorySize = src.memorySize; return true;
             case Prefs.KEY_MEMORY_WEIGHT: memoryWeight = src.memoryWeight; return true;
@@ -1390,6 +1411,7 @@ public final class TrioSettings {
             case Prefs.KEY_CHARGE_FLOW_WIDTH: chargeFlowWidth = src.chargeFlowWidth; return true;
             case Prefs.KEY_CHARGE_FLOW_SPEED: chargeFlowSpeed = src.chargeFlowSpeed; return true;
             case Prefs.KEY_CHARGING_SHOWS_VALUE: chargingShowsValue = src.chargingShowsValue; return true;
+            case Prefs.KEY_LOW_SHOWS_VALUE: lowShowsValue = src.lowShowsValue; return true;
             case Prefs.KEY_FONT_PATH: fontPath = src.fontPath; return true;
             case Prefs.KEY_SPLIT_MODE: splitMode = src.splitMode; return true;
             case Prefs.KEY_SPLIT_LINK: splitLink = src.splitLink; return true;
@@ -1487,6 +1509,8 @@ public final class TrioSettings {
         s.perfScale = Prefs.clamp(
                 bundle.getInt(Prefs.KEY_PERF_SCALE, Prefs.DEF_PERF_SCALE),
                 Prefs.MIN_PERF_SCALE, Prefs.MAX_PERF_SCALE);
+        s.perfMargin = Prefs.clamp(
+                bundle.getInt(Prefs.KEY_PERF_MARGIN, Prefs.DEF_PERF_MARGIN), 0, Prefs.MAX_PERF_MARGIN);
         s.perfWeight = Prefs.clamp(
                 bundle.getInt(Prefs.KEY_PERF_WEIGHT, Prefs.DEF_PERF_WEIGHT),
                 Prefs.MIN_PERF_WEIGHT, Prefs.MAX_PERF_WEIGHT);
@@ -1507,6 +1531,7 @@ public final class TrioSettings {
                 Prefs.DEF_CAPSULE_LENGTH), Prefs.MIN_CAPSULE_LENGTH,
                 Prefs.MAX_CAPSULE_LENGTH);
         s.capsuleColumns = Prefs.clamp(bundle.getInt(Prefs.KEY_CAPSULE_COLUMNS, Prefs.DEF_CAPSULE_COLUMNS), 2, 3);
+        s.capsuleCentered = bundle.getBoolean(Prefs.KEY_CAPSULE_CENTERED, Prefs.DEF_CAPSULE_CENTERED);
         s.roleColors = bundle.getBoolean(Prefs.KEY_ROLE_COLORS, Prefs.DEF_ROLE_COLORS);
         s.criticalOnDark = bundle.getInt(Prefs.KEY_COLOR_CRITICAL_ON_DARK, Prefs.DEF_COLOR_CRITICAL_ON_DARK);
         s.criticalOnLight = bundle.getInt(Prefs.KEY_COLOR_CRITICAL_ON_LIGHT, Prefs.DEF_COLOR_CRITICAL_ON_LIGHT);
@@ -1543,6 +1568,8 @@ public final class TrioSettings {
         s.valueSize = Prefs.clamp(
                 bundle.getInt(Prefs.KEY_VALUE_SIZE, Prefs.DEF_VALUE_SIZE),
                 Prefs.MIN_VALUE_SIZE, Prefs.maxValueSize(s.trioStyle));
+        s.valueEndSize = Prefs.clamp(
+                bundle.getInt(Prefs.KEY_VALUE_END_SIZE, s.valueSize), Prefs.MIN_VALUE_SIZE, Prefs.MAX_RING_VALUE_SIZE);
         s.valueWeight = Prefs.clamp(
                 bundle.getInt(Prefs.KEY_VALUE_WEIGHT, Prefs.DEF_VALUE_WEIGHT),
                 Prefs.MIN_VALUE_WEIGHT, Prefs.MAX_VALUE_WEIGHT);
@@ -1625,6 +1652,7 @@ public final class TrioSettings {
         s.chargeFlowSpeed = Prefs.clamp(bundle.getInt(Prefs.KEY_CHARGE_FLOW_SPEED, Prefs.DEF_CHARGE_FLOW_SPEED), Prefs.MIN_CHARGE_FLOW_SPEED, Prefs.MAX_CHARGE_FLOW_SPEED);
         s.chargingShowsValue = bundle.getBoolean(Prefs.KEY_CHARGING_SHOWS_VALUE,
                 Prefs.DEF_CHARGING_SHOWS_VALUE);
+        s.lowShowsValue = bundle.getBoolean(Prefs.KEY_LOW_SHOWS_VALUE, Prefs.DEF_LOW_SHOWS_VALUE);
         s.fontPath = readFontPath(bundle.getString(Prefs.KEY_FONT_PATH, Prefs.DEF_FONT_PATH));
         s.splitMode = Prefs.clamp(bundle.getInt(Prefs.KEY_SPLIT_MODE, Prefs.DEF_SPLIT_MODE), Prefs.MIN_SPLIT_MODE, Prefs.MAX_SPLIT_MODE);
         s.splitLink = Prefs.clamp(bundle.getInt(Prefs.KEY_SPLIT_LINK, Prefs.DEF_SPLIT_LINK), Prefs.MIN_SPLIT_LINK, Prefs.MAX_SPLIT_LINK);
@@ -1732,6 +1760,7 @@ public final class TrioSettings {
         b.putBoolean(Prefs.KEY_PERF_TEMP, perfTemp);
         b.putBoolean(Prefs.KEY_PERF_TEMP_CHARGING_ONLY, perfTempChargingOnly);
         b.putInt(Prefs.KEY_PERF_SCALE, perfScale);
+        b.putInt(Prefs.KEY_PERF_MARGIN, perfMargin);
         b.putInt(Prefs.KEY_PERF_WEIGHT, perfWeight);
         b.putInt(Prefs.KEY_GLYPH_SCALE, glyphScale);
         b.putInt(Prefs.KEY_CAPSULE_LEFT_DX, capsuleLeftDx);
@@ -1740,6 +1769,7 @@ public final class TrioSettings {
         b.putInt(Prefs.KEY_CAPSULE_RIGHT_DY, capsuleRightDy);
         b.putInt(Prefs.KEY_CAPSULE_LENGTH, capsuleLength);
         b.putInt(Prefs.KEY_CAPSULE_COLUMNS, capsuleColumns);
+        b.putBoolean(Prefs.KEY_CAPSULE_CENTERED, capsuleCentered);
 
         b.putBoolean(Prefs.KEY_ROLE_COLORS, roleColors);
         b.putInt(Prefs.KEY_COLOR_CRITICAL_ON_DARK, criticalOnDark);
@@ -1769,6 +1799,7 @@ public final class TrioSettings {
         b.putInt(Prefs.KEY_RING_STROKE, ringStroke);
         b.putInt(Prefs.KEY_ARC_STROKE, arcStroke);
         b.putInt(Prefs.KEY_VALUE_SIZE, valueSize);
+        b.putInt(Prefs.KEY_VALUE_END_SIZE, valueEndSize);
         b.putInt(Prefs.KEY_VALUE_WEIGHT, valueWeight);
         b.putInt(Prefs.KEY_MEMORY_SIZE, memorySize);
         b.putInt(Prefs.KEY_MEMORY_WEIGHT, memoryWeight);
@@ -1812,6 +1843,7 @@ public final class TrioSettings {
         b.putInt(Prefs.KEY_WIFI_STANDARD_DY, wifiStandardDy);
         b.putBoolean(Prefs.KEY_TYPE_HIDE_ON_WIFI, typeHideOnWifi);
         b.putBoolean(Prefs.KEY_CHARGING_SHOWS_VALUE, chargingShowsValue);
+        b.putBoolean(Prefs.KEY_LOW_SHOWS_VALUE, lowShowsValue);
         b.putBoolean(Prefs.KEY_PAUSED_GRAY_ALL, pausedGrayAll);
         b.putBoolean(Prefs.KEY_CHARGE_FLOW, chargeFlow);
         b.putInt(Prefs.KEY_CHARGE_FLOW_DIRECTION, chargeFlowDirection);
@@ -1926,6 +1958,7 @@ public final class TrioSettings {
                 // see, no recomposition would be scheduled, and the row would go
                 // on showing the value it had.
                 && perfScale == s.perfScale
+                && perfMargin == s.perfMargin
                 // The readout's weight is a stored setting too, and issue 25
                 // applies to it exactly as it does to the size above: the slider
                 // has to be able to see its own write, or the row snaps back to
@@ -1944,6 +1977,7 @@ public final class TrioSettings {
                 && capsuleRightDy == s.capsuleRightDy
                 && capsuleLength == s.capsuleLength
                 && capsuleColumns == s.capsuleColumns
+                && capsuleCentered == s.capsuleCentered
                 && roleColors == s.roleColors
                 && criticalOnDark == s.criticalOnDark
                 && criticalOnLight == s.criticalOnLight
@@ -1971,6 +2005,7 @@ public final class TrioSettings {
                 && ringStroke == s.ringStroke
                 && arcStroke == s.arcStroke
                 && valueSize == s.valueSize
+                && valueEndSize == s.valueEndSize
                 && valueWeight == s.valueWeight
                 && memorySize == s.memorySize
                 && memoryWeight == s.memoryWeight
@@ -2014,6 +2049,7 @@ public final class TrioSettings {
                 && wifiStandardDy == s.wifiStandardDy
                 && typeHideOnWifi == s.typeHideOnWifi
                 && chargingShowsValue == s.chargingShowsValue
+                && lowShowsValue == s.lowShowsValue
                 && pausedGrayAll == s.pausedGrayAll
                 && chargeFlow == s.chargeFlow
                 && chargeFlowDirection == s.chargeFlowDirection
@@ -2114,6 +2150,10 @@ public final class TrioSettings {
         h = h * 31 + (perfPower ? 1 : 0);
         h = h * 31 + (perfTemp ? 1 : 0);
         h = h * 31 + perfScale;
+        h = h * 31 + perfMargin;
+        h = h * 31 + valueEndSize;
+        h = h * 31 + (lowShowsValue ? 1 : 0);
+        h = h * 31 + (capsuleCentered ? 1 : 0);
         h = h * 31 + perfWeight;
         h = h * 31 + glyphScale;
         h = h * 31 + memorySize;

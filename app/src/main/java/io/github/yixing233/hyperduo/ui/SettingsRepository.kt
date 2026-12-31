@@ -297,6 +297,7 @@ class SettingsRepository(context: Context) {
         writeBoolean(Prefs.KEY_PERF_TEMP_CHARGING_ONLY, value)
     /** Overall size of the two readouts, in percent - see [Prefs.KEY_PERF_SCALE]. */
     fun setPerfScale(value: Int) = writeInt(Prefs.KEY_PERF_SCALE, value)
+    fun setPerfMargin(value: Int) = writeInt(Prefs.KEY_PERF_MARGIN, value)
     /** Weight of the two readouts - see [Prefs.KEY_PERF_WEIGHT]. */
     fun setPerfWeight(value: Int) = writeInt(Prefs.KEY_PERF_WEIGHT, value)
 
@@ -345,6 +346,7 @@ class SettingsRepository(context: Context) {
 
     fun setChargingShowsValue(value: Boolean) =
         writeBoolean(Prefs.KEY_CHARGING_SHOWS_VALUE, value)
+    fun setLowShowsValue(value: Boolean) = writeBoolean(Prefs.KEY_LOW_SHOWS_VALUE, value)
 
     /**
      * Size of the ring's level-dot rows, in percent - see [Prefs.KEY_DOT_SCALE].
@@ -482,6 +484,7 @@ class SettingsRepository(context: Context) {
     fun setRingStroke(value: Int) = writeInt(Prefs.KEY_RING_STROKE, value)
     fun setArcStroke(value: Int) = writeInt(Prefs.KEY_ARC_STROKE, value)
     fun setValueSize(value: Int) = writeInt(Prefs.KEY_VALUE_SIZE, value)
+    fun setValueEndSize(value: Int) = writeInt(Prefs.KEY_VALUE_END_SIZE, value)
     fun setValueWeight(value: Int) = writeInt(Prefs.KEY_VALUE_WEIGHT, value)
     fun setMemorySize(value: Int) = writeInt(Prefs.KEY_MEMORY_SIZE, value)
     fun setMemoryWeight(value: Int) = writeInt(Prefs.KEY_MEMORY_WEIGHT, value)
@@ -510,6 +513,7 @@ class SettingsRepository(context: Context) {
     /** Extra straight-run length; see [Prefs.KEY_CAPSULE_LENGTH]. */
     fun setCapsuleLength(value: Int) = writeInt(Prefs.KEY_CAPSULE_LENGTH, value)
     fun setCapsuleColumns(value: Int) = writeInt(Prefs.KEY_CAPSULE_COLUMNS, value.coerceIn(2, 3))
+    fun setCapsuleCentered(value: Boolean) = writeBoolean(Prefs.KEY_CAPSULE_CENTERED, value)
 
     // ---------------------------------------------------------------- advanced
 

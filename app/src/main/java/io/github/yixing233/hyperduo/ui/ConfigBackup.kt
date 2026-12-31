@@ -24,8 +24,8 @@ internal data class ConfigBackup(
     fun encode() = Json.encodeToString(serializer(), this)
 
     fun validate(): ImportedProfiles {
-        val first = decode(Prefs.STYLE_RING, ring)
-        val second = decode(Prefs.STYLE_CAPSULE, capsule)
+        val first = decode(Prefs.STYLE_RING, upgraded(ring))
+        val second = decode(Prefs.STYLE_CAPSULE, upgraded(capsule))
         // Shared controls have only one stored value, regardless of which profile is active.
         require(first.enabled == second.enabled && first.hideHd == second.hideHd &&
             first.navStyle == second.navStyle && first.navLabels == second.navLabels)
@@ -33,9 +33,24 @@ internal data class ConfigBackup(
             else ImportedProfiles(second, first)
     }
 
+    // Version 1 was exported by 0.4.12-test1/2. Expand only that exact schema,
+    // then run the same field, type and range checks as a new backup.
+    internal fun upgraded(profile: Map<String, JsonPrimitive>): Map<String, JsonPrimitive> {
+        if (version == VERSION) return profile
+        require(version == 1)
+        val added = mapOf(
+            Prefs.KEY_VALUE_END_SIZE to requireNotNull(profile[Prefs.KEY_VALUE_SIZE]),
+            Prefs.KEY_LOW_SHOWS_VALUE to JsonPrimitive(Prefs.DEF_LOW_SHOWS_VALUE),
+            Prefs.KEY_CAPSULE_CENTERED to JsonPrimitive(Prefs.DEF_CAPSULE_CENTERED),
+            Prefs.KEY_PERF_MARGIN to JsonPrimitive(Prefs.DEF_PERF_MARGIN),
+        )
+        require(added.keys.none { it in profile })
+        return profile + added
+    }
+
     companion object {
         private const val FORMAT = "ColorDuo"
-        private const val VERSION = 1
+        private const val VERSION = 2
         private const val LIMIT = 128 * 1024
 
         fun capture(active: Int, ring: TrioSettings, capsule: TrioSettings) =
@@ -53,7 +68,7 @@ internal data class ConfigBackup(
             require(count in 1..LIMIT)
             val text = bytes.decodeToString(0, count, throwOnInvalidSequence = true)
             val file = Json.decodeFromString(serializer(), text)
-            require(file.format == FORMAT && file.version == VERSION)
+            require(file.format == FORMAT && file.version in 1..VERSION)
             require(file.active == Prefs.STYLE_RING || file.active == Prefs.STYLE_CAPSULE)
             return file
         }

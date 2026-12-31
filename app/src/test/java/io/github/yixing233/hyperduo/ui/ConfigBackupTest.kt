@@ -25,9 +25,22 @@ class ConfigBackupTest {
         }
     }
 
+    @Test fun versionOneInheritsEachProfilesOwnOpeningSize() {
+        for (size in listOf(24, 40)) {
+            val old = mapOf(Prefs.KEY_VALUE_SIZE to JsonPrimitive(size))
+            val upgraded = backup.upgraded(old)
+            assertEquals(JsonPrimitive(size), upgraded[Prefs.KEY_VALUE_END_SIZE])
+            assertEquals(JsonPrimitive(false), upgraded[Prefs.KEY_LOW_SHOWS_VALUE])
+            assertEquals(JsonPrimitive(false), upgraded[Prefs.KEY_CAPSULE_CENTERED])
+            assertEquals(JsonPrimitive(2), upgraded[Prefs.KEY_PERF_MARGIN])
+            assertEquals(upgraded, backup.copy(version = 2).upgraded(upgraded))
+            assertThrows(IllegalArgumentException::class.java) { backup.upgraded(upgraded) }
+        }
+    }
+
     @Test fun rejectInvalidDocuments() {
         for (text in listOf("", "{}", backup.encode().dropLast(1),
-            backup.copy(format = "other").encode(), backup.copy(version = 2).encode(),
+            backup.copy(format = "other").encode(), backup.copy(version = 3).encode(),
             backup.copy(active = -1).encode(), backup.encode() + " ".repeat(131072))) {
             assertThrows(IllegalArgumentException::class.java) { ConfigBackup.read(text.byteInputStream()) }
         }

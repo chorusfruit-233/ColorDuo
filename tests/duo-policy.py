@@ -333,9 +333,13 @@ public final class DuoNoticeTest {
     static class Appearance {int[] outOrder={0,1,2};}
     static class Prefs {static final int OUT_SLOT_SIGNAL=0,OUT_SLOT_READOUTS=1,OUT_SLOT_TYPE=2;}
     static class TrioHooks {
-        static int[] outLabelMargins(Object view){return new int[]{0,0};}
+        static int left,right;
+        static int[] outLabelMargins(Object view){return new int[]{left,right};}
         static int perfWidth(Text perf,String text){return perf.width;}
-        static int outGapFor(int slot,Object view,int inward){return 0;}
+        static int perfGap;
+        static int outGapFor(int slot,Object view,int inward){
+            return slot==Prefs.OUT_SLOT_TYPE?inward:slot==Prefs.OUT_SLOT_READOUTS?perfGap:0;
+        }
         static int[] outRingDropOrder(Appearance appearance){return new int[]{2,1,0};}
     }
     static class ColorOsHooks {static int changes;static void invalidateHosts(){changes++;}}
@@ -344,7 +348,8 @@ public final class DuoNoticeTest {
     Text perf=new Text(),type=new Text();
     boolean radioNotice=true,radioNoticeVisible;
     int width=35;
-    int getLayoutDirection(){return 0;}
+    int direction;
+    int getLayoutDirection(){return direction;}
     int getWidth(){return width;}
     int getHeight(){return 16;}
 @METHODS@
@@ -386,7 +391,33 @@ public final class DuoNoticeTest {
         OutRingLayout.Plan empty=OutRingLayout.solve(50,0,0,0,16,new int[]{0,0},
                 new int[]{0,0},new int[]{0,0},5,new int[]{0,1});
         check(empty.reserve==0,"an empty strip reserves no leftover margin");
-        System.out.println("Production warning layout, priority and native fallback passed");
+        row.radioNotice=false;
+        row.appearance.outOrder=new int[]{0,1,2};
+        row.signal.width=40;row.perf.width=60;row.type.width=40;
+        row.type.height=54;
+        OutRingLayout.Plan tall=row.plan(240,48);
+        check(tall.widths[2]==40 && tall.reserve==125 && Math.abs(tall.scale-48f/54)<0.001f,
+              "fit an oversized 5G label before sacrificing any reading");
+        row.type.height=44;row.perf.height=52;
+        OutRingLayout.Plan power=row.plan(240,48);
+        check(power.widths[1]==60 && power.widths[2]==40 && Math.abs(power.scale-48f/52)<0.001f,
+              "a tall power readout must not hide the network type");
+        row.perf.height=16;row.type.height=16;
+        row.appearance.outOrder=new int[]{0,2,1};
+        TrioHooks.left=7;TrioHooks.right=3;TrioHooks.perfGap=5;
+        OutRingLayout.Plan moved=row.plan(240,48);
+        check(moved.reserve==155 && moved.near[1]==197 && moved.near[2]==145,
+              "a reordered type keeps both margins and the readout has its own gap");
+        row.direction=LAYOUT_DIRECTION_RTL;
+        OutRingLayout.Plan rtl=row.plan(240,48);
+        check(rtl.reserve==155 && rtl.near[1]==193 && rtl.near[2]==145,"RTL swaps physical type margins");
+        row.type.visibility=GONE;
+        check(row.plan(240,48).reserve==105,"a hidden type reserves neither margin");
+        row.type.visibility=VISIBLE;row.direction=0;row.appearance.outOrder=new int[]{0,1,2};
+        OutRingLayout.Plan dropped=row.plan(106,48);
+        check(dropped.reserve==105 && dropped.widths[2]==0 && dropped.widths[1]==60,
+              "dropping type also frees both margins before testing the next slot");
+        System.out.println("Production warning priority, native fallback, height fit and margins passed");
     }
 }
 """.replace("@METHODS@", "\n".join(methods))

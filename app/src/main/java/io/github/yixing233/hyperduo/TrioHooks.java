@@ -4542,11 +4542,8 @@ final class TrioHooks {
             // two pieces swapped places.
             gaps[i] = outGapFor(order[i], container, inward);
         }
-        // The outward gap belongs to the piece actually furthest out, whichever that is.
-        final int outermost = order.length == 0 ? Prefs.OUT_SLOT_TYPE
-                : order[order.length - 1];
-        final int outward = widths[views.length - 1] > 0 && outermost == Prefs.OUT_SLOT_TYPE
-                ? (rtl ? margins[1] : margins[0]) : 0;
+        final int outward = rtl ? margins[1] : margins[0];
+        final int typeIndex = Prefs.outOrderIndex(order, Prefs.OUT_SLOT_TYPE);
         final int[] saved = icons != null ? OUT_PAD_SAVED.get(icons) : null;
         // Current padding already includes our reserve; deduct only the original.
         final int baseLeft = saved != null ? saved[0] : (icons != null ? icons.getPaddingLeft() : 0);
@@ -4556,7 +4553,7 @@ final class TrioHooks {
         return OutRingLayout.solve(icons != null ? icons.getWidth() : 0,
                 rtl ? baseRight : baseLeft, rtl ? baseLeft : baseRight,
                 islandBoundaryPx(icons), height, widths, heights, gaps, outward,
-                outRingDropOrder(appearance));
+                outRingDropOrder(appearance), typeIndex);
     }
 
     /** The gap one {@code OUT_SLOT_*} keeps towards its inner neighbour, in pixels. */
@@ -4567,9 +4564,8 @@ final class TrioHooks {
         if (slot == Prefs.OUT_SLOT_TYPE) {
             return labelInward;
         }
-        // The performance readout is text like the label and shares its inward margin; it
-        // has never had a margin setting of its own.
-        return labelInward;
+        return Math.round(TrioConfig.appearance().perfMargin
+                * container.getResources().getDisplayMetrics().density);
     }
 
     private static final Map<View, Boolean> OUT_RESERVE_PENDING =

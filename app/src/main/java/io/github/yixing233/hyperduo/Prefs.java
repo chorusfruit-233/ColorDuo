@@ -800,6 +800,9 @@ public final class Prefs {
      * <p>A brand-new key with a brand-new name.
      */
     public static final String KEY_PERF_SCALE = "perf_scale_pct";
+    public static final String KEY_PERF_MARGIN = "perf_margin_dp";
+    public static final int DEF_PERF_MARGIN = 2;
+    public static final int MAX_PERF_MARGIN = 16;
     /**
      * How heavy the two performance readouts are drawn, on the same 100..900
      * scale {@link #KEY_TYPE_WEIGHT} uses.
@@ -846,6 +849,7 @@ public final class Prefs {
     public static final String KEY_RING_STROKE = "ring_stroke";
     public static final String KEY_ARC_STROKE = "arc_stroke";
     public static final String KEY_VALUE_SIZE = "value_size";
+    public static final String KEY_VALUE_END_SIZE = "value_end_size";
     public static final String KEY_VALUE_WEIGHT = "value_weight";
     public static final String KEY_MEMORY_SIZE = "memory_size";
     public static final String KEY_MEMORY_WEIGHT = "memory_weight";
@@ -1200,6 +1204,8 @@ public final class Prefs {
      * row they can get at any time.
      */
     public static final String KEY_CHARGING_SHOWS_VALUE = "charging_shows_value";
+    public static final String KEY_LOW_SHOWS_VALUE = "low_shows_value";
+    public static final boolean DEF_LOW_SHOWS_VALUE = false;
     public static final boolean DEF_CHARGING_SHOWS_VALUE = false;
 
     public static final String KEY_CHARGE_FLOW = "charge_flow";
@@ -1556,6 +1562,8 @@ public final class Prefs {
     public static final String KEY_CAPSULE_LENGTH = "capsule_length";
     public static final int DEF_CAPSULE_LENGTH = 0;
     public static final String KEY_CAPSULE_COLUMNS = "capsule_columns";
+    public static final String KEY_CAPSULE_CENTERED = "capsule_centered";
+    public static final boolean DEF_CAPSULE_CENTERED = false;
     public static final int DEF_CAPSULE_COLUMNS = 2;
     public static final int MIN_CAPSULE_LENGTH = -30;
     public static final int MAX_CAPSULE_LENGTH = 60;
@@ -1609,6 +1617,7 @@ public final class Prefs {
     public static final int DEF_RING_STROKE = 14;
     public static final int DEF_ARC_STROKE = 8;
     public static final int DEF_VALUE_SIZE = 36;
+    public static final int DEF_VALUE_END_SIZE = DEF_VALUE_SIZE;
     /**
      * 700 is {@code Typeface.BOLD}, the weight the reference glyph uses. The
      * whole 100..900 range is exposed so thin skinning and heavy digits are both

@@ -125,8 +125,11 @@ final class ColorOsReadings extends ViewGroup {
         boolean rtl = getLayoutDirection() == LAYOUT_DIRECTION_RTL;
         int[] margins = TrioHooks.outLabelMargins(this);
         int inward = rtl ? margins[0] : margins[1];
+        int outward = rtl ? margins[1] : margins[0];
+        int typeIndex = -1;
         for (int i = 0; i < views.length; i++) {
             View child = views[i];
+            if (child == type) typeIndex = i;
             if (child != null && child.getVisibility() == VISIBLE) {
                 widths[i] = child == perf
                         ? Math.max(perf.getMeasuredWidth(), TrioHooks.perfWidth(perf, perf.getText().toString()))
@@ -135,16 +138,11 @@ final class ColorOsReadings extends ViewGroup {
             }
             gaps[i] = TrioHooks.outGapFor(appearance.outOrder[i], this, inward);
         }
-        int last = views.length - 1;
-        int outward = last >= 0 && widths[last] > 0 && appearance.outOrder[last] == Prefs.OUT_SLOT_TYPE
-                ? (rtl ? margins[1] : margins[0]) : 0;
         // ColorOS measures this as a sibling of the weighted native icon container. The
         // parent reserves its width; MIUI instead reserves that width with icon padding.
         int[] dropOrder = TrioHooks.outRingDropOrder(appearance);
         if (radioNotice) {
             // An explicit network warning takes priority over optional power and bars.
-            int typeIndex = -1;
-            for (int i = 0; i < views.length; i++) if (views[i] == type) typeIndex = i;
             int[] priority = new int[dropOrder.length];
             int at = 0;
             for (int index : dropOrder) if (index != typeIndex) priority[at++] = index;
@@ -152,7 +150,7 @@ final class ColorOsReadings extends ViewGroup {
             dropOrder = priority;
         }
         return OutRingLayout.solve(width, 0, 0, 0, height, widths, heights, gaps,
-                outward, dropOrder);
+                outward, dropOrder, typeIndex);
     }
 
     @Override protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {

@@ -59,6 +59,7 @@ public final class TrioAppearance {
     /** Extra straight-run length; see {@link Prefs#KEY_CAPSULE_LENGTH}. */
     public final int capsuleLength;
     public final int capsuleColumns;
+    public final boolean capsuleCentered;
     /**
      * True when {@link #style} is the ring.
      *
@@ -169,6 +170,7 @@ public final class TrioAppearance {
      * into the settings for a number the appearance already resolved.
      */
     public final int perfScale;
+    public final int perfMargin;
     /**
      * How heavy the two readouts are drawn, on the platform's 100..900 scale.
      *
@@ -223,6 +225,7 @@ public final class TrioAppearance {
     public final int trackAlpha;
     public final int signalTrackAlpha;
     public final int valueSize;
+    public final int valueEndSize;
     public final int valueWeight;
     public final int memorySize;
     public final int memoryWeight;
@@ -352,6 +355,7 @@ public final class TrioAppearance {
     public final boolean typeHideOnWifi;
     /** While charging the ring centre shows the percentage; see {@link Prefs#KEY_CHARGING_SHOWS_VALUE}. */
     public final boolean chargingShowsValue;
+    public final boolean lowShowsValue;
     /**
      * Absolute path of the user's font file, or "" for the system face.
      *
@@ -428,6 +432,7 @@ public final class TrioAppearance {
         capsuleRightDy = c.capsuleRightDy;
         capsuleLength = c.capsuleLength;
         capsuleColumns = c.capsuleColumns == 3 ? 3 : 2;
+        capsuleCentered = capsule && capsuleColumns == 2 && c.capsuleCentered;
         ring = c.trioStyle == Prefs.STYLE_RING;
         slotted = !rect;
         ringZones = c.editableZones();
@@ -461,11 +466,13 @@ public final class TrioAppearance {
         typeOutOfRing = typeMode == Prefs.MOBILE_TYPE_OUT_RING;
         typeHideOnWifi = !duoMode && c.typeHideOnWifi;
         chargingShowsValue = !duoMode && c.chargingShowsValue;
+        lowShowsValue = ring && !duoMode && c.lowShowsValue;
         fontPath = c.fontPath == null ? "" : c.fontPath;
         perfPower = c.perfPower;
         perfTemp = c.perfTemp;
         perfTempChargingOnly = c.perfTempChargingOnly;
         perfScale = c.perfScale;
+        perfMargin = c.perfMargin;
         perfWeight = c.perfWeight;
         glyphScale = c.glyphScale;
 
@@ -505,6 +512,7 @@ public final class TrioAppearance {
         trackAlpha = c.trackAlpha;
         signalTrackAlpha = c.signalTrackAlpha;
         valueSize = c.valueSize;
+        valueEndSize = c.valueEndSize;
         valueWeight = c.valueWeight;
         memorySize = c.memorySize;
         memoryWeight = c.memoryWeight;

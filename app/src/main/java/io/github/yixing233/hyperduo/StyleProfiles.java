@@ -30,11 +30,11 @@ public final class StyleProfiles {
     public static synchronized boolean initialize(SharedPreferences prefs, float density) {
         boolean archived = prefs.contains(INACTIVE + Prefs.KEY_TRIO_STYLE);
         SharedPreferences.Editor editor = prefs.edit();
-        // Before 0.4.11 each style shared battery and memory typography. Freeze
-        // both copies before the first battery edit, including 0.4.10 archives.
-        boolean changed = seedMemory(prefs, editor, "");
+        // Capture each style's original battery typography before any edits.
+        // Older profiles shared it with RAM and the ring's top/bottom openings.
+        boolean changed = seedTypography(prefs, editor, "");
         if (archived) {
-            changed |= seedMemory(prefs, editor, INACTIVE);
+            changed |= seedTypography(prefs, editor, INACTIVE);
         } else {
             int other = active(prefs) == Prefs.STYLE_RING ? Prefs.STYLE_CAPSULE : Prefs.STYLE_RING;
             archive(editor, TrioSettings.from(prefs, density, other));
@@ -43,14 +43,17 @@ public final class StyleProfiles {
         return !changed || editor.commit();
     }
 
-    private static boolean seedMemory(SharedPreferences prefs, SharedPreferences.Editor editor, String prefix) {
+    private static boolean seedTypography(SharedPreferences prefs, SharedPreferences.Editor editor, String prefix) {
         boolean size = !prefs.contains(prefix + Prefs.KEY_MEMORY_SIZE);
         boolean weight = !prefs.contains(prefix + Prefs.KEY_MEMORY_WEIGHT);
         if (size) editor.putInt(prefix + Prefs.KEY_MEMORY_SIZE,
                 prefs.getInt(prefix + Prefs.KEY_VALUE_SIZE, Prefs.DEF_VALUE_SIZE));
         if (weight) editor.putInt(prefix + Prefs.KEY_MEMORY_WEIGHT,
                 prefs.getInt(prefix + Prefs.KEY_VALUE_WEIGHT, Prefs.DEF_VALUE_WEIGHT));
-        return size || weight;
+        boolean ends = !prefs.contains(prefix + Prefs.KEY_VALUE_END_SIZE);
+        if (ends) editor.putInt(prefix + Prefs.KEY_VALUE_END_SIZE,
+                prefs.getInt(prefix + Prefs.KEY_VALUE_SIZE, Prefs.DEF_VALUE_END_SIZE));
+        return size || weight || ends;
     }
 
     private static void archive(SharedPreferences.Editor editor, TrioSettings settings) {
