@@ -129,6 +129,11 @@
     <string name="bolt_scale_placed_hint">the charging bolt in the component order</string>
     <string name="bolt_scale_title">Charging bolt size</string>
     <string name="bolt_scale_summary">Default %1$d%%, range %2$d–%3$d%%.</string>
+    <string name="bolt_color">Color only</string>
+    <string name="bolt_color_hint">Indicate the charging tier with your chosen outline color, without a bolt.</string>
+    <string name="bolt_native_hint">Let the system display the charging bolt. Your slot order is preserved.</string>
+    <string name="inline_bolt_title">Show a bolt beside the percentage</string>
+    <string name="inline_bolt_summary">Add a bolt beside the centered percentage if no other slot shows one while charging.</string>
     <string name="bolt_follow">Follow component order</string>
     <string name="shade_native_title">Stock battery in Control center</string>
     <string name="shade_native_summary">Use the system battery and Wi-Fi in Control Center. Configure the signal layout and network label separately.</string>
@@ -156,7 +161,7 @@
     <string name="bolt_gap">Bolt spacing</string>
     <string name="bolt_gap_summary">Space between the bolt and the outline or digits. Default %1$d, range %2$d–%3$d.</string>
     <string name="bolt_animation">Animate charging transitions</string>
-    <string name="show_bolt_summary">Use a layout slot or choose an outside, outline or inline bolt. Battery colors are set separately.</string>
+    <string name="show_bolt_summary">Choose a slot or a separate style. Changing styles keeps your slot order.</string>
     <string name="dot_scale_title">Signal dot thickness</string>
     <string name="dot_scale_summary">Default %1$d%%, range %2$d–%3$d%%. Adjusts dot thickness; use signal icon size for overall scaling.</string>
 
@@ -354,7 +359,7 @@
     <string name="ring_position_sim_1">SIM 1 dots position</string>
     <string name="ring_position_sim_2">SIM 2 dots position</string>
     <string name="ring_position_value">Battery number position</string>
-    <string name="ring_position_bolt">Charging bolt position</string>
+    <string name="ring_position_bolt">Charging indicator</string>
     <string name="ring_position_type">Network type position</string>
     <string name="ring_position_clock">Clock position</string>
     <string name="drawing_part_battery">Battery outline</string>

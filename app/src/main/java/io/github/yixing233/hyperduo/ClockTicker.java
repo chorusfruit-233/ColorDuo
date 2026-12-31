@@ -44,12 +44,15 @@ final class ClockTicker {
         PowerSampling.watch(context, ClockTicker::refreshNow);
         ColorOsReload.watch(ClockTicker::pause, ClockTicker::refreshNow);
         IntentFilter filter = new IntentFilter();
+        // A delayed Handler can miss the next wall-clock boundary during suspend.
+        filter.addAction(Intent.ACTION_TIME_TICK);
+        filter.addAction(Intent.ACTION_USER_PRESENT);
         filter.addAction(Intent.ACTION_TIME_CHANGED);
         filter.addAction(Intent.ACTION_TIMEZONE_CHANGED);
         filter.addAction(Intent.ACTION_LOCALE_CHANGED);
         BroadcastReceiver receiver = new BroadcastReceiver() {
             @Override public void onReceive(Context ignored, Intent intent) {
-                formatKey = null;
+                if (!Intent.ACTION_TIME_TICK.equals(intent.getAction())) formatKey = null;
                 refreshNow();
             }
         };

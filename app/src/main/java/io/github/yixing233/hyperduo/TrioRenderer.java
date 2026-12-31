@@ -449,7 +449,7 @@ public final class TrioRenderer {
         void update(TrioAppearance a, boolean charging, ChargeSpeed speed, boolean paused,
                     boolean animate, int outline, int indicator, long now) {
             int next = charging ? 1 + (speed == null ? 0 : speed.ordinal()) : 0;
-            boolean snap = !animate || !a.boltAnimation || !a.integratedBolt() || paused
+            boolean snap = !animate || !a.boltAnimation || !a.animatesCharge() || paused
                     || target < 0 || style != a.style || mode != a.boltMode;
             style = a.style;
             mode = a.boltMode;
@@ -857,7 +857,8 @@ public final class TrioRenderer {
         final float sweep = 360f-bottomOpening;
         final float gapStart = topOpening<=0f?0f:0.5f-topOpening/(2f*sweep);
         final float gapEnd = topOpening<=0f?0f:0.5f+topOpening/(2f*sweep);
-        boolean inline = a.boltMode == Prefs.BOLT_INLINE && r.valueInCentre;
+        // A dedicated inline mark also needs its last few frames on unplug.
+        boolean inline = r.inlineBolt || (a.boltMode == Prefs.BOLT_INLINE && r.valueInCentre);
         float mark = a.boltMode == Prefs.BOLT_CONTOUR || (a.boltMode == Prefs.BOLT_INLINE && !inline)
                 ? contourHeight(a, charge) : 0f;
         float cut = contourCut(a, mark, charge, a.ringStroke);
@@ -2290,7 +2291,7 @@ public final class TrioRenderer {
 
     static int roleColor(TrioAppearance a, int level, boolean charging,
                          boolean powerSave, boolean low, int fg, ChargeSpeed speed) {
-        if (a == null || !a.roleColors) {
+        if (a == null || (!a.roleColors && !(charging && a.boltMode == Prefs.BOLT_COLOR))) {
             return fg;
         }
         final boolean dark = isDarkBackground(fg);
@@ -2325,7 +2326,7 @@ public final class TrioRenderer {
 
     static int chargingColor(TrioAppearance a, ChargeSpeed speed, int fg) {
         if (a == null) return fg;
-        if (!a.roleColors) return fg;
+        if (!a.roleColors && a.boltMode != Prefs.BOLT_COLOR) return fg;
         boolean dark = isDarkBackground(fg);
         if (speed == ChargeSpeed.SUPER) return dark ? a.superChargingOnDark : a.superChargingOnLight;
         if (speed == ChargeSpeed.FLASH) return dark ? a.flashChargingOnDark : a.flashChargingOnLight;

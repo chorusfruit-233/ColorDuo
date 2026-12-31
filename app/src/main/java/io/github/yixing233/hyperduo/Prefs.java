@@ -1104,7 +1104,9 @@ public final class Prefs {
      */
     public static final String KEY_BOLT_SCALE = "bolt_scale";
     /** FOLLOW retains the existing hidden, native or prioritized slot choice. */
-    public static final int BOLT_FOLLOW = 0, BOLT_OUTSIDE = 1, BOLT_CONTOUR = 2, BOLT_INLINE = 3;
+    public static final int BOLT_FOLLOW = 0, BOLT_OUTSIDE = 1, BOLT_CONTOUR = 2, BOLT_INLINE = 3,
+            BOLT_COLOR = 4, BOLT_NATIVE = 5, BOLT_HIDDEN = 6;
+    public static final String KEY_INLINE_BOLT = "inline_bolt";
     public static final int MIN_BOLT_GAP = 0, MAX_BOLT_GAP = 8, DEF_BOLT_GAP = 3;
     public static final boolean DEF_BOLT_ANIMATION = true;
     public static final String KEY_BOLT_MODE = "bolt_mode";

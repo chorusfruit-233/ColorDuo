@@ -355,14 +355,14 @@ class LayoutControlsTest {
         assertEquals(listOf(ContentControl.Bolt), contentControlsFor(TrioSettingsPart.Bolt, ring))
         assertEquals(listOf(R.string.bolt_hidden, R.string.bolt_native,
             R.string.drawing_hint_top, R.string.drawing_hint_centre, R.string.drawing_hint_bottom,
-            R.string.bolt_outside, R.string.bolt_contour, R.string.bolt_inline),
+            R.string.bolt_outside, R.string.bolt_contour, R.string.bolt_inline, R.string.bolt_color),
             boltPositionOptions(ring))
         val capsule = settings(Prefs.STYLE_CAPSULE)
         assertEquals(listOf(ContentControl.Bolt), contentControlsFor(TrioSettingsPart.Bolt, capsule))
         assertEquals(listOf(R.string.bolt_hidden, R.string.bolt_native,
             R.string.drawing_hint_top, R.string.drawing_hint_left,
             R.string.drawing_hint_right, R.string.drawing_hint_bottom,
-            R.string.bolt_outside, R.string.bolt_contour, R.string.bolt_inline), boltPositionOptions(capsule))
+            R.string.bolt_outside, R.string.bolt_contour, R.string.bolt_inline, R.string.bolt_color), boltPositionOptions(capsule))
     }
 
     @Test fun integratedBoltChoicesExposeOnlyApplicableControls() {
@@ -370,7 +370,16 @@ class LayoutControlsTest {
             Prefs.BOLT_CONTOUR to R.string.bolt_contour, Prefs.BOLT_INLINE to R.string.bolt_inline)
         for (s in listOf(settings(), settings(Prefs.STYLE_CAPSULE), settings().apply { duoMode = true })) {
             val options = boltPositionOptions(s)
-            if (s.duoMode) assertEquals(listOf(R.string.bolt_follow) + choices.values, options)
+            if (s.duoMode) assertEquals(listOf(R.string.bolt_follow) + choices.values +
+                listOf(R.string.bolt_color, R.string.bolt_native, R.string.bolt_hidden), options)
+            for ((mode, label) in mapOf(Prefs.BOLT_COLOR to R.string.bolt_color,
+                Prefs.BOLT_NATIVE to R.string.bolt_native)) {
+                s.boltMode = mode
+                assertEquals(label, options[boltChoice(s, options)])
+                assertTrue(slidersForEditor(TrioSettingsPart.Bolt, TrioAppearance.of(s)).isEmpty())
+                assertEquals(mode == Prefs.BOLT_COLOR, ContentControl.BoltAnimation in
+                    contentControlsFor(TrioSettingsPart.Bolt, s))
+            }
             for ((mode, label) in choices) {
                 s.boltMode = mode
                 val appearance = TrioAppearance.of(s)

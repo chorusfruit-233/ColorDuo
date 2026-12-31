@@ -9,9 +9,13 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "app/src/main/java/io/github/yixing233/hyperduo"
 fixtures = dict(sampler_fixtures)
 fixtures.update({
+    "android/content/IntentFilter.java": """package android.content; public class IntentFilter {
+        public static final java.util.Set<String> actions = new java.util.HashSet<>();
+        public void addAction(String a) {actions.add(a);}
+    }""",
     "android/content/Intent.java": '''package android.content; public class Intent {
  public static final String ACTION_SCREEN_ON="screen_on",ACTION_SCREEN_OFF="screen_off",
- ACTION_TIME_CHANGED="time",ACTION_TIMEZONE_CHANGED="zone",ACTION_LOCALE_CHANGED="locale";
+ ACTION_USER_PRESENT="unlock",ACTION_TIME_TICK="tick",ACTION_TIME_CHANGED="time",ACTION_TIMEZONE_CHANGED="zone",ACTION_LOCALE_CHANGED="locale";
  final String action;public Intent(String a){action=a;}public String getAction(){return action;}
 }''',
     "android/text/format/DateFormat.java": '''package android.text.format;
@@ -35,7 +39,7 @@ public class DateFormat {
     "io/github/yixing233/hyperduo/MemoryTicker.java": "package io.github.yixing233.hyperduo; class MemoryTicker {static void pause(){}}",
 })
 scenes = ("boundaries", "minute", "seconds", "right", "middle", "hidden-middle", "disabled",
-          "format", "sleep", "aod", "wake", "config", "time-event", "retire", "unavailable")
+          "format", "sleep", "aod", "wake", "config", "time-event", "wake-fallback", "retire", "unavailable")
 with tempfile.TemporaryDirectory(prefix="colorduo-clock-") as directory:
     files = [p for p in (ROOT / "tests/shims").rglob("*.java")
              if str(p.relative_to(ROOT / "tests/shims")) not in fixtures]

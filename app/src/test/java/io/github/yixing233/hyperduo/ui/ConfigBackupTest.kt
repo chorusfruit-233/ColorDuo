@@ -120,9 +120,13 @@ class ConfigBackupTest {
 
     @Test fun oldBackupsConvertEachScaleOnceAndRejectMixedUnits() {
         for (scale in listOf(60, 97, 150, 300)) {
-            val old = mapOf(Prefs.KEY_GLYPH_SCALE to JsonPrimitive(scale))
+            val old = bolt + mapOf(Prefs.KEY_GLYPH_SCALE to JsonPrimitive(scale))
             val v7 = backup.copy(version = 7)
             val next = v7.upgraded(old)
+            assertEquals(JsonPrimitive(false), next[Prefs.KEY_INLINE_BOLT])
+            assertThrows(IllegalArgumentException::class.java) {
+                v7.upgraded(old + (Prefs.KEY_BOLT_MODE to JsonPrimitive(Prefs.BOLT_NATIVE)))
+            }
             assertEquals(JsonPrimitive(scale * 2), next[Prefs.KEY_GLYPH_HALF_PCT])
             assertEquals(JsonPrimitive(0), next[Prefs.KEY_GLYPH_DX])
             assertEquals(JsonPrimitive(0), next[Prefs.KEY_GLYPH_DY])

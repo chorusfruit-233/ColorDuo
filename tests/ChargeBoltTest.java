@@ -198,7 +198,47 @@ public final class ChargeBoltTest {
         check(!m.running && m.amount == 0, "disabled switch suppresses motion");
     }
 
+    private static void policies() {
+        for (int style : new int[]{Prefs.STYLE_RING, Prefs.STYLE_CAPSULE}) {
+            TrioSettings s = layout(style, style == Prefs.STYLE_RING ? "5|4,3|7|" : "|4,3||6");
+            int[][] slots = TrioSettings.copyZones(s.ringZones);
+            s.inlineBolt = true;
+            s.roleColors = false;
+            s.superChargingOnLight = 0xff38ab93;
+            for (int mode : new int[]{Prefs.BOLT_COLOR, Prefs.BOLT_NATIVE, Prefs.BOLT_HIDDEN}) {
+                s.boltMode = mode;
+                TrioSettings restored = TrioSettings.fromBundle(s.toBundle());
+                TrioAppearance a = TrioAppearance.of(restored);
+                check(restored.boltMode == mode && restored.inlineBolt && Arrays.deepEquals(restored.ringZones, slots),
+                        "non-slot policies keep both priorities and the follow option");
+                check(!a.drawsBolt() && a.hidesNativeBolt() == (mode != Prefs.BOLT_NATIVE),
+                        "only native releases the system mark");
+                check(TrioRenderer.roleColor(a, 80, true, false, false, 0xff111111, ChargeSpeed.SUPER)
+                        == (mode == Prefs.BOLT_COLOR ? s.superChargingOnLight : 0xff111111),
+                        "color only uses the chosen tier even if normal state colors are off");
+                s.roleColors = true;
+                Ink ink = render(s, true, ChargeSpeed.NORMAL);
+                check(ink.marks == 0 && ink.values == 1, "no custom bolt and percentage keeps the slot");
+                s.roleColors = false;
+            }
+        }
+        TrioSettings s = layout(Prefs.STYLE_RING, "4|3|7|");
+        s.inlineBolt = true;
+        Ink visible = render(s, true, ChargeSpeed.NORMAL);
+        check(visible.marks == 1 && visible.values == 1, "a placed mark wins over inline fallback");
+        s.ringZones = Prefs.decodeLayout("5,4|3|7|");
+        s.mobileTypeMode = Prefs.MOBILE_TYPE_IN_RING;
+        Ink fallback = render(s, true, ChargeSpeed.NORMAL);
+        check(fallback.marks == 1 && fallback.values == 1 && fallback.left > fallback.valueRight - 1,
+                "inline fills in only when the slot was taken by a network label");
+        s.inlineBolt = false;
+        check(render(s, true, ChargeSpeed.NORMAL).marks == 0, "fallback is opt-in");
+        s.inlineBolt = true;
+        check(render(s, false, ChargeSpeed.NORMAL).marks == 0, "inline follows charging state");
+    }
+
     public static void main(String[] args) {
+        policies();
         positions(Prefs.STYLE_RING);
         positions(Prefs.STYLE_CAPSULE);
         edgeCases();

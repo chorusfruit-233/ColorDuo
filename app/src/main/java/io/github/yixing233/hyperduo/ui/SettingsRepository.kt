@@ -342,6 +342,7 @@ class SettingsRepository(context: Context) {
     fun setBoltScale(value: Int) = writeInt(Prefs.KEY_BOLT_SCALE, value)
     fun setBoltMode(value: Int) = writeInt(Prefs.KEY_BOLT_MODE, value)
     fun setBoltGap(value: Int) = writeInt(Prefs.KEY_BOLT_GAP, value)
+    fun setInlineBolt(value: Boolean) = writeBoolean(Prefs.KEY_INLINE_BOLT, value)
     fun setBoltAnimation(value: Boolean) = writeBoolean(Prefs.KEY_BOLT_ANIMATION, value)
     /** Wi-Fi arcs' size, in percent; see [Prefs.KEY_WIFI_SCALE]. */
     fun setWifiScale(value: Int) = writeInt(Prefs.KEY_WIFI_SCALE, value)

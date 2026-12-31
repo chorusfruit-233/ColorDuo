@@ -66,7 +66,7 @@
     <string name="ring_position_sim_1">卡一信号点的位置</string>
     <string name="ring_position_sim_2">卡二信号点的位置</string>
     <string name="ring_position_value">电量数字的位置</string>
-    <string name="ring_position_bolt">充电闪电的位置</string>
+    <string name="ring_position_bolt">充电指示样式</string>
     <string name="ring_position_type">网络类型的位置</string>
     <string name="ring_position_clock">时钟的位置</string>
     <string name="ring_position_memory">内存的位置</string>
@@ -151,6 +151,11 @@
     <string name="bolt_scale_placed_hint">组件排序里的充电闪电</string>
     <string name="bolt_scale_title">充电闪电大小</string>
     <string name="bolt_scale_summary">默认 %1$d%%，可调 %2$d–%3$d%%。</string>
+    <string name="bolt_color">仅颜色指示</string>
+    <string name="bolt_color_hint">仅用电池轮廓颜色显示充电档位，沿用你设置的充电配色。</string>
+    <string name="bolt_native_hint">由系统决定是否显示闪电，保留原有的组件排序。</string>
+    <string name="inline_bolt_title">闪电紧跟电量数字</string>
+    <string name="inline_bolt_summary">充电时，若圆环中间显示电量且其他位置没有闪电，就在数字旁补一个闪电。</string>
     <string name="bolt_follow">跟随组件排序</string>
     <string name="shade_native_title">控制中心使用原生电池</string>
     <string name="shade_native_summary">只在控制中心切换到系统电池和 Wi-Fi，可另选信号布局和网络类型。</string>
@@ -178,7 +183,7 @@
     <string name="bolt_gap">闪电间距</string>
     <string name="bolt_gap_summary">调整闪电与轮廓或电量数字的距离。默认 %1$d，可调 %2$d–%3$d。</string>
     <string name="bolt_animation">充电状态切换动画</string>
-    <string name="show_bolt_summary">可按组件排序显示闪电，或选择环外、轮廓、内嵌样式。电池配色独立设置。</string>
+    <string name="show_bolt_summary">选择组件位置或独立样式，切换样式会保留组件排序。</string>
     <string name="dot_scale_title">信号圆点粗细</string>
     <string name="dot_scale_summary">默认 %1$d%%，可调 %2$d–%3$d%%。调整圆点粗细；整体尺寸请使用“信号图标大小”。</string>
 

@@ -250,8 +250,11 @@ public final class TrioAppearance {
      * conversion keeps them from rounding differently.
      */
     public final int boltScale, boltMode, boltGap;
-    public final boolean boltAnimation;
-    public boolean integratedBolt() { return boltMode != Prefs.BOLT_FOLLOW; }
+    public final boolean boltAnimation, inlineBolt;
+    public boolean integratedBolt() {
+        return boltMode == Prefs.BOLT_OUTSIDE || boltMode == Prefs.BOLT_CONTOUR || boltMode == Prefs.BOLT_INLINE;
+    }
+    public boolean animatesCharge() { return integratedBolt() || boltMode == Prefs.BOLT_COLOR; }
 
     static final float BOLT_ASPECT = .58f;
     float outsideHeight() { return (ring ? 58f : 34f) * boltScaleFactor(); }
@@ -491,7 +494,8 @@ public final class TrioAppearance {
         boltGap = c.boltGap;
         boltAnimation = c.boltAnimation;
         // A custom mark owns the bolt without removing the user's slot priority list.
-        boltWanted = !integratedBolt() && (c.showBolt || (editedTop && hasRingPart(Prefs.PART_BOLT)));
+        boltWanted = boltMode == Prefs.BOLT_FOLLOW && (c.showBolt || (editedTop && hasRingPart(Prefs.PART_BOLT)));
+        inlineBolt = ring && boltWanted && c.inlineBolt;
         centreValue = c.valueCentred && ring;
         if (nativeHeader) {
             boolean show = explicitType ? c.shadeType != Prefs.SHADE_TYPE_OFF
@@ -652,7 +656,7 @@ public final class TrioAppearance {
 
     /** Whether a layout position owns the charging bolt, even while unplugged. */
     public boolean hasBolt() {
-        return integratedBolt() || hasRingPart(Prefs.PART_BOLT);
+        return integratedBolt() || inlineBolt || hasRingPart(Prefs.PART_BOLT);
     }
 
     /** An unplaced bolt belongs to the system, including in an empty capsule. */
@@ -745,7 +749,7 @@ public final class TrioAppearance {
 
     /** Hide the system bolt when hidden by choice or owned by a module position. */
     public boolean hidesNativeBolt() {
-        return glyph && (!boltWanted || drawsBolt());
+        return glyph && boltMode != Prefs.BOLT_NATIVE && (!boltWanted || drawsBolt());
     }
 
     /** Whether the Wi-Fi arcs carry ink at this signal level. */
@@ -1006,6 +1010,14 @@ public final class TrioAppearance {
         return new Capsule(this, level, charging, wifiLevel, mobileType, sims, wifiConnected);
     }
 
+    private static int drawnParts(int[] parts, int count) {
+        int mask = 0;
+        for (int i = 0; i < count; i++) {
+            if (parts[i] != Prefs.PART_NONE) mask |= 1 << parts[i];
+        }
+        return mask;
+    }
+
     /**
      * Where each piece goes in the ring arrangement.
      *
@@ -1028,8 +1040,8 @@ public final class TrioAppearance {
         public final boolean drawWifi;
         /** The arcs are shrunk into the notch to make room for the centre. */
         public final boolean wifiInGap;
-        /** The bolt takes the notch. */
-        public final boolean bolt;
+        /** A placed, integrated or inline lightning mark is actually visible. */
+        public final boolean bolt, inlineBolt;
         /** The percentage is drawn at all. */
         public final boolean drawValue;
         public final boolean valueInCentre;
@@ -1179,10 +1191,13 @@ public final class TrioAppearance {
                     && parts[Prefs.ZONE_CENTRE] != Prefs.PART_SIM_PAIR) {
                 parts[Prefs.ZONE_CENTRE] = Prefs.PART_VALUE;
             }
-            wifi = drawWifi = a.wifiInk(wifiLevel);
-            bolt = charging && a.drawsBolt();
-            drawValue = a.ownsValue() && level >= 0;
+            int drawn = drawnParts(parts, 3);
+            wifi = drawWifi = (drawn & (1 << Prefs.PART_WIFI)) != 0;
+            drawValue = (drawn & (1 << Prefs.PART_VALUE)) != 0;
             valueInCentre = parts[1] == Prefs.PART_VALUE;
+            boolean placed = (drawn & (1 << Prefs.PART_BOLT)) != 0;
+            inlineBolt = charging && valueInCentre && !placed && (a.inlineBolt || a.boltMode == Prefs.BOLT_INLINE);
+            bolt = (charging && a.integratedBolt()) || inlineBolt || placed;
             valueInGap = parts[0] == Prefs.PART_VALUE;
             wifiInGap = parts[0] == Prefs.PART_WIFI;
             typeInCentre = parts[1] == Prefs.PART_TYPE;

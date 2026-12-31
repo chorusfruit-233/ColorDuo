@@ -683,7 +683,7 @@ private fun buildGeometrySliders(): List<SliderSpec> {
             write = { r, v -> r.setBoltGap(v) },
             titleRes = { R.string.bolt_gap },
             summaryRes = { R.string.bolt_gap_summary },
-            enabled = { it.glyph && it.integratedBolt() },
+            enabled = { it.glyph && (it.integratedBolt() || it.inlineBolt) },
         ),
         SliderSpec(
             group = GeometryGroup.Type,
@@ -990,9 +990,10 @@ internal fun capsuleContainerSliders(): List<SliderSpec> =
     geometrySliders().filter { it.scope == SliderScope.CapsuleStructure }
 
 internal fun visibleParameter(spec: SliderSpec,a: TrioAppearance): Boolean {
+    if (spec.part == TrioZones.Part.BOLT && a.boltMode != Prefs.BOLT_FOLLOW && !a.integratedBolt()) return false
     if (spec.part == TrioZones.Part.BOLT) return when (spec.titleRes(a)) {
         R.string.bolt_dx_title, R.string.bolt_dy_title -> !a.integratedBolt()
-        R.string.bolt_gap -> a.integratedBolt()
+        R.string.bolt_gap -> a.integratedBolt() || a.inlineBolt
         else -> true
     }
     if (spec.part == TrioZones.Part.VALUE) return when (spec.titleRes(a)) {

@@ -251,7 +251,7 @@ public final class TrioSettings {
      */
     public int boltScale;
     public int boltMode, boltGap;
-    public boolean boltAnimation;
+    public boolean boltAnimation, inlineBolt;
     /** Wi-Fi arcs' size, in percent; see {@link Prefs#KEY_WIFI_SCALE}. */
     public int wifiScale;
     public boolean showWifiStandard;
@@ -797,9 +797,10 @@ public final class TrioSettings {
                 p.getInt(Prefs.KEY_BOLT_SCALE, Prefs.DEF_BOLT_SCALE),
                 Prefs.MIN_BOLT_SCALE, Prefs.MAX_BOLT_SCALE);
         s.boltMode = Prefs.clamp(p.getInt(Prefs.KEY_BOLT_MODE, Prefs.BOLT_FOLLOW),
-                Prefs.BOLT_FOLLOW, Prefs.BOLT_INLINE);
+                Prefs.BOLT_FOLLOW, Prefs.BOLT_HIDDEN);
         s.boltGap = Prefs.clamp(p.getInt(Prefs.KEY_BOLT_GAP, Prefs.DEF_BOLT_GAP),
                 Prefs.MIN_BOLT_GAP, Prefs.MAX_BOLT_GAP);
+        s.inlineBolt = p.getBoolean(Prefs.KEY_INLINE_BOLT, false);
         s.boltAnimation = p.getBoolean(Prefs.KEY_BOLT_ANIMATION, Prefs.DEF_BOLT_ANIMATION);
         s.wifiScale = Prefs.clamp(
                 p.getInt(Prefs.KEY_WIFI_SCALE, Prefs.DEF_WIFI_SCALE),
@@ -1091,6 +1092,7 @@ public final class TrioSettings {
         s.showValue = other.showValue;
         s.showBolt = other.showBolt;
         s.boltMode = other.boltMode;
+        s.inlineBolt = other.inlineBolt;
         s.showSim1 = other.showSim1;
         s.showSim2 = other.showSim2;
         s.mobileTypeMode = other.mobileTypeMode;
@@ -1246,6 +1248,7 @@ public final class TrioSettings {
         s.boltMode = boltMode;
         s.boltGap = boltGap;
         s.boltAnimation = boltAnimation;
+        s.inlineBolt = inlineBolt;
         s.wifiScale = wifiScale;
         s.showWifiStandard = showWifiStandard;
         s.wifiStandardScale = wifiStandardScale;
@@ -1435,6 +1438,7 @@ public final class TrioSettings {
             case Prefs.KEY_BOLT_SCALE: boltScale = src.boltScale; return true;
             case Prefs.KEY_BOLT_MODE: boltMode = src.boltMode; return true;
             case Prefs.KEY_BOLT_GAP: boltGap = src.boltGap; return true;
+            case Prefs.KEY_INLINE_BOLT: inlineBolt = src.inlineBolt; return true;
             case Prefs.KEY_BOLT_ANIMATION: boltAnimation = src.boltAnimation; return true;
             case Prefs.KEY_WIFI_SCALE: wifiScale = src.wifiScale; return true;
             case Prefs.KEY_SHOW_WIFI_STANDARD: showWifiStandard = src.showWifiStandard; return true;
@@ -1687,9 +1691,10 @@ public final class TrioSettings {
                 bundle.getInt(Prefs.KEY_BOLT_SCALE, Prefs.DEF_BOLT_SCALE),
                 Prefs.MIN_BOLT_SCALE, Prefs.MAX_BOLT_SCALE);
         s.boltMode = Prefs.clamp(bundle.getInt(Prefs.KEY_BOLT_MODE, Prefs.BOLT_FOLLOW),
-                Prefs.BOLT_FOLLOW, Prefs.BOLT_INLINE);
+                Prefs.BOLT_FOLLOW, Prefs.BOLT_HIDDEN);
         s.boltGap = Prefs.clamp(bundle.getInt(Prefs.KEY_BOLT_GAP, Prefs.DEF_BOLT_GAP),
                 Prefs.MIN_BOLT_GAP, Prefs.MAX_BOLT_GAP);
+        s.inlineBolt = bundle.getBoolean(Prefs.KEY_INLINE_BOLT, false);
         s.boltAnimation = bundle.getBoolean(Prefs.KEY_BOLT_ANIMATION, Prefs.DEF_BOLT_ANIMATION);
         s.wifiScale = Prefs.clamp(
                 bundle.getInt(Prefs.KEY_WIFI_SCALE, Prefs.DEF_WIFI_SCALE),
@@ -1904,6 +1909,7 @@ public final class TrioSettings {
         b.putInt(Prefs.KEY_BOLT_MODE, boltMode);
         b.putInt(Prefs.KEY_BOLT_GAP, boltGap);
         b.putBoolean(Prefs.KEY_BOLT_ANIMATION, boltAnimation);
+        b.putBoolean(Prefs.KEY_INLINE_BOLT, inlineBolt);
         b.putInt(Prefs.KEY_WIFI_SCALE, wifiScale);
         b.putBoolean(Prefs.KEY_SHOW_WIFI_STANDARD, showWifiStandard);
         b.putInt(Prefs.KEY_WIFI_STANDARD_SCALE, wifiStandardScale);
@@ -2120,6 +2126,7 @@ public final class TrioSettings {
                 && boltMode == s.boltMode
                 && boltGap == s.boltGap
                 && boltAnimation == s.boltAnimation
+                && inlineBolt == s.inlineBolt
                 && wifiScale == s.wifiScale
                 && showWifiStandard == s.showWifiStandard
                 && wifiStandardScale == s.wifiStandardScale

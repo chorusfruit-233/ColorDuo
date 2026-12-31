@@ -41,13 +41,16 @@ internal data class ConfigBackup(
         val original = requireNotNull(previous[key])
         val scale = original.int
         require(original == JsonPrimitive(scale) && scale in Prefs.MIN_GLYPH_SCALE..Prefs.MAX_GLYPH_SCALE)
-        val placement = mapOf(
+        val mode = requireNotNull(previous[Prefs.KEY_BOLT_MODE])
+        require(mode == JsonPrimitive(mode.int) && mode.int in Prefs.BOLT_FOLLOW..Prefs.BOLT_INLINE)
+        val additions = mapOf(
+            Prefs.KEY_INLINE_BOLT to JsonPrimitive(false),
             Prefs.KEY_GLYPH_HALF_PCT to JsonPrimitive(2 * scale),
             Prefs.KEY_GLYPH_DX to JsonPrimitive(0),
             Prefs.KEY_GLYPH_DY to JsonPrimitive(0),
         )
-        require(placement.keys.none { it in previous })
-        return previous - key + placement
+        require(additions.keys.none { it in previous })
+        return previous - key + additions
     }
 
     internal fun upgradedToV7(profile: Map<String, JsonPrimitive>): Map<String, JsonPrimitive> {

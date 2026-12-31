@@ -105,7 +105,7 @@ internal fun contentControlsFor(part: TrioSettingsPart, settings: TrioSettings):
             ContentControl.SplitMode, ContentControl.ChargingShowsValue, ContentControl.LowShowsValue -> a.ring
             ContentControl.SplitLink, ContentControl.SplitCap -> a.ring && a.splitMode == 1
             ContentControl.ChargeFlowDirection -> settings.chargeFlow
-            ContentControl.BoltAnimation -> a.integratedBolt()
+            ContentControl.BoltAnimation -> a.animatesCharge()
             ContentControl.SignalLayout -> inside
             ContentControl.SimPair, ContentControl.PairSim1, ContentControl.PairSim2,
             ContentControl.PairShape, ContentControl.PairMirror, ContentControl.PairReverse,
@@ -352,10 +352,15 @@ internal fun boltPositionOptions(settings: TrioSettings): List<Int> {
                 else -> R.string.drawing_hint_bottom
             }
         }
-    return positions + listOf(R.string.bolt_outside, R.string.bolt_contour, R.string.bolt_inline)
+    val styles = listOf(R.string.bolt_outside, R.string.bolt_contour, R.string.bolt_inline, R.string.bolt_color)
+    return if (settings.duoMode && settings.trioStyle == Prefs.STYLE_RING)
+        positions + styles + listOf(R.string.bolt_native, R.string.bolt_hidden) else positions + styles
 }
 
 internal fun boltChoice(settings: TrioSettings, options: List<Int>): Int = when (settings.boltMode) {
+    Prefs.BOLT_COLOR -> options.indexOf(R.string.bolt_color)
+    Prefs.BOLT_NATIVE -> options.indexOf(R.string.bolt_native)
+    Prefs.BOLT_HIDDEN -> options.indexOf(R.string.bolt_hidden).coerceAtLeast(0)
     Prefs.BOLT_OUTSIDE -> options.indexOf(R.string.bolt_outside)
     Prefs.BOLT_CONTOUR -> options.indexOf(R.string.bolt_contour)
     Prefs.BOLT_INLINE -> options.indexOf(R.string.bolt_inline)
@@ -372,6 +377,8 @@ private fun BoltPositionControl(
         selected = boltChoice(settings, options),
         title = R.string.ring_position_bolt,
         summaryRes = when (settings.boltMode) {
+            Prefs.BOLT_COLOR -> R.string.bolt_color_hint
+            Prefs.BOLT_NATIVE -> R.string.bolt_native_hint
             Prefs.BOLT_OUTSIDE -> R.string.bolt_outside_hint
             Prefs.BOLT_CONTOUR -> R.string.bolt_contour_hint
             Prefs.BOLT_INLINE -> R.string.bolt_inline_hint
@@ -382,6 +389,9 @@ private fun BoltPositionControl(
     ) { position ->
         update { repo ->
             when (options[position]) {
+                R.string.bolt_color -> repo.setBoltMode(Prefs.BOLT_COLOR)
+                R.string.bolt_native -> repo.setBoltMode(Prefs.BOLT_NATIVE)
+                R.string.bolt_hidden -> repo.setBoltMode(Prefs.BOLT_HIDDEN)
                 R.string.bolt_outside -> repo.setBoltMode(Prefs.BOLT_OUTSIDE)
                 R.string.bolt_contour -> repo.setBoltMode(Prefs.BOLT_CONTOUR)
                 R.string.bolt_inline -> repo.setBoltMode(Prefs.BOLT_INLINE)
@@ -389,6 +399,11 @@ private fun BoltPositionControl(
                 else -> repo.setBoltPosition(position)
             }
         }
+    }
+    val a = TrioAppearance.of(settings)
+    if (a.ring && !a.duoMode && a.boltWanted && a.hasRingPart(Prefs.PART_BOLT)) {
+        ContentToggle(a.inlineBolt, R.string.inline_bolt_title, R.string.inline_bolt_summary,
+            listOf(settings.enabled to R.string.master_title)) { value -> update { it.setInlineBolt(value) } }
     }
 }
 

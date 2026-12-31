@@ -85,6 +85,13 @@ public final class ClockTickerTest {
                 s.clockSeconds = false; TrioConfig.changed(); Handler.advance(0); at(NOW); text("19:41");
                 s.ringZones = Prefs.decodeLayout("|3||5"); TrioConfig.changed(); Handler.advance(0);
                 check(Handler.tasks.isEmpty(), "removing clock cancels timer"); break;
+            case "wake-fallback":
+                check(android.content.IntentFilter.actions.contains(Intent.ACTION_TIME_TICK)
+                        && android.content.IntentFilter.actions.contains(Intent.ACTION_USER_PRESENT),
+                        "late wake and unlock both have a fallback");
+                at(NOW); context.send(Intent.ACTION_TIME_TICK); Handler.advance(0);
+                context.send(Intent.ACTION_USER_PRESENT); Handler.advance(0);
+                at(NOW + 60_000); text("19:42:30"); deadline(750); break;
             case "time-event":
                 at(NOW); context.send(Intent.ACTION_TIME_CHANGED); Handler.advance(0);
                 at(NOW - 60_000); text("19:40:30"); deadline(750); break;
