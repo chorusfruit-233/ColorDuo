@@ -5,13 +5,28 @@
  */
 package io.github.yixing233.hyperduo;
 
-/** A frame is a pure function of this header's expansion, including reversals and held gestures. */
+/** HyperDuo 1.8 gesture timing and the corresponding ColorOS meter geometry. */
 final class ShadeGeometry {
     private ShadeGeometry() {}
 
+    static float advance(float position, float target, long elapsedMs, long runningMs) {
+        // Ignore time spent holding a stationary finger. Bound each jump even
+        // on a cold first draw, but don't leave a stalled fling half painted.
+        if (runningMs >= 450L) return target;
+        long dt = Math.min(40L, elapsedMs);
+        float limit = Math.max(0L, dt) / (target > position ? 215f : 150f);
+        float delta = target - position;
+        return Math.abs(delta) <= limit ? target : position + Math.copySign(limit, delta);
+    }
+
+    static boolean atNative(float position, float target) {
+        // The first closing callback often arrives in the same millisecond as bind().
+        return position == 1f && target == 1f;
+    }
+
     static boolean transitioning(float position) {
-        // A missing callback, either resting endpoint or overscroll leaves the native hierarchy alone.
-        return position > 0f && position < .92f;
+        // A bound opening can spend its first frame at zero. Idle meters use NaN.
+        return position >= 0f && position < .92f;
     }
 
     static float mix(float from, float to, float t) {
@@ -24,21 +39,23 @@ final class ShadeGeometry {
     }
 
     static float outlineProgress(float position) {
-        return ramp(position, .10f, .56f);
+        return ramp(position, .035f, .56f);
     }
 
     static float sourceAlpha(float position) {
-        return 1f - ramp(position, .035f, .22f);
+        return 1f - ramp(position, .015f, .32f);
     }
 
-    // Neither the capsule clock nor the OEM percentage has a fixed location. Give the
-    // moving value sole ownership of the text between these two fully rendered layers.
-    static float valueAlpha(float position) {
-        return ramp(position, .22f, .31f) * (1f - ramp(position, .46f, .55f));
+    static float valueProgress(float position) {
+        return ramp(position, .04f, .56f);
     }
 
-    static float nativeAlpha(float position) {
-        return ramp(position, .55f, .92f);
+    static float nativeReveal(float position) {
+        return ramp(position, .53f, .92f);
+    }
+
+    static float outlineAlpha(float position) {
+        return 1f - ramp(position, .78f, .92f);
     }
 
     /** Fit between the readings strip and the outside edge without changing row measurements. */

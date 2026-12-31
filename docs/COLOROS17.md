@@ -45,6 +45,8 @@ ColorOS 15、16、17 的控制中心和通知中心复用头部布局。test7 �
 | 分离式控制中心 | `qs_status_bar_container_layout` | `OplusPanelViewPagerController.updateQSExpandFraction` 的第一个参数，仅作用于 `getQSPanelView()` 返回的页面 |
 | 通知中心 | `header_container`、`simple_qs_footer` 或 `split_shade_status_bar` | 沿用状态栏设置 |
 
+test9 沿用 HyperDuo 1.8.0 的逐帧限速。展开与收起的全程速度分别按 215 ms 和 150 ms 计算，单帧最多计入 40 ms，连续追赶 450 ms 后直接同步。轮廓形变区间为 3.5%–56%，原生电池显现区间为 53%–92%。读数采样始终跟随面板实际开合。
+
 过渡只在对应的 `StatBatteryMeterView.dispatchDraw` 中绘制，展开后由系统绘制电池。按真机层级构造的离线测试覆盖分离式页面、通知中心隔离、切换布局和往返拖动。还需真机核对 150% 尺寸时的裁剪与交接。
 
 ## 充电档位与状态颜色

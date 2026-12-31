@@ -7,8 +7,84 @@ public final class ShadeTest {
         if (!ok) throw new AssertionError(detail);
     }
 
+    private static final class Layer extends android.graphics.Canvas implements TrioRenderer.ShadeLayer {
+        int numbers, marks, outlines;
+        Layer() {
+            super(android.graphics.Bitmap.createBitmap(240, 160, android.graphics.Bitmap.Config.ARGB_8888));
+        }
+
+        @Override public void value(String text, float x, float y, android.graphics.Paint paint) {
+            check("61".equals(text) && paint.getTextSize() > 0, "use the actual level and fitted size");
+            numbers++;
+        }
+        @Override public void bolt(float x, float y, float height, int color) {
+            check(height > 0, "capture only visible bolts");
+            marks++;
+        }
+        @Override public void gaps(float top, float bottom, float side) {
+            check(top >= 0 && bottom >= 0 && side >= 0, "valid outline openings");
+            outlines++;
+        }
+        @Override public void drawText(String text, float x, float y, android.graphics.Paint paint) {
+            check(!"61".equals(text), "moving level must not be baked into the fading accessories");
+            super.drawText(text, x, y, paint);
+        }
+    }
+
+    private static void capture(int style) {
+        TrioState state = new TrioState();
+        state.level = 61;
+        state.charging = true;
+        TrioSettings s = TrioSettings.defaults();
+        s.enabled = s.showValue = s.showBolt = true;
+        s.trioStyle = style;
+        s.ringZones = Prefs.decodeLayout(style == Prefs.STYLE_RING ? "|3||" : "|3||6");
+        for (int mode : new int[] {Prefs.BOLT_OUTSIDE, Prefs.BOLT_INLINE, Prefs.BOLT_CONTOUR}) {
+            s.boltMode = mode;
+            Layer layer = new Layer();
+            TrioRenderer.drawSizedState(layer, 240, 160, state, s, 1f, true, false);
+            check(layer.numbers == 1 && layer.marks == 1 && layer.outlines == 1,
+                    "one independent value, bolt and contour for style " + style + ", mode " + mode);
+            layer.graphics().dispose();
+        }
+        state.charging = false;
+        s.ringZones = Prefs.decodeLayout("|1||");
+        Layer empty = new Layer();
+        TrioRenderer.drawSizedState(empty, 240, 160, state, s, 1f, true, false);
+        check(empty.numbers == 0 && empty.marks == 0, "do not add disabled readings");
+        empty.graphics().dispose();
+    }
+
+    private static void timing() {
+        check(ShadeGeometry.advance(0, 1, 0, 0) == 0, "first frame");
+        check(ShadeGeometry.advance(0, 1, 20, 20) == 20f / 215f, "expand over 215 ms");
+        check(ShadeGeometry.advance(1, 0, 30, 30) == 1f - 30f / 150f, "collapse over 150 ms");
+        check(ShadeGeometry.advance(.1f, 1, 5000, 0) == .1f + 40f / 215f, "hold delta capped");
+        check(ShadeGeometry.advance(.2f, 1, 16, 450) == 1, "stalled fling catches up");
+        check(ShadeGeometry.atNative(1, 1) && !ShadeGeometry.atNative(1, 0), "closing binds at full");
+        check(ShadeGeometry.transitioning(0), "active first frame starts at zero");
+        for (int hz : new int[] {60, 90, 120, 144}) {
+            for (int duration : new int[] {215, 150}) {
+                float target = duration == 215 ? 1 : 0;
+                float position = 1 - target;
+                long last = 0;
+                for (int i = 1; i <= hz && position != target; i++) {
+                    long now = Math.round(1000.0 * i / hz);
+                    position = ShadeGeometry.advance(position, target, now - last, now);
+                    check(Math.abs(Math.abs(position - target) - Math.max(0f, 1f - (float) now / duration)) < .00001f,
+                            "frame-rate independent progress at " + hz + " Hz");
+                    last = now;
+                }
+                check(position == target && last >= duration && last <= duration + Math.ceil(1000.0 / hz),
+                        "settles within one refresh");
+            }
+        }
+    }
+
     public static void main(String[] args) {
+        timing();
         for (int style : new int[] {Prefs.STYLE_RING, Prefs.STYLE_CAPSULE}) {
+            capture(style);
             TrioSettings s = TrioSettings.defaults();
             s.trioStyle = style;
             s.perfPower = true;
@@ -51,7 +127,7 @@ public final class ShadeTest {
                 }
             }
         }
-        for (float p : new float[]{Float.NaN, -1f, 0f, .92f, 1f, 1.2f})
+        for (float p : new float[]{Float.NaN, -1f, .92f, 1f, 1.2f})
             check(!ShadeGeometry.transitioning(p), "resting and missing progress use native drawing");
         ShadeGeometry.Frame f = new ShadeGeometry.Frame();
         float[] forward = new float[101];
@@ -63,13 +139,16 @@ public final class ShadeTest {
             else check(f.x == forward[step], "reverse gesture retraces the path");
             check(f.x - f.width / 2 >= 0 && f.x + f.width / 2 <= 80 && f.y - f.height / 2 >= 0
                     && f.y + f.height / 2 <= 40 && f.radius * 2 <= f.height && f.stroke > 0, "bounded frame");
-            float src = ShadeGeometry.sourceAlpha(p), dst = ShadeGeometry.nativeAlpha(p);
+            float src = ShadeGeometry.sourceAlpha(p), dst = ShadeGeometry.nativeReveal(p);
             check(src >= 0 && dst >= 0 && src + dst <= 1, "valid blend");
-            float value = ShadeGeometry.valueAlpha(p);
-            check(value == 0 || (src == 0 && dst == 0), "never stack two percentage labels or overlap the clock");
+            check(ShadeGeometry.outlineProgress(p) == ShadeGeometry.ramp(p, .035f, .56f), "outline timing");
+            check(ShadeGeometry.valueProgress(p) == ShadeGeometry.ramp(p, .04f, .56f), "value timing");
+            check(src == 1 - ShadeGeometry.ramp(p, .015f, .32f), "accessory timing");
+            check(dst == ShadeGeometry.ramp(p, .53f, .92f), "native reveal timing");
+            check(ShadeGeometry.outlineAlpha(p) == 1 - ShadeGeometry.ramp(p, .78f, .92f), "outline handoff");
             if (step == 0) check(src == 1 && f.x == 20, "glyph endpoint");
             if (step == 100) check(dst == 1 && f.x == 64, "system endpoint");
-            if (step == 40) check(ShadeGeometry.transitioning(p) && src == 0 && dst == 0 && value == 1, "contour midpoint");
+            if (step == 40) check(ShadeGeometry.transitioning(p) && src == 0 && dst == 0, "contour midpoint");
         }
         System.out.println("Control center appearance, readings and reversible transition passed");
     }

@@ -508,6 +508,10 @@ public final class TrioRenderer {
 
     static void drawChargeMark(Canvas c, float x, float y, float height, int color) {
         if (height <= 0f) return;
+        if (c instanceof ShadeLayer) {
+            ((ShadeLayer) c).bolt(x, y, height, color);
+            return;
+        }
         int save = c.save();
         c.translate(x, y);
         c.scale(height * BOLT_ASPECT / 12f, height / 20f);
@@ -548,6 +552,18 @@ public final class TrioRenderer {
         return Math.max(0f, right - stroke * .5f - x + half + 2f * amount);
     }
 
+    /** The control center snapshots accessories and moves the value, outline and bolt separately. */
+    interface ShadeLayer {
+        void value(String text, float x, float baseline, Paint paint);
+        void bolt(float x, float y, float height, int color);
+        void gaps(float top, float bottom, float side);
+    }
+
+    private static void drawLevel(Canvas c, String text, float x, float baseline) {
+        if (c instanceof ShadeLayer) ((ShadeLayer) c).value(text, x, baseline, TEXT);
+        else c.drawText(text, x, baseline, TEXT);
+    }
+
     /** Fit the actual digits, gap and bolt together, retaining the cell's own alignment. */
     private static void drawChargeGroup(Canvas c, String text, float size, float x, float y,
                                         float room, float height, SlotAlign align, int fg, int indicator,
@@ -565,7 +581,7 @@ public final class TrioRenderer {
         TEXT.setTextAlign(Paint.Align.CENTER);
         TEXT.setTextSize(size * fit);
         TEXT.setColor(fg);
-        c.drawText(text, x - tail * fit * .5f, baseline, TEXT);
+        drawLevel(c, text, x - tail * fit * .5f, baseline);
         drawChargeMark(c, x + (width - mark * BOLT_ASPECT) * fit * .5f, y, mark * fit, indicator);
     }
 
@@ -840,8 +856,15 @@ public final class TrioRenderer {
         // Only cache the final flow silhouette. The cut changes on each entry frame.
         if (cut > 0f && charge < 1f) flowPhase = -1f;
         final int batterySave=c.save();c.translate(a.batteryDx,a.batteryDy);
-        drawBattery(c,flowPhase>=0?0:level,role,fg,a,gapStart,gapEnd,sweep,270f-sweep/2f,true,cut);
-        ChargeFlowRenderer.draw(c,level,role,a,flowPhase,gapStart,gapEnd,sweep,270f-sweep/2f,cut);
+        if (c instanceof ShadeLayer) {
+            float radius = TrioGeometry.B_R;
+            float unit = radius * (float) Math.PI / 360f;
+            ((ShadeLayer) c).gaps(unit * topOpening, unit * bottomOpening,
+                    radius * (float) Math.toRadians(cutAngle(cut, radius)));
+        } else {
+            drawBattery(c,flowPhase>=0?0:level,role,fg,a,gapStart,gapEnd,sweep,270f-sweep/2f,true,cut);
+            ChargeFlowRenderer.draw(c,level,role,a,flowPhase,gapStart,gapEnd,sweep,270f-sweep/2f,cut);
+        }
         float inset = contour(c, a, mark, charge, a.ringStroke, boltColor);
         c.restoreToCount(batterySave);
         for (int z = 0; z < 3; z++) {
@@ -985,7 +1008,8 @@ public final class TrioRenderer {
                         TEXT.setTextAlign(Paint.Align.CENTER);
                         TEXT.setTextSize(fitted);
                         TEXT.setColor(fg);
-                        c.drawText(text, 0f, baseline, TEXT);
+                        if (part == Prefs.PART_VALUE) drawLevel(c, text, 0f, baseline);
+                        else c.drawText(text, 0f, baseline, TEXT);
                     }
                 }
             }
@@ -1306,17 +1330,22 @@ public final class TrioRenderer {
         float cut = contourCut(a, mark, charge, stroke);
         if (cut > 0f && charge < 1f) flowPhase = -1f;
         final int batterySave=canvas.save();canvas.translate(a.batteryDx,a.batteryDy);
-        buildCapsuleOutline(CAPSULE, topReach, bottomReach, 100, cut);
-        STROKE.setColor(withAlpha(fg, a.trackAlpha));
-        canvas.drawPath(CAPSULE, STROKE);
-
-        if (level > 0 && flowPhase < 0) {
-            STROKE.setColor(role);
-            if (level < 100) buildCapsuleOutline(CAPSULE, topReach, bottomReach, level, cut);
+        if (canvas instanceof ShadeLayer) {
+            float radius = TrioGeometry.CAP_RADIUS;
+            ((ShadeLayer) canvas).gaps(topReach, bottomReach, radius * (float) Math.toRadians(cutAngle(cut, radius)));
+        } else {
+            buildCapsuleOutline(CAPSULE, topReach, bottomReach, 100, cut);
+            STROKE.setColor(withAlpha(fg, a.trackAlpha));
             canvas.drawPath(CAPSULE, STROKE);
-        }
 
-        ChargeFlowRenderer.draw(canvas,level,role,a,flowPhase,topReach,bottomReach,0,0,cut);
+            if (level > 0 && flowPhase < 0) {
+                STROKE.setColor(role);
+                if (level < 100) buildCapsuleOutline(CAPSULE, topReach, bottomReach, level, cut);
+                canvas.drawPath(CAPSULE, STROKE);
+            }
+
+            ChargeFlowRenderer.draw(canvas,level,role,a,flowPhase,topReach,bottomReach,0,0,cut);
+        }
         float inset = Math.max(0f, contour(canvas, a, mark, charge, stroke, boltColor)
                 - TrioGeometry.capTextInset());
         canvas.restoreToCount(batterySave);
@@ -1874,7 +1903,7 @@ public final class TrioRenderer {
         TEXT.setTextSize(size);
         TEXT.setColor(fg);
         alignFor(align);
-        c.drawText(text, cx, cy + (size * TrioGeometry.CAP_HEIGHT_RATIO) * 0.5f, TEXT);
+        drawLevel(c, text, cx, cy + (size * TrioGeometry.CAP_HEIGHT_RATIO) * 0.5f);
         } finally { c.restoreToCount(offsetSave); }
     }
 

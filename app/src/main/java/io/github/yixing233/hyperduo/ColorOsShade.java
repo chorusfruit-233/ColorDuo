@@ -5,6 +5,7 @@
  */
 package io.github.yixing233.hyperduo;
 
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
@@ -23,11 +24,66 @@ final class ColorOsShade {
     private final PathMeasure measure = new PathMeasure();
     private final RectF corner = new RectF();
     private final ShadeGeometry.Frame frame = new ShadeGeometry.Frame();
-    private int layer = -1, left, right, height;
-    private float progress, density, targetX, targetY, targetW, targetH;
+    private int layer = -1, left, right, height, targetLeft, targetW;
+    private float progress, density, targetX, targetY, targetH;
     private boolean rtl, failed;
 
     private final TrioState state;
+    private Source source;
+
+    /** A software canvas with a known local transform. Only the static accessories go into
+     * the bitmap. Capture the actual fitted anchors, including slot offsets and inline bolts. */
+    private static final class Source extends Canvas implements TrioRenderer.ShadeLayer {
+        final Bitmap bitmap;
+        final float[] matrix = new float[9];
+        TrioRenderState snapshot;
+        float valueX, baseline, size, boltX, boltY, boltHeight, topGap, bottomGap, sideGap;
+        int boltColor;
+        String digits;
+
+        Source(Bitmap bitmap) {
+            super(bitmap);
+            this.bitmap = bitmap;
+        }
+
+        @SuppressWarnings("deprecation") // Only inspect this bitmap canvas, never a hardware canvas.
+        private void transform() {
+            getMatrix().getValues(matrix);
+        }
+
+        @Override public void value(String text, float x, float y, Paint paint) {
+            transform();
+            if (paint.getTextAlign() == Paint.Align.LEFT) x += paint.measureText(text) * .5f;
+            if (paint.getTextAlign() == Paint.Align.RIGHT) x -= paint.measureText(text) * .5f;
+            digits = text;
+            valueX = matrix[2] + x * matrix[0];
+            baseline = matrix[5] + y * matrix[4];
+            size = paint.getTextSize() * matrix[4];
+        }
+
+        @Override public void bolt(float x, float y, float height, int color) {
+            transform();
+            boltX = matrix[2] + x * matrix[0];
+            boltY = matrix[5] + y * matrix[4];
+            boltHeight = height * matrix[4];
+            boltColor = color;
+        }
+
+        @Override public void gaps(float top, float bottom, float side) {
+            transform();
+            topGap = top * matrix[0];
+            bottomGap = bottom * matrix[0];
+            sideGap = side * matrix[0];
+        }
+
+        void capture(TrioState state, TrioSettings settings, TrioAppearance a, TrioSizing.Metrics box) {
+            if (snapshot != null && snapshot.matches(state, a, box.width, box.height, box.scale, false)) return;
+            digits = null;
+            boltHeight = 0f;
+            TrioRenderer.drawSizedState(this, box.width, box.height, state, settings, box.scale, true, false);
+            snapshot = new TrioRenderState(state, a, box.width, box.height, box.scale, false);
+        }
+    }
 
     ColorOsShade(TrioState state) {
         this.state = state;
@@ -46,7 +102,8 @@ final class ColorOsShade {
         right = inside && rtl ? readings.getLeft() : meter.getWidth();
         height = meter.getHeight();
         if (right <= left || height <= 0 || target.getLeft() < left || target.getRight() > right) return false;
-        targetX = (target.getLeft() + target.getRight()) * .5f;
+        targetLeft = target.getLeft();
+        targetX = (targetLeft + target.getRight()) * .5f;
         targetY = (target.getTop() + target.getBottom()) * .5f;
         targetW = target.getWidth();
         targetH = Math.min(target.getHeight(), targetW * .75f);
@@ -73,20 +130,15 @@ final class ColorOsShade {
             if (size.width <= 0 || size.height <= 0 || size.scale <= 0f) return;
             float originX = rtl ? left : right - size.width;
             float originY = (height - size.height) * .5f;
-            float source = ShadeGeometry.sourceAlpha(progress);
-            float remaining = 1f - ShadeGeometry.nativeAlpha(progress);
-            c.clipRect(left, 0, right, height);
-            fade.setAlpha(Math.round(255 * remaining));
-            c.drawRect(left, 0, right, height, fade);
-            if (source > 0f) {
-                int glyph = c.saveLayerAlpha(left, 0, right, height, Math.round(255 * source));
-                try {
-                    c.translate(originX, originY);
-                    TrioRenderer.drawSizedState(c, size.width, size.height, state, settings, size.scale, false, false);
-                } finally { c.restoreToCount(glyph); }
+            if (source == null || source.bitmap.getWidth() != size.width || source.bitmap.getHeight() != size.height)
+                source = new Source(Bitmap.createBitmap(size.width, size.height, Bitmap.Config.ARGB_8888));
+            source.capture(state, settings, a, size);
+            if (!revealNative(c)) return;
+            float accessory = ShadeGeometry.sourceAlpha(progress);
+            if (accessory > 0f) {
+                paint.setAlpha(Math.round(255 * accessory));
+                c.drawBitmap(source.bitmap, originX, originY, paint);
             }
-            float alpha = (1f - source) * remaining;
-            if (alpha <= 0f) return;
             TrioSizing.Bounds bounds = TrioSizing.bounds(a, outside);
             float scale = size.scale;
             float dx = originX + (size.width - bounds.width * scale) * .5f - bounds.x * scale;
@@ -98,13 +150,34 @@ final class ColorOsShade {
             float stroke = a.ringStroke * (a.ring ? 1f : TrioGeometry.CAP_STROKE_RATIO);
             frame.set(progress, dx + (cx + a.batteryDx) * scale, dy + (cy + a.batteryDy) * scale,
                     w * scale, h * scale, stroke * scale, targetX, targetY, targetW, targetH);
-            drawContour(c, state, a, alpha);
+            drawContour(c, state, a, ShadeGeometry.outlineAlpha(progress));
+            drawReadings(c, a, originX, originY);
         } catch (Throwable error) {
             failed = true;
             TrioHooks.log(TrioHooks.LOG_WARN, "ColorOS QS transition disabled for this meter: " + error);
         } finally {
             c.restoreToCount(saved);
         }
+    }
+
+    /** As in ShadeMorph, only one battery owns each pixel along the advancing edge.
+     * Work on the saved meter layer so no clip or alpha persists on a SystemUI view. */
+    private boolean revealNative(Canvas c) {
+        c.clipRect(left, 0, right, height);
+        int cut = Math.round(targetW * ShadeGeometry.nativeReveal(progress));
+        if (cut > 0) {
+            // ColorOS may put a charging mark or a separate percentage beside the icon.
+            int targetRight = targetLeft + targetW;
+            fade.setAlpha(Math.round(255 * (1f - ShadeGeometry.ramp(progress, .72f, .90f))));
+            if (left < targetLeft) c.drawRect(left, 0, targetLeft, height, fade);
+            if (targetRight < right) c.drawRect(targetRight, 0, right, height, fade);
+            if (cut >= targetW) return false;
+            c.clipRect(rtl ? targetLeft : targetLeft + cut, 0,
+                    rtl ? targetRight - cut : targetRight, height);
+        }
+        fade.setAlpha(255);
+        c.drawRect(left, 0, right, height, fade);
+        return true;
     }
 
     /** Keep progress on a clockwise perimeter starting at six o'clock throughout the handoff. */
@@ -126,23 +199,59 @@ final class ColorOsShade {
                 : TrioRenderer.roleColor(a, state.level, state.charging, state.powerSave,
                         state.low, fg, state.chargingSpeed);
         if (state.chargingPaused && a.pausedGrayAll) fg = role;
+        measure.setPath(outline, false);
+        float gap = 1f - ShadeGeometry.ramp(progress, .06f, .55f);
         paint.setColor(TrioRenderer.withAlpha(fg, Math.round(a.trackAlpha * alpha)));
-        c.drawPath(outline, paint);
+        trace(c, gap, 1f);
         if (state.level > 0) {
-            measure.setPath(outline, false);
-            segment.reset();
-            measure.getSegment(0f, measure.getLength() * Math.min(state.level, 100) / 100f, segment, true);
             paint.setColor(TrioRenderer.withAlpha(role, Math.round((role >>> 24) * alpha)));
-            c.drawPath(segment, paint);
+            trace(c, gap, Math.min(state.level, 100) / 100f);
         }
-        float valueAlpha = ShadeGeometry.valueAlpha(progress);
-        if (a.ownsValue() && valueAlpha > 0f) {
+    }
+
+    /** Close each opening as its contents leave, preserving the fraction of the visible path. */
+    private void trace(Canvas c, float gap, float fraction) {
+        float half = measure.getLength() * .5f;
+        float top = source.topGap * gap, bottom = source.bottomGap * gap;
+        float side = Math.max(0f, half - top - bottom);
+        float distance = 2f * side * fraction;
+        segment.reset();
+        measure.getSegment(bottom, bottom + Math.min(side, distance), segment, true);
+        if (distance > side) {
+            float start = half + top, end = start + distance - side;
+            float right = 1.5f * half, cut = source.sideGap * gap;
+            if (cut <= 0f) measure.getSegment(start, end, segment, top > 0f);
+            else {
+                measure.getSegment(start, Math.min(end, right - cut), segment, top > 0f);
+                if (end > right + cut) measure.getSegment(right + cut, end, segment, true);
+            }
+        }
+        c.drawPath(segment, paint);
+    }
+
+    private void drawReadings(Canvas c, TrioAppearance a, float originX, float originY) {
+        if (source.digits != null) {
+            float move = ShadeGeometry.valueProgress(progress);
+            float size = ShadeGeometry.mix(source.size, targetH * .49f, move);
             paint.setStyle(Paint.Style.FILL);
             paint.setTextAlign(Paint.Align.CENTER);
             paint.setTypeface(TrioRenderer.typefaceFor(a.valueWeight));
-            paint.setTextSize(Math.min(frame.height * .52f, frame.width * .35f));
-            paint.setColor(TrioRenderer.withAlpha(fg, Math.round((fg >>> 24) * valueAlpha)));
-            c.drawText(Integer.toString(state.level), x, y + paint.getTextSize() * .36f, paint);
+            paint.setFakeBoldText(TrioRenderer.fakeBoldFor(a.valueWeight));
+            paint.setLetterSpacing(TrioGeometry.VALUE_LETTER_SPACING);
+            paint.setTextSize(size);
+            int fg = state.foreground();
+            paint.setColor(state.chargingPaused && a.pausedGrayAll ? TrioRenderer.pausedColor(a, fg) : fg);
+            c.drawText(source.digits, ShadeGeometry.mix(originX + source.valueX, targetX, move),
+                    ShadeGeometry.mix(originY + source.baseline, targetY + size * .36f, move), paint);
+        }
+        if (source.boltHeight > 0f && progress < .9f) {
+            float move = ShadeGeometry.ramp(progress, .06f, .8f);
+            float opacity = 1f - ShadeGeometry.ramp(progress, .72f, .90f);
+            float endX = targetLeft + targetW * (rtl ? .14f : .86f);
+            TrioRenderer.drawChargeMark(c, ShadeGeometry.mix(originX + source.boltX, endX, move),
+                    ShadeGeometry.mix(originY + source.boltY, targetY, move),
+                    ShadeGeometry.mix(source.boltHeight, targetH * .56f, move),
+                    TrioRenderer.withAlpha(source.boltColor, Math.round((source.boltColor >>> 24) * opacity)));
         }
     }
 

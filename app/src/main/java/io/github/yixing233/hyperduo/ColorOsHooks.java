@@ -5,6 +5,7 @@
  */
 package io.github.yixing233.hyperduo;
 
+import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.ColorFilter;
@@ -733,7 +734,10 @@ final class ColorOsHooks {
             if (next == host.expansion) continue;
             float previous = host.expansion;
             host.expansion = next;
-            if (host.nativeHeader) host.meter.invalidate();
+            if (host.nativeHeader) {
+                if (host.shadeMotion == null && next > 0f) host.shadeMotion = new ShadeMotion(host.meter, previous);
+                if (host.shadeMotion != null) host.shadeMotion.moveTo(next);
+            }
             // Crossing the closed endpoint changes sampling demand. Intermediate frames do no IPC.
             if (Float.isNaN(previous) || (previous > 0f) != (next > 0f)) {
                 if (host.nativeHeader) invalidateHosts();
@@ -742,16 +746,95 @@ final class ColorOsHooks {
         }
     }
 
+    private static boolean shadeAnimationsEnabled(View meter) {
+        return !ColorOsReload.retiring && TrioConfig.get().enabled && TrioConfig.get().shadeNative
+                && meter.isAttachedToWindow() && ValueAnimator.areAnimatorsEnabled()
+                && doze != null && doze.allowsAnimation(meter);
+    }
+
+    /**
+     * Per-meter version of HyperDuo's ShadeMorph.step. A gesture updates the target
+     * only. A single frame callback continues even after the last expansion event.
+     * The raw expansion remains authoritative for the radio and battery samplers.
+     */
+    private static final class ShadeMotion implements Runnable {
+        private final View meter;
+        private final Runnable closeTimeout = this::cancel;
+        private float position, target;
+        private long lastTime, started;
+        private boolean bound, scheduled;
+
+        ShadeMotion(View meter, float previous) {
+            this.meter = meter;
+            position = Float.isFinite(previous) ? previous : 0f;
+        }
+
+        float drawPosition() {
+            return bound ? position : Float.NaN;
+        }
+
+        void moveTo(float fraction) {
+            if (target == 0f) meter.removeCallbacks(closeTimeout);
+            target = fraction;
+            if (!bound) {
+                if (position == target) return;
+                lastTime = SystemClock.uptimeMillis();
+                bound = true;
+            }
+            // Keep the final custom frame until the closing page is out of view.
+            if (target == 0f) meter.postDelayed(closeTimeout, 500L);
+            if (!scheduled) step();
+        }
+
+        @Override public void run() {
+            if (!scheduled) return;
+            try {
+                step();
+            } catch (Throwable error) {
+                cancel();
+                TrioHooks.log(TrioHooks.LOG_WARN, "ColorOS QS animation stopped: " + error);
+            }
+        }
+
+        private void step() {
+            boolean running = scheduled;
+            scheduled = false;
+            if (!shadeAnimationsEnabled(meter)) {
+                cancel();
+                return;
+            }
+            long now = SystemClock.uptimeMillis();
+            if (!running) started = now;
+            position = ShadeGeometry.advance(position, target, now - lastTime, now - started);
+            lastTime = now;
+            if (ShadeGeometry.atNative(position, target)) bound = false;
+            meter.invalidate();
+            if (position != target) {
+                scheduled = true;
+                meter.postOnAnimation(this);
+            }
+        }
+
+        void cancel() {
+            if (scheduled) meter.removeCallbacks(this);
+            if (target == 0f) meter.removeCallbacks(closeTimeout);
+            scheduled = false;
+            position = target;
+            if (bound) meter.invalidate();
+            bound = false;
+        }
+    }
+
     private static void beforeShadeDraw(HookRuntime.Call call) {
         if (!TrioConfig.get().shadeNative) return;
         WeakReference<Host> ref = HOSTS.get(call.receiver);
         Host host = ref == null ? null : ref.get();
-        if (host == null || !host.active || !host.nativeHeader || !ShadeGeometry.transitioning(host.expansion)
-                || doze == null || !doze.allowsAnimation(host.meter) || !android.animation.ValueAnimator.areAnimatorsEnabled())
-            return;
+        if (host == null || !host.active || !host.nativeHeader || host.shadeMotion == null) return;
+        float position = host.shadeMotion.drawPosition();
+        if (!ShadeGeometry.transitioning(position) || !shadeAnimationsEnabled(host.meter)) return;
         if (host.transition == null) host.transition = new ColorOsShade(host.state);
         if (host.transition.begin((Canvas) call.args[0], host.meter, host.extra, host.image,
-                host.find("battery_content"), host.expansion)) call.data = host.transition;
+                host.find("battery_content"), position)) call.data = host.transition;
     }
 
     private static void afterShadeDraw(HookRuntime.Call call) {
@@ -1073,6 +1156,7 @@ final class ColorOsHooks {
         View controlHeader;
         boolean pagerProgress;
         float expansion = Float.NaN;
+        ShadeMotion shadeMotion;
         ColorOsShade transition;
         boolean failed;
         boolean logged;
@@ -1203,6 +1287,7 @@ final class ColorOsHooks {
                 glyph.motion.reset();
             }
             if (header != controlHeader) {
+                clearShadeMotion();
                 controlHeader = header;
                 pagerProgress = false;
                 expansion = Float.NaN;
@@ -1335,7 +1420,14 @@ final class ColorOsHooks {
             finally { moduleWriting = previous; }
         }
 
+        void clearShadeMotion() {
+            if (shadeMotion != null) shadeMotion.cancel();
+            shadeMotion = null;
+            transition = null;
+        }
+
         void restoreBatteryInternal() {
+            clearShadeMotion();
             sizing.release();
             if (active && image != null) {
                 if (!nativeHeader) {
@@ -1358,7 +1450,6 @@ final class ColorOsHooks {
                 controlHeader = null;
                 pagerProgress = false;
                 expansion = Float.NaN;
-                transition = null;
                 if (!ColorOsReload.retiring) MAIN.post(BatteryPresence::refreshNow);
             }
             lastPaint=null;

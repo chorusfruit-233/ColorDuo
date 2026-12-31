@@ -22,7 +22,7 @@ def method(name):
     return match.group()
 
 
-methods = "\n".join(method(name) for name in ("applyInternal", "resize", "restoreBatteryInternal", "syncExtra"))
+methods = "\n".join(method(name) for name in ("applyInternal", "resize", "restoreBatteryInternal", "clearShadeMotion", "syncExtra"))
 render_snapshot=(SOURCE / "TrioRenderState.java").read_text()
 render_snapshot=render_snapshot[render_snapshot.index("final class TrioRenderState"):].replace("final class TrioRenderState", "static final class TrioRenderState",1).replace("TrioState", "State")
 harness = r'''
@@ -41,6 +41,24 @@ public final class ColorOsHostTest {
         int getWindowVisibility(){return visibility;}
         boolean isShown(){return visibility==VISIBLE && (parent==null || parent.isShown());}
         void invalidate(){invalidations++;}
+        Runnable frame,timeout;
+        void postOnAnimation(Runnable action){
+            check(frame==null, "only one pending frame per meter");
+            frame=action;
+        }
+        void postDelayed(Runnable action,long delay){
+            check(timeout==null&&delay==500L,"single upstream close timeout");
+            timeout=action;
+        }
+        void removeCallbacks(Runnable action){
+            if(frame==action)frame=null;
+            if(timeout==action)timeout=null;
+        }
+        void step(long elapsed){
+            SystemClock.now+=elapsed;
+            check(frame!=null, "expected a scheduled animation frame");
+            Runnable action=frame;frame=null;action.run();
+        }
         View parent;
         ViewGroup.LayoutParams params=new LinearLayout.LayoutParams(18,16);
         final Resources resources=new Resources();
@@ -84,7 +102,10 @@ public final class ColorOsHostTest {
     static class Glyph extends Drawable {final Motion motion=new Motion(); void invalidateSelf(){} }
     enum ChargeSpeed {NORMAL,QUICK,FLASH,SUPER}
     static class DuoPolicy {enum Radio {UNKNOWN,AVAILABLE}}
-    static class Doze {boolean allowsAnimation(ImageView image){return true;}}
+    static class Doze {boolean asleep;boolean allowsAnimation(View image){return !asleep;}}
+    static class ColorOsReload {static boolean retiring;}
+    static class SystemClock {static long now;static long uptimeMillis(){return now;}}
+    static class ValueAnimator {static boolean enabled=true;static boolean areAnimatorsEnabled(){return enabled;}}
     static final Doze doze=new Doze();
     static class State {
         int level=65,wifiLevel=3,mobileLevel=4,dataSlot;
@@ -98,7 +119,7 @@ public final class ColorOsHostTest {
     static class TrioRenderer {
         static boolean drawsClock(State state,TrioAppearance appearance){return state.clock;}
     }
-    static class Config { boolean enabled=true,shadeDetails=true; int glyphScale=100; }
+    static class Config { boolean enabled=true,shadeDetails=true,shadeNative=true; int glyphScale=100; }
     static class TrioConfig {
         static Config config=new Config();
         static TrioAppearance appearance=new TrioAppearance();
@@ -143,7 +164,7 @@ public final class ColorOsHostTest {
 
     }
     static class TrioHooks {
-        static final int LOG_INFO=4;
+        static final int LOG_INFO=4,LOG_WARN=5;
         static void log(int level,String note){}
     }
     static class ColorOsReadings extends View {
@@ -190,6 +211,8 @@ public final class ColorOsHostTest {
         View controlHeader;
         boolean pagerProgress;
         float expansion=Float.NaN;
+        ShadeMotion shadeMotion;
+        Object transition;
         final boolean main;
         Host(boolean main,boolean constraintParent){
             this.main=main;
@@ -211,7 +234,48 @@ public final class ColorOsHostTest {
 @METHODS@
     }
     static void check(boolean value,String message){if(!value)throw new AssertionError(message);}
+    static void timing() {
+        View a=new View(), b=new View();
+        ShadeMotion opening=new ShadeMotion(a,Float.NaN), other=new ShadeMotion(b,0f);
+        opening.moveTo(1);
+        check(opening.drawPosition()==0 && a.frame!=null, "a fast expansion preserves the first glyph frame");
+        a.step(16);
+        check(opening.drawPosition()==16f/215f, "opening frame uses upstream speed");
+        other.moveTo(.6f);
+        check(other.drawPosition()==0 && a.frame!=null, "meters own independent positions and callbacks");
+        a.step(160);
+        check(Math.abs(opening.drawPosition()-56f/215f)<.00001f, "cold frame bounded to 40 ms");
+        opening.moveTo(0);
+        a.step(15);
+        check(Math.abs(opening.drawPosition()-(56f/215f-.1f))<.00001f, "reversal immediately changes speed");
+        opening.moveTo(.8f);
+        check(a.timeout==null, "reopening cancels the pending timeout");
+        a.step(450);
+        check(opening.drawPosition()==.8f && a.frame==null, "stalled animation catches up and stops");
+        SystemClock.now+=5000;
+        opening.moveTo(1);
+        check(opening.drawPosition()<1 && opening.drawPosition()>.8f, "holding does not skip the next motion");
+        a.step(16);
+        check(Float.isNaN(opening.drawPosition()) && a.frame==null, "full expansion leaves native drawing alone");
+        opening.moveTo(0);
+        check(opening.drawPosition()==1 && a.frame!=null,"preserve the first closing frame");
+        a.step(15);
+        check(Math.abs(opening.drawPosition()-.9f)<.00001f,"closing rate");
+        for(int i=0;i<10 && a.frame!=null;i++)a.step(15);
+        check(opening.drawPosition()==0 && a.frame==null && a.timeout!=null, "settle without a native flash");
+        a.timeout.run();
+        check(Float.isNaN(opening.drawPosition())&&a.timeout==null,"idle endpoint releases the layer");
+        doze.asleep=true;b.step(16);
+        check(b.frame==null&&Float.isNaN(other.drawPosition()), "AOD cancels a pending frame");
+        doze.asleep=false;ValueAnimator.enabled=false;
+        opening.moveTo(.7f);
+        check(a.frame==null&&Float.isNaN(opening.drawPosition()),"system animations disabled");
+        ValueAnimator.enabled=true;opening.moveTo(.2f);
+        a.attached=false;a.step(16);
+        check(a.frame==null&&Float.isNaN(opening.drawPosition()),"detached meter stops");
+    }
     public static void main(String[] args){
+        timing();
         Host main=new Host(true,false);
         Host keyguard=new Host(false,false);
         Host notification=new Host(false,true);
@@ -304,11 +368,16 @@ public final class ColorOsHostTest {
         check(notification.image.drawable==notification.glyph&&main.image.drawable==main.glyph
                 &&keyguard.image.drawable==keyguard.glyph,"other surfaces keep their glyph");
         expansionChanged(header,.4f,false);expansionChanged(header,.4f,false);expansionChanged(header,.35f,false);
-        check(hostEvents==1 && controls.meter.invalidations==2, "hold and reverse without redundant IPC");
+        check(hostEvents==1 && controls.meter.invalidations==1, "coalesce progress until the next frame");
+        controls.meter.step(16);
+        check(controls.shadeMotion.drawPosition()==16f/215f && hostEvents==1,
+                "the combined header advances without redundant IPC");
         expansionChanged(header,-.25f,false);
         check(!controlCenterVisible() && hostEvents==2, "overscroll clamps to closed");
         controls.meter.parent.parent.parent.id="simple_qs_footer";controls.applyInternal();
         check(!controls.nativeHeader&&controls.image.drawable==controls.glyph,"reparenting releases header ownership");
+        check(controls.shadeMotion==null&&controls.meter.frame==null&&controls.meter.timeout==null,
+                "reparenting cancels old animation and timeout");
         // On a separate QS page OplusQSRootView has no id. Both it and the
         // notification page are children of the same OplusPanelViewPager.
         View pager=new View(),qsPage=new View(),area=new View();
@@ -326,6 +395,8 @@ public final class ColorOsHostTest {
         expansionChanged(header,0,false);
         check(controlCenterVisible()&&controls.expansion==.43f&&Float.isNaN(notification.expansion),
                 "pager progress wins over the reused header but stays on the correct page");
+        controls.meter.step(16);
+        check(controls.shadeMotion.drawPosition()==16f/215f, "separate and combined QS share timing");
         qsPage.visibility=View.GONE;
         check(!controlCenterVisible(),"hidden QS page stops reading even with stale progress");
         qsPage.visibility=View.VISIBLE;
@@ -349,6 +420,8 @@ public final class ColorOsHostTest {
             host.applyInternal();
             check(!host.active&&host.image.drawable==host.nativeDrawable,"master off restores every context");
             check(host.extra.visibility==View.GONE,"master off removes each readout strip");
+            check(host.shadeMotion==null&&host.meter.frame==null&&host.meter.timeout==null,
+                    "master off cancels all animation callbacks");
             check(host.clockContainer.visibility==View.VISIBLE,"master off restores each original clock state");
         }
         System.out.println("ColorOS production host activation, header mounting and per-instance restoration passed");
@@ -361,7 +434,7 @@ with tempfile.TemporaryDirectory(prefix="colorduo-hosts-") as directory:
     fixture=Path(directory)/"ColorOsHostTest.java"
     fixture.write_text(harness)
     compiler=[shutil.which("javac")] if shutil.which("javac") else ["java","-m","jdk.compiler/com.sun.tools.javac.Main"]
-    subprocess.run(compiler+["-encoding","UTF-8","-d",directory,str(SOURCE/"ColorOsLayout.java"),
+    subprocess.run(compiler+["-encoding","UTF-8","-d",directory,str(SOURCE/"ColorOsLayout.java"),str(SOURCE/"ShadeGeometry.java"),
                              str(ROOT/"tests/ColorOsLayoutTest.java"),str(ROOT/"tests/shims/android/view/Gravity.java"),str(fixture)],check=True)
     for test in ("ColorOsLayoutTest","ColorOsHostTest"):
         subprocess.run(["java","-cp",directory,"io.github.yixing233.hyperduo."+test],check=True)
