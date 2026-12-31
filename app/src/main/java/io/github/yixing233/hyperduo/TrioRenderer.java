@@ -431,6 +431,144 @@ public final class TrioRenderer {
                 s.mobileService == DuoPolicy.Radio.REGISTERING, 0f, s.chargingSpeed, s.wifiStandard);
     }
 
+    /** One transition per drawable or preview. Fresh attachments and AOD always start settled. */
+    static final class ChargeMotion {
+        private int target = -1, mode, style, startRole, startBolt;
+        private float startAmount;
+        private long start;
+        int role, bolt;
+        float amount;
+        boolean running;
+
+        void reset() {
+            target = -1;
+            amount = 0f;
+            running = false;
+        }
+
+        void update(TrioAppearance a, boolean charging, ChargeSpeed speed, boolean paused,
+                    boolean animate, int outline, int indicator, long now) {
+            int next = charging ? 1 + (speed == null ? 0 : speed.ordinal()) : 0;
+            boolean snap = !animate || !a.boltAnimation || !a.integratedBolt() || paused
+                    || target < 0 || style != a.style || mode != a.boltMode;
+            style = a.style;
+            mode = a.boltMode;
+            if (snap) {
+                target = next;
+                running = false;
+            } else if (target != next) {
+                start = now;
+                startAmount = amount;
+                startRole = role;
+                startBolt = amount > 0f ? bolt : indicator;
+                target = next;
+                running = true;
+            }
+            float t = running ? clamp01((now - start) / (charging ? 200f : 150f)) : 1f;
+            running = t < 1f;
+            float eased = t * t * (3f - 2f * t);
+            amount = running ? startAmount + ((charging ? 1f : 0f) - startAmount) * eased
+                    : charging ? 1f : 0f;
+            role = running ? blend(startRole, outline, eased) : outline;
+            bolt = !running ? indicator : charging ? blend(startBolt, indicator, eased) : startBolt;
+        }
+
+        private static int blend(int from, int to, float fraction) {
+            int color = 0;
+            for (int shift = 0; shift < 32; shift += 8) {
+                int first = (from >>> shift) & 255;
+                int last = (to >>> shift) & 255;
+                color |= Math.round(first + (last - first) * fraction) << shift;
+            }
+            return color;
+        }
+    }
+
+    private static final Path CHARGE_MARK = buildChargeMark();
+    private static final float BOLT_ASPECT = TrioAppearance.BOLT_ASPECT;
+
+    /** A compact, rounded zigzag in a 12 by 20 box, centered on the origin. */
+    private static Path buildChargeMark() {
+        Path p = new Path();
+        p.moveTo(2.65f, -9.55f);
+        p.quadTo(3.95f, -10.65f, 3.55f, -8.7f);
+        p.lineTo(2.05f, -2.95f);
+        p.quadTo(1.9f, -2.35f, 2.55f, -2.35f);
+        p.lineTo(5.05f, -2.35f);
+        p.quadTo(6.65f, -2.35f, 5.62f, -.9f);
+        p.lineTo(-2.65f, 9.55f);
+        p.quadTo(-3.95f, 10.65f, -3.55f, 8.7f);
+        p.lineTo(-2.05f, 2.95f);
+        p.quadTo(-1.9f, 2.35f, -2.55f, 2.35f);
+        p.lineTo(-5.05f, 2.35f);
+        p.quadTo(-6.65f, 2.35f, -5.62f, .9f);
+        p.close();
+        return p;
+    }
+
+    static void drawChargeMark(Canvas c, float x, float y, float height, int color) {
+        if (height <= 0f) return;
+        int save = c.save();
+        c.translate(x, y);
+        c.scale(height * BOLT_ASPECT / 12f, height / 20f);
+        FILL.setColor(color);
+        c.drawPath(CHARGE_MARK, FILL);
+        c.restoreToCount(save);
+    }
+
+    private static float contourHeight(TrioAppearance a, float amount) {
+        float base = a.ring ? 30f : 20f;
+        // Ease past the resting size once, staying within the same host bounds.
+        float pop = amount * (1f + .55f * (1f - amount) * amount * amount * 2f);
+        return base * a.boltScaleFactor() * pop;
+    }
+
+    private static float cutAngle(float cut, float radius) {
+        return cut <= 0f ? 0f : (float) Math.toDegrees(Math.asin(Math.min(1f, cut / radius)));
+    }
+
+    /** The gap is measured along the vertical axis, including the two rounded stroke caps. */
+    private static float contourCut(TrioAppearance a, float mark, float amount, float stroke) {
+        return mark <= 0f ? 0f : mark * .5f + (a.boltGap + stroke * .5f) * amount;
+    }
+
+    private static float boltY(TrioAppearance a) {
+        if (a.capsule) return (TrioGeometry.CAP_TOP + TrioGeometry.CAP_BOTTOM) * .5f;
+        return a.splitMode == 1 ? TrioGeometry.splitRing(a).sides[1].cy : TrioGeometry.B_CY;
+    }
+
+    /** Called inside the battery transform so the cut and mark follow the same offsets. */
+    private static float contour(Canvas c, TrioAppearance a, float mark, float amount,
+                                 float stroke, int color) {
+        if (mark <= 0f) return 0f;
+        float half = mark * BOLT_ASPECT * .5f;
+        float right = a.boltEdge();
+        float x = Math.min(right, right + stroke * .5f - half);
+        drawChargeMark(c, x, boltY(a), mark, color);
+        return Math.max(0f, right - stroke * .5f - x + half + 2f * amount);
+    }
+
+    /** Fit the actual digits, gap and bolt together, retaining the cell's own alignment. */
+    private static void drawChargeGroup(Canvas c, String text, float size, float x, float y,
+                                        float room, float height, SlotAlign align, int fg, int indicator,
+                                        TrioAppearance a, float amount) {
+        if (size <= 0f || room <= 0f || height <= 0f) return;
+        applyWeight(a.valueWeight);
+        float ink = textInkHeight(text, size);
+        float mark = ink * .85f * a.boltScaleFactor() * amount;
+        float tail = mark * BOLT_ASPECT + a.boltGap * amount;
+        float width = Math.max(TEXT.measureText(text), 2f * centredTextReach(text, size, 100)) + tail;
+        float fit = Math.min(1f, Math.min(room / Math.max(1f, width), height / Math.max(1f, Math.max(ink, mark))));
+        if (align == SlotAlign.LEFT) x += width * fit * .5f;
+        if (align == SlotAlign.RIGHT) x -= width * fit * .5f;
+        float baseline = inkCentredBaseline(text, size * fit, y);
+        TEXT.setTextAlign(Paint.Align.CENTER);
+        TEXT.setTextSize(size * fit);
+        TEXT.setColor(fg);
+        c.drawText(text, x - tail * fit * .5f, baseline, TEXT);
+        drawChargeMark(c, x + (width - mark * BOLT_ASPECT) * fit * .5f, y, mark * fit, indicator);
+    }
+
     /** Draw a frame using the exact scale already measured for its SystemUI host. */
     static void drawSizedState(Canvas canvas,int w,int h,TrioState s,TrioSettings cfg,
                                float scale,boolean clear) {
@@ -440,11 +578,16 @@ public final class TrioRenderer {
     /** AOD draws the normal charged outline without evaluating or scheduling a flow frame. */
     static void drawSizedState(Canvas canvas,int w,int h,TrioState s,TrioSettings cfg,
                                float scale,boolean clear,boolean allowChargeFlow) {
+        drawSizedState(canvas, w, h, s, cfg, scale, clear, allowChargeFlow, null);
+    }
+
+    static void drawSizedState(Canvas canvas, int w, int h, TrioState s, TrioSettings cfg,
+                               float scale, boolean clear, boolean animate, ChargeMotion motion) {
         if(w<=0 || h<=0 || s==null || cfg==null || scale<=0) return;
         drawInto(canvas,w,h,s.level,s.charging,s.quickCharging,s.powerSave,s.low,
                 s.wifiPresent?s.wifiLevel:-1,s.mobileLevel,s.slotLevels,s.mobileType,
                 s.foreground(),cfg,clear,s.wifiPresent,s.dataSlot,s.chargingPaused,
-                s.mobileService==DuoPolicy.Radio.REGISTERING,scale,s.chargingSpeed,s.wifiStandard,allowChargeFlow);
+                s.mobileService==DuoPolicy.Radio.REGISTERING,scale,s.chargingSpeed,s.wifiStandard,animate,motion);
     }
 
     /**
@@ -549,16 +692,16 @@ public final class TrioRenderer {
                                  float physicalScale, ChargeSpeed chargingSpeed, String wifiStandard) {
         drawInto(canvas,w,h,level,charging,quickCharging,powerSave,low,wifiLevel,mobileLevel,
                 slotLevels,mobileType,fg,cfg,clearWhenDone,wifiConnected,dataSlot,chargingPaused,
-                radioMuted,physicalScale,chargingSpeed,wifiStandard,true);
+                radioMuted,physicalScale,chargingSpeed,wifiStandard,true,null);
     }
 
-    private static void drawInto(Canvas canvas, int w, int h, int level, boolean charging,
-                                 boolean quickCharging, boolean powerSave, boolean low,
-                                 int wifiLevel, int mobileLevel, int[] slotLevels, String mobileType,
-                                 int fg, TrioSettings cfg, boolean clearWhenDone,
-                                 boolean wifiConnected, int dataSlot, boolean chargingPaused, boolean radioMuted,
-                                 float physicalScale, ChargeSpeed chargingSpeed, String wifiStandard,
-                                 boolean allowChargeFlow) {
+    static void drawInto(Canvas canvas, int w, int h, int level, boolean charging,
+                         boolean quickCharging, boolean powerSave, boolean low,
+                         int wifiLevel, int mobileLevel, int[] slotLevels, String mobileType,
+                         int fg, TrioSettings cfg, boolean clearWhenDone,
+                         boolean wifiConnected, int dataSlot, boolean chargingPaused, boolean radioMuted,
+                         float physicalScale, ChargeSpeed chargingSpeed, String wifiStandard,
+                         boolean allowChargeFlow, ChargeMotion motion) {
         if (w <= 0 || h <= 0 || cfg == null) {
             return;
         }
@@ -586,10 +729,22 @@ public final class TrioRenderer {
         // drawing lands on. Two copies of the fit - one to draw with and one to
         // hit-test with - is precisely how a hot spot drifts off the thing it
         // names. See designTransform.
+        int role = chargingPaused ? pausedColor(appearance, fg)
+                : roleColor(appearance, level, charging, powerSave, low, fg, chargingSpeed);
+        int boltColor = boltColor(appearance, chargingSpeed, fg, chargingPaused);
+        float charge = charging ? 1f : 0f;
+        if (motion != null) {
+            motion.update(appearance, charging, chargingSpeed, chargingPaused, allowChargeFlow,
+                    role, boltColor, System.nanoTime() / 1_000_000L);
+            charge = motion.amount;
+            role = motion.role;
+            boltColor = motion.bolt;
+        }
+        boolean outside = appearance.boltMode == Prefs.BOLT_OUTSIDE && (charging || charge > 0f);
         final float[] transform = new float[3];
         if (!(physicalScale>0
-                ? TrioSizing.transform(w,h,appearance,physicalScale,transform)
-                : designTransform(w,h,appearance,transform))) {
+                ? TrioSizing.transform(w,h,appearance,physicalScale,transform,outside)
+                : designTransform(w,h,appearance,transform,outside))) {
             return;
         }
         final float scale = transform[0];
@@ -612,9 +767,6 @@ public final class TrioRenderer {
             canvas.drawColor(0, PorterDuff.Mode.CLEAR);
         }
 
-        final int role = chargingPaused ? pausedColor(appearance, fg)
-                : roleColor(appearance, level, charging, powerSave, low, fg, chargingSpeed);
-        final int boltColor = boltColor(appearance, chargingSpeed, fg, chargingPaused);
         // Select both colors from the original status bar tint before replacing it.
         if (chargingPaused && appearance.pausedGrayAll) fg = role;
         final float flowPhase = allowChargeFlow && chargeFlowActive(cfg, level, charging, chargingPaused)
@@ -633,15 +785,23 @@ public final class TrioRenderer {
 
         if (capsule) {
             drawCapsuleLayout(canvas, level, charging, boltColor, wifiLevel, mobileLevel, shownType,
-                    slots, sims, role, fg, appearance, wifiConnected, dataSlot, radioMuted, flowPhase, wifiStandard);
+                    slots, sims, role, fg, appearance, wifiConnected, dataSlot, radioMuted, flowPhase, wifiStandard, charge);
         } else if (rect) {
             drawRectLayout(canvas, level, charging, boltColor, wifiLevel, mobileLevel,
                     DuoPolicy.automaticLevels(slots, dataSlot), sims, shownType, role, fg, appearance, radioMuted, wifiStandard);
         } else {
             drawRingLayout(canvas, level, charging, boltColor, wifiLevel, mobileLevel,
-                    slots, dataSlot, sims, shownType, role, fg, appearance, wifiConnected, radioMuted, flowPhase, wifiStandard);
+                    slots, dataSlot, sims, shownType, role, fg, appearance, wifiConnected, radioMuted, flowPhase, wifiStandard, charge);
         }
 
+        if (outside) {
+            float height = appearance.outsideHeight();
+            float edge = appearance.outsideStart();
+            float x = appearance.outsideEnd() - height * BOLT_ASPECT * .5f;
+            drawChargeMark(canvas, edge + (x - edge) * charge,
+                    (appearance.ring ? TrioGeometry.B_CY : boltY(appearance)) + appearance.batteryDy,
+                    height * charge, boltColor);
+        }
         canvas.restoreToCount(save);
     }
 
@@ -657,25 +817,32 @@ public final class TrioRenderer {
     private static void drawRingLayout(Canvas canvas, int level, boolean charging,
                                        int boltColor, int wifiLevel, int mobileLevel,
                                        int[] slotLevels, int dataSlot, int sims, String mobileType, int role,
-                                       int fg, TrioAppearance a, boolean wifiConnected, boolean radioMuted, float flowPhase, String wifiStandard) {
+                                       int fg, TrioAppearance a, boolean wifiConnected, boolean radioMuted, float flowPhase, String wifiStandard, float charge) {
         final TrioAppearance.Ring r = a.ring(level, charging, wifiLevel, mobileType, sims,
                 wifiConnected);
         drawFreeRing(canvas, level, boltColor, wifiLevel, mobileLevel,
-                slotLevels, dataSlot, mobileType, role, fg, a, r, radioMuted, flowPhase, wifiStandard);
+                slotLevels, dataSlot, mobileType, role, fg, a, r, radioMuted, flowPhase, wifiStandard, charge);
     }
 
     /** Explicit slots share the editor's thirds and fit ink on BOTH axes. */
     private static void drawFreeRing(Canvas c, int level, int boltColor, int wifiLevel,
                                      int mobileLevel, int[] levels, int dataSlot, String type, int role, int fg,
-                                     TrioAppearance a, TrioAppearance.Ring r, boolean radioMuted, float flowPhase, String wifiStandard) {
+                                     TrioAppearance a, TrioAppearance.Ring r, boolean radioMuted, float flowPhase, String wifiStandard, float charge) {
         final float topOpening = ringOpeningDegrees(a,r,0,level,type);
         final float bottomOpening = ringOpeningDegrees(a,r,2,level,type);
         final float sweep = 360f-bottomOpening;
         final float gapStart = topOpening<=0f?0f:0.5f-topOpening/(2f*sweep);
         final float gapEnd = topOpening<=0f?0f:0.5f+topOpening/(2f*sweep);
+        boolean inline = a.boltMode == Prefs.BOLT_INLINE && r.valueInCentre;
+        float mark = a.boltMode == Prefs.BOLT_CONTOUR || (a.boltMode == Prefs.BOLT_INLINE && !inline)
+                ? contourHeight(a, charge) : 0f;
+        float cut = contourCut(a, mark, charge, a.ringStroke);
+        // Only cache the final flow silhouette. The cut changes on each entry frame.
+        if (cut > 0f && charge < 1f) flowPhase = -1f;
         final int batterySave=c.save();c.translate(a.batteryDx,a.batteryDy);
-        drawBattery(c,flowPhase>=0?0:level,role,fg,a,gapStart,gapEnd,sweep,270f-sweep/2f);
-        drawChargeFlow(c,level,role,a,flowPhase,gapStart,gapEnd,sweep,270f-sweep/2f);
+        drawBattery(c,flowPhase>=0?0:level,role,fg,a,gapStart,gapEnd,sweep,270f-sweep/2f,true,cut);
+        ChargeFlowRenderer.draw(c,level,role,a,flowPhase,gapStart,gapEnd,sweep,270f-sweep/2f,cut);
+        float inset = contour(c, a, mark, charge, a.ringStroke, boltColor);
         c.restoreToCount(batterySave);
         for (int z = 0; z < 3; z++) {
             final int part = r.parts[z];
@@ -689,6 +856,13 @@ public final class TrioRenderer {
                     : z == 1 ? TrioGeometry.DOT_BOX_CENTRE : TrioGeometry.DOT_BOX_BOTTOM;
             final int save = c.save();
             c.translate(cx+a.horizontalOffset(part), cy+a.verticalOffset(part));
+            if (z == Prefs.ZONE_CENTRE && inset > 0f) {
+                // Reserve the right edge for the mark while keeping the body centred in what remains.
+                float span = 2f * TrioGeometry.B_R - a.ringStroke;
+                float fit = Math.max(.1f, (span - inset) / span);
+                c.translate(-inset * .5f, 0f);
+                c.scale(fit, fit);
+            }
             if (part == Prefs.PART_WIFI) {
                 // The reference bounds include the default stroke. Extra thickness
                 // must count before scaling, otherwise the arcs escape their slot.
@@ -795,6 +969,16 @@ public final class TrioRenderer {
                     final float slotCentre = a.splitMode==1
                             ? alignedY(a,z,textInkHeight(text,fitted)/2)-cy
                             : TrioGeometry.zoneTextCy(z,a.ringStroke)-cy;
+                    if (inline && charge > 0f && z == Prefs.ZONE_CENTRE && part == Prefs.PART_VALUE) {
+                        float ink = textInkHeight(text, fitted);
+                        float groupHeight = Math.max(ink, ink * .85f * a.boltScaleFactor() * charge);
+                        float heightLimit = TrioGeometry.zoneTextRoomH(z, r.parts);
+                        float room = TrioGeometry.zoneTextRoomW(z, a.ringStroke, Math.min(heightLimit, groupHeight));
+                        drawChargeGroup(c, text, fitted, 0f, slotCentre, room,
+                                heightLimit, SlotAlign.CENTRE, fg, boltColor, a, charge);
+                        c.restoreToCount(save);
+                        continue;
+                    }
                     final float baseline = inkCentredBaseline(text, fitted, slotCentre);
                     if (part == Prefs.PART_TYPE) drawType(c, text, 0f, baseline, fitted, fg, a);
                     else {
@@ -1095,7 +1279,7 @@ public final class TrioRenderer {
     private static void drawCapsuleLayout(Canvas canvas, int level, boolean charging,
                                           int boltColor, int wifiLevel, int mobileLevel, String mobileType,
                                           int[] slotLevels, int sims, int role, int fg,
-                                          TrioAppearance a, boolean wifiConnected, int dataSlot, boolean radioMuted, float flowPhase, String wifiStandard) {
+                                          TrioAppearance a, boolean wifiConnected, int dataSlot, boolean radioMuted, float flowPhase, String wifiStandard, float charge) {
         final float stroke = a.ringStroke * TrioGeometry.CAP_STROKE_RATIO;
         final TrioAppearance.Capsule cap =
                 a.capsule(level, charging, wifiLevel, mobileType, sims, wifiConnected);
@@ -1113,46 +1297,56 @@ public final class TrioRenderer {
         final float topReach = openingReach(cap, TrioZones.Zone.TOP, stroke, level, mobileType, a, wifiStandard);
         final float bottomReach =
                 openingReach(cap, TrioZones.Zone.BOTTOM, stroke, level, mobileType, a, wifiStandard);
+        boolean inline = a.boltMode == Prefs.BOLT_INLINE
+                && (cap.parts[TrioZones.Zone.LEFT.ordinal()] == Prefs.PART_VALUE
+                    || cap.parts[Prefs.ZONE_CENTRE] == Prefs.PART_VALUE
+                    || cap.parts[Prefs.ZONE_CAPSULE_MIDDLE] == Prefs.PART_VALUE);
+        float mark = a.boltMode == Prefs.BOLT_CONTOUR || (a.boltMode == Prefs.BOLT_INLINE && !inline)
+                ? contourHeight(a, charge) : 0f;
+        float cut = contourCut(a, mark, charge, stroke);
+        if (cut > 0f && charge < 1f) flowPhase = -1f;
         final int batterySave=canvas.save();canvas.translate(a.batteryDx,a.batteryDy);
-        buildCapsuleOutline(CAPSULE, topReach, bottomReach, 100);
+        buildCapsuleOutline(CAPSULE, topReach, bottomReach, 100, cut);
         STROKE.setColor(withAlpha(fg, a.trackAlpha));
         canvas.drawPath(CAPSULE, STROKE);
 
         if (level > 0 && flowPhase < 0) {
             STROKE.setColor(role);
-            if (level < 100) buildCapsuleOutline(CAPSULE, topReach, bottomReach, level);
+            if (level < 100) buildCapsuleOutline(CAPSULE, topReach, bottomReach, level, cut);
             canvas.drawPath(CAPSULE, STROKE);
         }
 
-        drawChargeFlow(canvas,level,role,a,flowPhase,topReach,bottomReach,0,0);
+        ChargeFlowRenderer.draw(canvas,level,role,a,flowPhase,topReach,bottomReach,0,0,cut);
+        float inset = Math.max(0f, contour(canvas, a, mark, charge, stroke, boltColor)
+                - TrioGeometry.capTextInset());
         canvas.restoreToCount(batterySave);
         if (cap.dots && !radioMuted) {
             drawCapsuleDots(canvas, mobileLevel, slotLevels, cap.dual, stroke, fg, a, cap, dataSlot);
         }
 
-        // The left column is a BODY slot - the interior's own height budget, which is -1 in
-        // openingRoom's sense - but its contents are the user's choice, so it is dispatched
-        // like a cell rather than drawn unconditionally. The clock is still the default, so
-        // an install that never opened this setting draws exactly what it used to (issues
-        // 44 and 47: the column used to be reserved for the time).
-
-
-        // Three bands, the same three the ring has: the two openings and the interior.
-        // The interior's two cells divide its width by what they actually draw, so a size the
-        // user asks for is not capped by width reserved for a string that is not on screen.
         drawCapsuleCell(canvas, stroke, TrioZones.Zone.TOP, cap, level, boltColor,
-                wifiLevel, mobileType, fg, a, wifiStandard);
-        if (a.capsuleColumns == 2 && !a.capsuleCentered)
-            drawCapsuleCell(canvas, stroke, TrioZones.Zone.CENTRE, cap, level, boltColor,
-                    wifiLevel, mobileType, fg, a, wifiStandard);
+                wifiLevel, mobileType, fg, a, wifiStandard, 0f);
         drawCapsuleCell(canvas, stroke, TrioZones.Zone.BOTTOM, cap, level, boltColor,
-                wifiLevel, mobileType, fg, a, wifiStandard);
+                wifiLevel, mobileType, fg, a, wifiStandard, 0f);
 
+        // Only the body needs to clear the side mark. Keep the opening rows fixed.
+        int bodySave = canvas.save();
+        if (inset > 0f) {
+            float span = TrioGeometry.capTextRight(stroke) - TrioGeometry.capTextLeft(stroke);
+            float fit = Math.max(.1f, (span - inset) / span);
+            canvas.translate(TrioGeometry.capTextLeft(stroke), TrioGeometry.capInteriorCy(stroke));
+            canvas.scale(fit, fit);
+            canvas.translate(-TrioGeometry.capTextLeft(stroke), -TrioGeometry.capInteriorCy(stroke));
+        }
+        float inlineAmount = inline ? charge : 0f;
         if (a.capsuleColumns == 3 || a.capsuleCentered) {
             drawCapsuleColumns(canvas, stroke, cap, level, boltColor, wifiLevel,
-                    mobileType, slotLevels, fg, a, wifiStandard, radioMuted);
+                    mobileType, slotLevels, fg, a, wifiStandard, radioMuted, inlineAmount);
+            canvas.restoreToCount(bodySave);
             return;
         }
+        drawCapsuleCell(canvas, stroke, TrioZones.Zone.CENTRE, cap, level, boltColor,
+                wifiLevel, mobileType, fg, a, wifiStandard, inlineAmount);
         if (!radioMuted && cap.dotParts[TrioZones.Zone.CENTRE.ordinal()] == Prefs.PART_SIM_PAIR) {
             drawPair(canvas, slotLevels, TrioGeometry.capPairCx(stroke,a) + a.capsuleRightDx,
                     TrioGeometry.capInteriorCy(stroke) + a.capsuleRightDy,
@@ -1163,7 +1357,8 @@ public final class TrioRenderer {
         // both hold a reading now, and painting the column last is what keeps a wide
         // piece (the arcs) from being covered by the interior's own ink.
         drawCapsuleLeft(canvas, stroke, cap, level, boltColor, wifiLevel, mobileLevel,
-                slotLevels, mobileType, fg, a, wifiStandard);
+                slotLevels, mobileType, fg, a, wifiStandard, inlineAmount);
+        canvas.restoreToCount(bodySave);
     }
 
     // Use the resolved body slots, so a lone reading recentres when its neighbour
@@ -1190,7 +1385,7 @@ public final class TrioRenderer {
 
     private static void drawCapsuleColumns(Canvas c, float stroke, TrioAppearance.Capsule cap,
             int level, int boltColor, int wifiLevel, String type, int[] slotLevels, int fg,
-            TrioAppearance a, String standard, boolean radioMuted) {
+            TrioAppearance a, String standard, boolean radioMuted, float inlineAmount) {
         int columns = bodyColumns(a, cap);
         float width = cellWidth(stroke, columns);
         for (int column = 0; column < 3; column++) {
@@ -1213,7 +1408,7 @@ public final class TrioRenderer {
                 case Prefs.PART_CLOCK:
                     drawCapsuleTime(c, stroke, fg, a, cx, cy, -1, SlotAlign.CENTRE, width);break;
                 case Prefs.PART_VALUE:
-                    drawCapsuleValue(c, stroke, level, fg, a, cx, cy, -1, SlotAlign.CENTRE, width);break;
+                    drawCapsuleValue(c, stroke, level, fg, a, cx, cy, -1, SlotAlign.CENTRE, width, boltColor, inlineAmount);break;
                 case Prefs.PART_MEMORY:
                     drawCapsuleMemory(c, stroke, fg, a, cx, cy, -1, SlotAlign.CENTRE, width);break;
                 case Prefs.PART_TYPE:
@@ -1241,7 +1436,7 @@ public final class TrioRenderer {
     private static void drawCapsuleLeft(Canvas c, float stroke, TrioAppearance.Capsule cap,
                                        int level, int boltColor, int wifiLevel,
                                        int mobileLevel, int[] slotLevels, String type,
-                                       int fg, TrioAppearance a, String wifiStandard) {
+                                       int fg, TrioAppearance a, String wifiStandard, float inlineAmount) {
         // From the layout's LEFT cell, the same place the three bands read theirs:
         // the left column is a cell of the capsule now, not a setting beside it.
         final int part = cap.parts[TrioZones.Zone.LEFT.ordinal()];
@@ -1272,7 +1467,7 @@ public final class TrioRenderer {
         // whose y come from the outline geometry. A row here would need its own baseline.
         // LEFT on every branch: this cell reads from its inner edge, nudge or no nudge.
         final float leftWidth = Math.min(capsuleLeftWidth(cap,stroke,a),
-                capsuleSecondsWidth(cap, stroke, level, type, a, true));
+                capsuleBodyWidth(cap, stroke, level, type, a, true, inlineAmount));
         switch (part) {
             case Prefs.PART_CLOCK:
                 drawCapsuleTime(c, stroke, fg, a, cx, cy, -1f, SlotAlign.LEFT, leftWidth);
@@ -1281,7 +1476,7 @@ public final class TrioRenderer {
                 drawCapsuleMemory(c, stroke, fg, a, cx, cy, -1f, SlotAlign.LEFT, leftWidth);
                 break;
             case Prefs.PART_VALUE:
-                drawCapsuleValue(c, stroke, level, fg, a, cx, cy, -1f, SlotAlign.LEFT, leftWidth);
+                drawCapsuleValue(c, stroke, level, fg, a, cx, cy, -1f, SlotAlign.LEFT, leftWidth, boltColor, inlineAmount);
                 break;
             case Prefs.PART_TYPE:
                 drawCapsuleType(c, stroke, type, fg, a, cx, cy, -1f,
@@ -1312,7 +1507,7 @@ public final class TrioRenderer {
     private static void drawCapsuleCell(Canvas c, float stroke, TrioZones.Zone band,
                                         TrioAppearance.Capsule cap, int level,
                                         int boltColor, int wifiLevel, String type,
-                                        int fg, TrioAppearance a, String wifiStandard) {
+                                        int fg, TrioAppearance a, String wifiStandard, float inlineAmount) {
         // A cell that draws nothing. The LEFT cell is deliberately not routed here:
         // it has its own centre and its own dispatcher, because it is the one cell
         // whose x is not the bands' shared centre.
@@ -1353,7 +1548,7 @@ public final class TrioRenderer {
                 break;
         }
         float textWidth = opening ? capsuleSlotWidth(band, openingRoom(band, stroke), stroke, false)
-                : capsuleSecondsWidth(cap, stroke, level, type, a, false);
+                : capsuleBodyWidth(cap, stroke, level, type, a, false, inlineAmount);
         switch (part) {
             case Prefs.PART_BOLT:
                 drawCapsuleBolt(c, stroke, boltColor, a, cx, cy);
@@ -1365,7 +1560,7 @@ public final class TrioRenderer {
             // sit against. The right cell of the BODY is the one that leans right.
             case Prefs.PART_VALUE:
                 drawCapsuleValue(c, stroke, level, fg, a, cx, cy, openingRoom(band, stroke),
-                        opening ? SlotAlign.CENTRE : SlotAlign.RIGHT, textWidth);
+                        opening ? SlotAlign.CENTRE : SlotAlign.RIGHT, textWidth, boltColor, inlineAmount);
                 break;
             case Prefs.PART_TYPE:
                 drawCapsuleType(c, stroke, type, fg, a, cx, cy, openingRoom(band, stroke),
@@ -1466,19 +1661,23 @@ public final class TrioRenderer {
 
     /** Each mirrored side accounts for half the charge, from bottom left to bottom right. */
     private static void buildCapsuleOutline(Path path, float topReach, float bottomReach, int level) {
+        buildCapsuleOutline(path, topReach, bottomReach, level, 0f);
+    }
+
+    private static void buildCapsuleOutline(Path path, float topReach, float bottomReach, int level, float cut) {
         path.reset();
         if (level <= 0) return;
 
         CAP_SIDE.set(true, topReach, bottomReach);
-        appendCapsuleSide(path, CAP_SIDE, Math.min(level, 50) / 50f);
+        appendCapsuleSide(path, CAP_SIDE, Math.min(level, 50) / 50f, 0f);
         if (level > 50) {
             CAP_SIDE.set(false, topReach, bottomReach);
-            appendCapsuleSide(path, CAP_SIDE, (Math.min(level, 100) - 50) / 50f);
+            appendCapsuleSide(path, CAP_SIDE, (Math.min(level, 100) - 50) / 50f, cut);
         }
     }
 
     /** Append one continuous contour so only its exposed ends receive the stroke's round cap. */
-    private static void appendCapsuleSide(Path path, TrioGeometry.CapsuleSide side, float fraction) {
+    private static void appendCapsuleSide(Path path, TrioGeometry.CapsuleSide side, float fraction, float cut) {
         final float radius = TrioGeometry.CAP_RADIUS;
         final float arcLength = (float) Math.toRadians(side.sweep) * radius;
         final float distance = fraction * (side.entry + arcLength + side.exit);
@@ -1491,7 +1690,20 @@ public final class TrioRenderer {
         ARC.set(side.tangent - radius, TrioGeometry.CAP_TOP,
                 side.tangent + radius, TrioGeometry.CAP_BOTTOM);
         float along = distance - side.entry;
-        path.arcTo(ARC, side.startAngle, side.sweep * Math.min(1f, along / arcLength), side.entry == 0f);
+        float sweep = side.sweep * Math.min(1f, along / arcLength);
+        if (cut <= 0f) {
+            path.arcTo(ARC, side.startAngle, sweep, side.entry == 0f);
+        } else {
+            // Skip only the part crossing the mark. The fill endpoint stays at its original level.
+            float angle = cutAngle(cut, radius);
+            float end = side.startAngle + sweep;
+            float upper = Math.min(end, 360f - angle);
+            if (upper > side.startAngle)
+                path.arcTo(ARC, side.startAngle, upper - side.startAngle, side.entry == 0f);
+            float lower = Math.max(side.startAngle, 360f + angle);
+            if (end > lower) path.arcTo(ARC, lower, end - lower, true);
+            else if (along > arcLength && side.exit > 0f) path.moveTo(side.tangent, side.endY);
+        }
         if (along > arcLength && side.exit > 0f) {
             float run = fraction == 1f ? side.exit : along - arcLength;
             path.lineTo(side.tangent + direction * run, side.endY);
@@ -1555,16 +1767,24 @@ public final class TrioRenderer {
     }
 
     /** Extra clock digits share only overflowing width; anchors and the user's size ratio stay fixed. */
-    private static float capsuleSecondsWidth(TrioAppearance.Capsule cap, float stroke,
-            int level, String type, TrioAppearance a, boolean left) {
+    private static float capsuleBodyWidth(TrioAppearance.Capsule cap, float stroke,
+            int level, String type, TrioAppearance a, boolean left, float inlineAmount) {
         int lp = cap.parts[TrioZones.Zone.LEFT.ordinal()];
         int rp = cap.parts[TrioZones.Zone.CENTRE.ordinal()];
-        if (!a.clockSeconds || a.capsuleColumns != 2
-                || lp != Prefs.PART_CLOCK && rp != Prefs.PART_CLOCK
+        boolean seconds = a.clockSeconds && (lp == Prefs.PART_CLOCK || rp == Prefs.PART_CLOCK);
+        if ((!seconds && inlineAmount <= 0f) || a.capsuleColumns != 2
                 || lp == Prefs.PART_NONE || rp == Prefs.PART_NONE)
             return Float.POSITIVE_INFINITY;
         float lw = capsuleReadingWidth(lp, stroke, level, type, a, true);
         float rw = capsuleReadingWidth(rp, stroke, level, type, a, false);
+        if (inlineAmount > 0f) {
+            applyWeight(a.valueWeight);
+            float size = Math.min(a.valueSize * TrioGeometry.CAP_TEXT_SCALE, effectiveHeightLimit(-1, stroke));
+            float added = (textInkHeight(String.valueOf(level), size) * .85f * a.boltScaleFactor()
+                    * BOLT_ASPECT + a.boltGap) * inlineAmount;
+            if (lp == Prefs.PART_VALUE) lw += added;
+            if (rp == Prefs.PART_VALUE) rw += added;
+        }
         float room = TrioGeometry.capReadingTrackWidth(stroke);
         if (lw + rw <= room) return Float.POSITIVE_INFINITY;
         boolean leftIcon = lp == Prefs.PART_WIFI || lp == Prefs.PART_BOLT;
@@ -1636,13 +1856,8 @@ public final class TrioRenderer {
     /** The battery percentage, when a capsule cell carries it. */
     private static void drawCapsuleValue(Canvas c, float stroke, int level, int fg,
                                          TrioAppearance a, float cx, float cy,
-                                         float heightHint, SlotAlign align) {
-        drawCapsuleValue(c,stroke,level,fg,a,cx,cy,heightHint,align,Float.POSITIVE_INFINITY);
-    }
-
-    private static void drawCapsuleValue(Canvas c, float stroke, int level, int fg,
-                                         TrioAppearance a, float cx, float cy,
-                                         float heightHint, SlotAlign align, float widthLimit) {
+                                         float heightHint, SlotAlign align, float widthLimit,
+                                         int boltColor, float inlineAmount) {
         final int offsetSave=c.save();c.translate(a.valueDx,a.valueDy);
         try {
         final String text = String.valueOf(level);
@@ -1650,6 +1865,12 @@ public final class TrioRenderer {
         final float size = capsuleTextSize(text, a.valueSize, stroke,
                 Math.min(widthLimit,capsuleSlotWidth(TrioZones.Zone.CENTRE, heightHint, stroke, false)),
                 100, effectiveHeightLimit(heightHint, stroke));
+        if (inlineAmount > 0f) {
+            drawChargeGroup(c, text, size, cx, cy, Math.min(widthLimit, TrioGeometry.capReadingTrackWidth(stroke)),
+                    TrioGeometry.capInteriorHeight(stroke) * TrioGeometry.CAP_TEXT_HEIGHT_RATIO,
+                    align, fg, boltColor, a, inlineAmount);
+            return;
+        }
         TEXT.setTextSize(size);
         TEXT.setColor(fg);
         alignFor(align);
@@ -2081,17 +2302,21 @@ public final class TrioRenderer {
     /** Paint the entire charged run from one continuous arc-length colour field. */
     static void drawChargeFlow(Canvas c,int level,int role,TrioAppearance a,float phase,
                                float p0,float p1,float sweep,float start) {
-        ChargeFlowRenderer.draw(c,level,role,a,phase,p0,p1,sweep,start);
+        ChargeFlowRenderer.draw(c,level,role,a,phase,p0,p1,sweep,start,0f);
     }
 
     /** The exact static charged silhouette is also the animated fill's coverage mask. */
     static void drawChargeFlowMask(Canvas c,int level,TrioAppearance a,float p0,float p1,float sweep,float start) {
+        drawChargeFlowMask(c, level, a, p0, p1, sweep, start, 0f);
+    }
+
+    static void drawChargeFlowMask(Canvas c,int level,TrioAppearance a,float p0,float p1,float sweep,float start,float cut) {
         STROKE.setStyle(Paint.Style.STROKE);STROKE.setStrokeCap(Paint.Cap.ROUND);
         if(a.capsule) {
             STROKE.setStrokeWidth(a.ringStroke*TrioGeometry.CAP_STROKE_RATIO);STROKE.setColor(Color.WHITE);
-            buildCapsuleOutline(CAPSULE, p0, p1, level);
+            buildCapsuleOutline(CAPSULE, p0, p1, level, cut);
             c.drawPath(CAPSULE, STROKE);
-        } else drawBattery(c,level,Color.WHITE,0,a,p0,p1,sweep,start,false);
+        } else drawBattery(c,level,Color.WHITE,0,a,p0,p1,sweep,start,false,cut);
     }
 
     // ----------------------------------------------------------------- battery
@@ -2099,34 +2324,34 @@ public final class TrioRenderer {
     private static void drawBattery(Canvas c, int level, int role, int fg,
                                     TrioAppearance a, float gapStart, float gapEnd,
                                     float sweep, float start) {
-        drawBattery(c,level,role,fg,a,gapStart,gapEnd,sweep,start,true);
+        drawBattery(c,level,role,fg,a,gapStart,gapEnd,sweep,start,true,0f);
     }
 
     /** Masks omit the track: withAlpha replaces even a transparent input's alpha. */
     private static void drawBattery(Canvas c, int level, int role, int fg,
                                     TrioAppearance a, float gapStart, float gapEnd,
-                                    float sweep, float start, boolean includeTrack) {
+                                    float sweep, float start, boolean includeTrack, float cut) {
         STROKE.setStrokeWidth(a.ringStroke);
         if (a.ring && a.splitMode == 1) {
             STROKE.setStrokeCap(a.splitCap == 1 ? Paint.Cap.ROUND : Paint.Cap.BUTT);
             TrioGeometry.SplitRing shape = TrioGeometry.splitRing(a);
             if (includeTrack) {
                 STROKE.setColor(withAlpha(fg, a.trackAlpha));
-                splitBattery(c, shape, 1f);
+                splitBattery(c, shape, 1f, cut);
             }
-            if (level > 0) { STROKE.setColor(role); splitBattery(c, shape, Math.min(1,level/100f)); }
+            if (level > 0) { STROKE.setColor(role); splitBattery(c, shape, Math.min(1,level/100f), cut); }
             STROKE.setStrokeCap(Paint.Cap.ROUND);
             return;
         }
 
         if (includeTrack) {
             STROKE.setColor(withAlpha(fg, a.trackAlpha));
-            batteryRing(c, 0f, 1f, gapStart, gapEnd, sweep, start);
+            batteryRing(c, 0f, 1f, gapStart, gapEnd, sweep, start, cut);
         }
 
         if (level > 0) {
             STROKE.setColor(role);
-            batteryRing(c, 0f, Math.min(1f, level / 100f), gapStart, gapEnd, sweep, start);
+            batteryRing(c, 0f, Math.min(1f, level / 100f), gapStart, gapEnd, sweep, start, cut);
         }
     }
 
@@ -2145,7 +2370,7 @@ public final class TrioRenderer {
      * {@link TrioGeometry}, because the arc's angular span depends on whether anything
      * occupies the bottom of the ring this frame - see {@code bottomOpen}.
      */
-    private static void splitBattery(Canvas c, TrioGeometry.SplitRing shape, float progress) {
+    private static void splitBattery(Canvas c, TrioGeometry.SplitRing shape, float progress, float cut) {
         float target=shape.length*progress;
         for(int side=0;side<2;side++) {
             int first=side*(TrioGeometry.SplitRing.STEPS+1);
@@ -2160,20 +2385,33 @@ public final class TrioRenderer {
                 }
             }
             TrioGeometry.EllipseSide ellipse=shape.sides[side];
-            if(ellipse.rx==0) {
-                Path line=new Path();line.moveTo(ellipse.x(0),ellipse.y(0));
-                line.lineTo(ellipse.x(t),ellipse.y(t));c.drawPath(line,STROKE);
-            } else {
-                ARC.set(ellipse.cx-ellipse.rx,ellipse.cy-ellipse.ry,
-                        ellipse.cx+ellipse.rx,ellipse.cy+ellipse.ry);
-                c.drawArc(ARC,(float)Math.toDegrees(ellipse.start),
-                        (float)Math.toDegrees(ellipse.sweep*t),false,STROKE);
-            }
+            if (side == 1 && cut > 0f) {
+                float angle = (float) Math.toRadians(cutAngle(cut, ellipse.ry));
+                float upper = (-angle - ellipse.start) / ellipse.sweep;
+                float lower = (angle - ellipse.start) / ellipse.sweep;
+                splitSegment(c, ellipse, 0f, Math.min(t, upper));
+                splitSegment(c, ellipse, Math.max(0f, lower), t);
+            } else splitSegment(c, ellipse, 0f, t);
+        }
+    }
+
+    private static void splitSegment(Canvas c, TrioGeometry.EllipseSide ellipse, float from, float to) {
+        if (to <= from) return;
+        if (ellipse.rx == 0f) {
+            Path line = new Path();
+            line.moveTo(ellipse.x(from), ellipse.y(from));
+            line.lineTo(ellipse.x(to), ellipse.y(to));
+            c.drawPath(line, STROKE);
+        } else {
+            ARC.set(ellipse.cx - ellipse.rx, ellipse.cy - ellipse.ry,
+                    ellipse.cx + ellipse.rx, ellipse.cy + ellipse.ry);
+            c.drawArc(ARC, (float) Math.toDegrees(ellipse.start + ellipse.sweep * from),
+                    (float) Math.toDegrees(ellipse.sweep * (to - from)), false, STROKE);
         }
     }
 
     private static void batteryRing(Canvas c, float from, float to, float gapStart, float gapEnd,
-                                    float sweep, float start) {
+                                    float sweep, float start, float cut) {
         from = clamp01(from);
         to = clamp01(to);
         if (to <= from) {
@@ -2192,19 +2430,29 @@ public final class TrioRenderer {
         final float firstEnd = Math.min(visibleTo, mouthStart);
         if (firstEnd > visibleFrom) {
             arcByProgress(c, visibleFrom, firstEnd, TrioGeometry.B_CX, TrioGeometry.B_CY,
-                    TrioGeometry.B_R, sweep, start);
+                    TrioGeometry.B_R, sweep, start, cut);
         }
         // Second segment: visible progress (mouthStart, drawn] is path (mouthEnd, 1].
         final float secondFrom = Math.max(visibleFrom, mouthStart);
         if (visibleTo > secondFrom) {
             arcByProgress(c, mouthEnd + secondFrom - mouthStart, mouthEnd + visibleTo - mouthStart,
-                    TrioGeometry.B_CX, TrioGeometry.B_CY, TrioGeometry.B_R, sweep, start);
+                    TrioGeometry.B_CX, TrioGeometry.B_CY, TrioGeometry.B_R, sweep, start, cut);
         }
     }
 
     private static void arcByProgress(Canvas c, float from, float to, float cx, float cy, float r,
-                                      float sweep, float start) {
-        arc(c, cx, cy, r, start + from * sweep, (to - from) * sweep);
+                                      float sweep, float start, float cut) {
+        float first = start + from * sweep;
+        if (cut <= 0f) {
+            arc(c, cx, cy, r, first, (to - from) * sweep);
+            return;
+        }
+        float last = start + to * sweep;
+        float angle = cutAngle(cut, r);
+        float upper = Math.min(last, 360f - angle);
+        if (upper > first) arc(c, cx, cy, r, first, upper - first);
+        float lower = Math.max(first, 360f + angle);
+        if (last > lower) arc(c, cx, cy, r, lower, last - lower);
     }
 
     private static void arc(Canvas c, float cx, float cy, float r, float startDeg, float sweepDeg) {
@@ -2999,12 +3247,16 @@ public final class TrioRenderer {
      *         alone so a caller cannot accidentally use a stale transform
      */
     static boolean designTransform(int w, int h, TrioAppearance appearance, float[] out) {
+        return designTransform(w, h, appearance, out, false);
+    }
+
+    static boolean designTransform(int w, int h, TrioAppearance appearance, float[] out, boolean outside) {
         if (w <= 0 || h <= 0 || appearance == null || out == null || out.length < 3) {
             return false;
         }
-        TrioSizing.Bounds bounds=TrioSizing.bounds(appearance);
+        TrioSizing.Bounds bounds=TrioSizing.bounds(appearance, outside);
         float scale=inkScale(w,h,bounds.width,bounds.height)*Math.min(1f,appearance.glyphFit());
-        return TrioSizing.transform(w,h,appearance,scale,out);
+        return TrioSizing.transform(w,h,appearance,scale,out,outside);
     }
 
     /**

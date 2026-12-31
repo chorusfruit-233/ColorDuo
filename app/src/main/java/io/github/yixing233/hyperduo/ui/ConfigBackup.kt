@@ -36,8 +36,16 @@ internal data class ConfigBackup(
     // Each schema must contain exactly its own keys. Migrate both styles independently.
     internal fun upgraded(profile: Map<String, JsonPrimitive>): Map<String, JsonPrimitive> {
         if (version == VERSION) return profile
-        require(version in 1 until VERSION && Prefs.KEY_TYPE_ON_SIGNAL !in profile)
-        val migrated = profile + (Prefs.KEY_TYPE_ON_SIGNAL to JsonPrimitive(Prefs.DEF_TYPE_ON_SIGNAL))
+        require(version in 1 until VERSION)
+        val bolt = mapOf(
+            Prefs.KEY_BOLT_MODE to JsonPrimitive(Prefs.BOLT_FOLLOW),
+            Prefs.KEY_BOLT_GAP to JsonPrimitive(Prefs.DEF_BOLT_GAP),
+            Prefs.KEY_BOLT_ANIMATION to JsonPrimitive(Prefs.DEF_BOLT_ANIMATION),
+        )
+        require(bolt.keys.none { it in profile })
+        if (version == 4) return profile + bolt
+        require(Prefs.KEY_TYPE_ON_SIGNAL !in profile)
+        val migrated = profile + bolt + (Prefs.KEY_TYPE_ON_SIGNAL to JsonPrimitive(Prefs.DEF_TYPE_ON_SIGNAL))
         if (version == 3) return migrated
         val oldSwitch = profile["protocol_first"]
         require(oldSwitch == JsonPrimitive(true) || oldSwitch == JsonPrimitive(false))
@@ -55,7 +63,7 @@ internal data class ConfigBackup(
 
     companion object {
         private const val FORMAT = "ColorDuo"
-        private const val VERSION = 4
+        private const val VERSION = 5
         private const val LIMIT = 128 * 1024
 
         fun capture(active: Int, ring: TrioSettings, capsule: TrioSettings) =

@@ -1099,6 +1099,13 @@ public final class Prefs {
      * <p>Only the in-glyph bolt: the out-of-ring readings have their own sizes.
      */
     public static final String KEY_BOLT_SCALE = "bolt_scale";
+    /** FOLLOW retains the existing hidden, native or prioritized slot choice. */
+    public static final int BOLT_FOLLOW = 0, BOLT_OUTSIDE = 1, BOLT_CONTOUR = 2, BOLT_INLINE = 3;
+    public static final int MIN_BOLT_GAP = 0, MAX_BOLT_GAP = 8, DEF_BOLT_GAP = 3;
+    public static final boolean DEF_BOLT_ANIMATION = true;
+    public static final String KEY_BOLT_MODE = "bolt_mode";
+    public static final String KEY_BOLT_GAP = "bolt_gap";
+    public static final String KEY_BOLT_ANIMATION = "bolt_animation";
     /**
      * Size of the Wi-Fi arcs, as a percentage of the size the arrangement fits them to.
      *

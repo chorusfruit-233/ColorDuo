@@ -1153,7 +1153,8 @@ final class ColorOsHooks {
             boolean previous=moduleWriting;
             moduleWriting=true;
             try {
-                TrioSizing.Metrics dimensions = sizing.measure(meter,image,appearance);
+                TrioSizing.Metrics dimensions = sizing.measure(meter, image, appearance,
+                        state.charging || state.chargingPaused || glyph.motion.amount > 0f);
 
                 ownedScale = dimensions.scale;
                 if (TrioConfig.debugLog()) {
@@ -1246,6 +1247,7 @@ final class ColorOsHooks {
 
         void restore() {
             lastPaint=null;
+            glyph.motion.reset();
             restoreBattery();
             releaseSlots();
         }
@@ -1550,6 +1552,7 @@ final class ColorOsHooks {
     private static final class Glyph extends Drawable {
         final Host host;
         final Paint layerPaint = new Paint();
+        final TrioRenderer.ChargeMotion motion = new TrioRenderer.ChargeMotion();
         Glyph(Host host) { this.host = host; }
 
         @Override public void draw(Canvas canvas) {
@@ -1564,10 +1567,14 @@ final class ColorOsHooks {
                         getBounds().right, getBounds().bottom, layerPaint);
                 canvas.translate(getBounds().left, getBounds().top);
                 canvas.clipRect(0, 0, getBounds().width(), getBounds().height());
+                boolean occupied = motion.amount > 0f;
                 TrioRenderer.drawSizedState(canvas, getBounds().width(), getBounds().height(),
-                        host.state, TrioConfig.get(), host.ownedScale, true, animate);
-                if (animate && TrioRenderer.chargeFlowActive(TrioConfig.get(), host.state.level,
-                        host.state.charging, host.state.chargingPaused)
+                        host.state, TrioConfig.get(), host.ownedScale, true, animate, motion);
+                // Keep the space until the last retract frame, then remeasure only once.
+                if (occupied && motion.amount == 0f && TrioConfig.get().boltMode == Prefs.BOLT_OUTSIDE)
+                    invalidateHosts();
+                if (animate && (motion.running || TrioRenderer.chargeFlowActive(TrioConfig.get(), host.state.level,
+                        host.state.charging, host.state.chargingPaused))
                         && host.image.isShown() && host.meter.getWindowVisibility() == View.VISIBLE) {
                     host.image.postInvalidateOnAnimation();
                 }

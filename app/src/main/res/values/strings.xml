@@ -151,7 +151,17 @@
     <string name="bolt_scale_placed_hint">组件排序里的充电闪电</string>
     <string name="bolt_scale_title">充电闪电大小</string>
     <string name="bolt_scale_summary">默认 %1$d%%，可调 %2$d–%3$d%%。</string>
-    <string name="show_bolt_summary">选择隐藏、系统原生或布局位置；电量环的充电颜色不受影响。</string>
+    <string name="bolt_follow">跟随组件排序</string>
+    <string name="bolt_outside">环外闪电</string>
+    <string name="bolt_contour">轮廓闪电</string>
+    <string name="bolt_inline">内嵌闪电</string>
+    <string name="bolt_outside_hint">在电池右侧显示闪电，保留完整的轮廓和电量数字。</string>
+    <string name="bolt_contour_hint">充电时在右侧轮廓留出缺口，拔电后恢复。</string>
+    <string name="bolt_inline_hint">闪电紧贴电量数字右侧。内部没有电量数字时，闪电显示在右侧轮廓上。</string>
+    <string name="bolt_gap">闪电间距</string>
+    <string name="bolt_gap_summary">调整闪电与轮廓或电量数字的距离。默认 %1$d，可调 %2$d–%3$d。</string>
+    <string name="bolt_animation">充电状态切换动画</string>
+    <string name="show_bolt_summary">可按组件排序显示闪电，或选择环外、轮廓、内嵌样式。电池配色独立设置。</string>
     <string name="dot_scale_title">信号圆点粗细</string>
     <string name="dot_scale_summary">默认 %1$d%%，可调 %2$d–%3$d%%。调整圆点粗细；整体尺寸请使用“信号图标大小”。</string>
 

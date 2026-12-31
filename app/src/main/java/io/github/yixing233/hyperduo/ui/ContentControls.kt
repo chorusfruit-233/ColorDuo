@@ -64,6 +64,7 @@ internal enum class ContentControl(val owner: TrioSettingsPart) {
     ChargingShowsValue(TrioSettingsPart.Value),
     LowShowsValue(TrioSettingsPart.Value),
     Bolt(TrioSettingsPart.Bolt),
+    BoltAnimation(TrioSettingsPart.Bolt),
     Type(TrioSettingsPart.Type),
     TypeOnSignal(TrioSettingsPart.Type),
     TypeSource(TrioSettingsPart.Type),
@@ -90,7 +91,7 @@ internal fun contentControlsFor(part: TrioSettingsPart, settings: TrioSettings):
         // Only the top picker owns placement in Duo. Hide the unused controls
         // before building sections so there are no empty headings or inactive rows.
         if (a.duoMode) when (control) {
-            ContentControl.Wifi, ContentControl.Bolt, ContentControl.Clock, ContentControl.Type,
+            ContentControl.Wifi, ContentControl.Clock, ContentControl.Type,
             ContentControl.TypeHideOnWifi, ContentControl.ChargingShowsValue, ContentControl.LowShowsValue, ContentControl.Mobile,
             ContentControl.Sim1, ContentControl.Sim2, ContentControl.SimPair, ContentControl.SignalLayout,
             ContentControl.Value, ContentControl.MemoryPosition -> return@filter false
@@ -102,6 +103,7 @@ internal fun contentControlsFor(part: TrioSettingsPart, settings: TrioSettings):
             ContentControl.SplitMode, ContentControl.ChargingShowsValue, ContentControl.LowShowsValue -> a.ring
             ContentControl.SplitLink, ContentControl.SplitCap -> a.ring && a.splitMode == 1
             ContentControl.ChargeFlowDirection -> settings.chargeFlow
+            ContentControl.BoltAnimation -> a.integratedBolt()
             ContentControl.SignalLayout -> inside
             ContentControl.SimPair, ContentControl.PairSim1, ContentControl.PairSim2,
             ContentControl.PairShape, ContentControl.PairMirror, ContentControl.PairReverse,
@@ -258,6 +260,8 @@ internal fun ContentControlRow(
         ContentControl.PairReverse -> ContentChoice(settings.pairReverse, R.string.pair_reverse_title, null, listOf(R.string.option_off, R.string.option_on), master) { v -> update { it.setPairReverse(v) } }
         ContentControl.PairSingle -> ContentChoice(settings.pairSingle, R.string.pair_single_title, null, listOf(R.string.option_off, R.string.option_on), master) { v -> update { it.setPairSingle(v) } }
         ContentControl.Bolt -> Unit // Handled by the combined position row above.
+        ContentControl.BoltAnimation -> ContentToggle(settings.boltAnimation, R.string.bolt_animation,
+            null, master) { value -> update { it.setBoltAnimation(value) } }
         ContentControl.Type -> ContentChoice(a.typeMode, R.string.show_mobile_type_title,
             null,
             listOf(R.string.mobile_type_off, R.string.mobile_type_inside, R.string.mobile_type_outside),
@@ -303,8 +307,9 @@ internal fun ContentControlRow(
 }
 
 /** The actual menu used by both arrangements, with no separate visibility switch. */
-internal fun boltPositionOptions(settings: TrioSettings): List<Int> =
-    listOf(R.string.bolt_hidden, R.string.bolt_native) +
+internal fun boltPositionOptions(settings: TrioSettings): List<Int> {
+    val positions = if (TrioAppearance.of(settings).duoMode) listOf(R.string.bolt_follow)
+    else listOf(R.string.bolt_hidden, R.string.bolt_native) +
         TrioZones.boltPositionZones(settings).map { zone ->
             when (zone) {
                 TrioZones.Zone.TOP -> R.string.drawing_hint_top
@@ -315,19 +320,44 @@ internal fun boltPositionOptions(settings: TrioSettings): List<Int> =
                 else -> R.string.drawing_hint_bottom
             }
         }
+    return positions + listOf(R.string.bolt_outside, R.string.bolt_contour, R.string.bolt_inline)
+}
+
+internal fun boltChoice(settings: TrioSettings, options: List<Int>): Int = when (settings.boltMode) {
+    Prefs.BOLT_OUTSIDE -> options.indexOf(R.string.bolt_outside)
+    Prefs.BOLT_CONTOUR -> options.indexOf(R.string.bolt_contour)
+    Prefs.BOLT_INLINE -> options.indexOf(R.string.bolt_inline)
+    else -> if (TrioAppearance.of(settings).duoMode) 0 else TrioZones.boltPosition(settings)
+}
 
 @Composable
 private fun BoltPositionControl(
     settings: TrioSettings,
     update: ((SettingsRepository) -> Unit) -> Unit,
 ) {
+    val options = boltPositionOptions(settings)
     ContentChoice(
-        selected = TrioZones.boltPosition(settings),
+        selected = boltChoice(settings, options),
         title = R.string.ring_position_bolt,
-        summaryRes = R.string.show_bolt_summary,
-        options = boltPositionOptions(settings),
+        summaryRes = when (settings.boltMode) {
+            Prefs.BOLT_OUTSIDE -> R.string.bolt_outside_hint
+            Prefs.BOLT_CONTOUR -> R.string.bolt_contour_hint
+            Prefs.BOLT_INLINE -> R.string.bolt_inline_hint
+            else -> R.string.show_bolt_summary
+        },
+        options = options,
         dependencies = listOf(settings.enabled to R.string.master_title),
-    ) { position -> update { it.setBoltPosition(position) } }
+    ) { position ->
+        update { repo ->
+            when (options[position]) {
+                R.string.bolt_outside -> repo.setBoltMode(Prefs.BOLT_OUTSIDE)
+                R.string.bolt_contour -> repo.setBoltMode(Prefs.BOLT_CONTOUR)
+                R.string.bolt_inline -> repo.setBoltMode(Prefs.BOLT_INLINE)
+                R.string.bolt_follow -> repo.setBoltMode(Prefs.BOLT_FOLLOW)
+                else -> repo.setBoltPosition(position)
+            }
+        }
+    }
 }
 
 @Composable

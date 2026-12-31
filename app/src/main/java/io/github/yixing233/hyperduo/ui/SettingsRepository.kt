@@ -153,7 +153,13 @@ class SettingsRepository(context: Context) {
     /** Publish one layout edit as a single local/remote transaction and one broadcast. */
     fun applyRingAssignment(next: TrioSettings) {
         if (next.trioStyle == Prefs.STYLE_RING && next.duoMode) {
-            writeString(Prefs.KEY_DUO_TOP, next.encodedDuoTop())
+            val write: (SharedPreferences.Editor) -> Unit = { editor ->
+                editor.putString(Prefs.KEY_DUO_TOP, next.encodedDuoTop())
+                editor.putInt(Prefs.KEY_BOLT_MODE, next.boltMode)
+            }
+            preferences().edit(commit = true) { write(this) }
+            push(write)
+            notifyModule()
             return
         }
         // The arrangement being written is the snapshot's own, not the stored one: the caller
@@ -168,6 +174,7 @@ class SettingsRepository(context: Context) {
             e.putInt(Prefs.styledKey(Prefs.KEY_SIGNAL_MODE, style), next.signalMode)
             e.putBoolean(Prefs.styledKey(Prefs.KEY_SHOW_VALUE, style), next.showValue)
             e.putBoolean(Prefs.styledKey(Prefs.KEY_SHOW_BOLT, style), next.showBolt)
+            e.putInt(Prefs.KEY_BOLT_MODE, next.boltMode)
             e.putBoolean(Prefs.styledKey(Prefs.KEY_SHOW_SIM_1, style), next.showSim1)
             e.putBoolean(Prefs.styledKey(Prefs.KEY_SHOW_SIM_2, style), next.showSim2)
             e.putInt(Prefs.styledKey(Prefs.KEY_MOBILE_TYPE_MODE, style), next.mobileTypeMode)
@@ -307,6 +314,9 @@ class SettingsRepository(context: Context) {
 
     /** Size of the in-ring charging bolt, in percent - see [Prefs.KEY_BOLT_SCALE]. */
     fun setBoltScale(value: Int) = writeInt(Prefs.KEY_BOLT_SCALE, value)
+    fun setBoltMode(value: Int) = writeInt(Prefs.KEY_BOLT_MODE, value)
+    fun setBoltGap(value: Int) = writeInt(Prefs.KEY_BOLT_GAP, value)
+    fun setBoltAnimation(value: Boolean) = writeBoolean(Prefs.KEY_BOLT_ANIMATION, value)
     /** Wi-Fi arcs' size, in percent; see [Prefs.KEY_WIFI_SCALE]. */
     fun setWifiScale(value: Int) = writeInt(Prefs.KEY_WIFI_SCALE, value)
     fun setShowWifiStandard(value: Boolean) = writeBoolean(Prefs.KEY_SHOW_WIFI_STANDARD, value)

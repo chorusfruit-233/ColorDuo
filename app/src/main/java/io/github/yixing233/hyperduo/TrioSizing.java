@@ -28,6 +28,14 @@ public final class TrioSizing {
         nextBounds=(nextBounds+1)%BOUNDS_KEYS.length;
         return result;
     }
+    /** Only a visible outside bolt extends the host. Keep the battery scale unchanged. */
+    static Bounds bounds(TrioAppearance a, boolean outside) {
+        Bounds box = bounds(a);
+        if (!outside || a.boltMode != Prefs.BOLT_OUTSIDE) return box;
+        float right = a.outsideEnd();
+        return right <= box.x + box.width ? box : new Bounds(box.x, box.y, right - box.x, box.height);
+    }
+
     static synchronized void clearCaches() {
         java.util.Arrays.fill(BOUNDS_KEYS,null);java.util.Arrays.fill(BOUNDS_CACHE,null);nextBounds=0;
     }
@@ -89,9 +97,13 @@ public final class TrioSizing {
 
     /** A larger signal reserves more space instead of reducing the battery's pixel scale. */
     public static Metrics measure(TrioAppearance a,float density,int maxHeight,int maxWidth) {
+        return measure(a, density, maxHeight, maxWidth, false);
+    }
+
+    static Metrics measure(TrioAppearance a, float density, int maxHeight, int maxWidth, boolean outside) {
         if (a==null || !Float.isFinite(density) || density<=0 || maxHeight<=0 || maxWidth<=0)
             return new Metrics(0,0,0,0,false);
-        Bounds b=bounds(a);
+        Bounds b=bounds(a, outside);
         float referenceHeight=a.capsule?TrioGeometry.CAP_INK_H
                 :a.rect?TrioGeometry.RECT_INK_H:TrioGeometry.INK_H;
         float base=(a.capsule?15f:20f)*density/referenceHeight;
@@ -108,8 +120,12 @@ public final class TrioSizing {
     }
 
     static boolean transform(int width,int height,TrioAppearance a,float scale,float[] out) {
+        return transform(width, height, a, scale, out, false);
+    }
+
+    static boolean transform(int width, int height, TrioAppearance a, float scale, float[] out, boolean outside) {
         if(width<=0 || height<=0 || a==null || out==null || out.length<3 || scale<=0) return false;
-        Bounds b=bounds(a);
+        Bounds b=bounds(a, outside);
         // A vendor measure pass can temporarily grant less than the requested host size.
         scale=Math.min(scale,Math.min(width/b.width,height/b.height));
         out[0]=scale;

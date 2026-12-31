@@ -250,6 +250,8 @@ public final class TrioSettings {
      * the reference path implies, which is what every install had before this key existed.
      */
     public int boltScale;
+    public int boltMode, boltGap;
+    public boolean boltAnimation;
     /** Wi-Fi arcs' size, in percent; see {@link Prefs#KEY_WIFI_SCALE}. */
     public int wifiScale;
     public boolean showWifiStandard;
@@ -492,6 +494,9 @@ public final class TrioSettings {
         s.outSignalMargin = Prefs.DEF_OUT_SIGNAL_MARGIN;
         s.typeSuffixScale = Prefs.DEF_TYPE_SUFFIX_SCALE;
         s.boltScale = Prefs.DEF_BOLT_SCALE;
+        s.boltMode = Prefs.BOLT_FOLLOW;
+        s.boltGap = Prefs.DEF_BOLT_GAP;
+        s.boltAnimation = Prefs.DEF_BOLT_ANIMATION;
         s.wifiScale = Prefs.DEF_WIFI_SCALE;
         s.showWifiStandard = Prefs.DEF_SHOW_WIFI_STANDARD;
         s.wifiStandardScale = Prefs.DEF_WIFI_STANDARD_SCALE;
@@ -767,6 +772,11 @@ public final class TrioSettings {
         s.boltScale = Prefs.clamp(
                 p.getInt(Prefs.KEY_BOLT_SCALE, Prefs.DEF_BOLT_SCALE),
                 Prefs.MIN_BOLT_SCALE, Prefs.MAX_BOLT_SCALE);
+        s.boltMode = Prefs.clamp(p.getInt(Prefs.KEY_BOLT_MODE, Prefs.BOLT_FOLLOW),
+                Prefs.BOLT_FOLLOW, Prefs.BOLT_INLINE);
+        s.boltGap = Prefs.clamp(p.getInt(Prefs.KEY_BOLT_GAP, Prefs.DEF_BOLT_GAP),
+                Prefs.MIN_BOLT_GAP, Prefs.MAX_BOLT_GAP);
+        s.boltAnimation = p.getBoolean(Prefs.KEY_BOLT_ANIMATION, Prefs.DEF_BOLT_ANIMATION);
         s.wifiScale = Prefs.clamp(
                 p.getInt(Prefs.KEY_WIFI_SCALE, Prefs.DEF_WIFI_SCALE),
                 Prefs.MIN_WIFI_SCALE, Prefs.MAX_WIFI_SCALE);
@@ -1056,6 +1066,7 @@ public final class TrioSettings {
         s.showMobile = other.showMobile;
         s.showValue = other.showValue;
         s.showBolt = other.showBolt;
+        s.boltMode = other.boltMode;
         s.showSim1 = other.showSim1;
         s.showSim2 = other.showSim2;
         s.mobileTypeMode = other.mobileTypeMode;
@@ -1199,6 +1210,9 @@ public final class TrioSettings {
         s.outSignalMargin = outSignalMargin;
         s.typeSuffixScale = typeSuffixScale;
         s.boltScale = boltScale;
+        s.boltMode = boltMode;
+        s.boltGap = boltGap;
+        s.boltAnimation = boltAnimation;
         s.wifiScale = wifiScale;
         s.showWifiStandard = showWifiStandard;
         s.wifiStandardScale = wifiStandardScale;
@@ -1376,6 +1390,9 @@ public final class TrioSettings {
             case Prefs.KEY_OUT_SIGNAL_MARGIN: outSignalMargin = src.outSignalMargin; return true;
             case Prefs.KEY_TYPE_SUFFIX_SCALE: typeSuffixScale = src.typeSuffixScale; return true;
             case Prefs.KEY_BOLT_SCALE: boltScale = src.boltScale; return true;
+            case Prefs.KEY_BOLT_MODE: boltMode = src.boltMode; return true;
+            case Prefs.KEY_BOLT_GAP: boltGap = src.boltGap; return true;
+            case Prefs.KEY_BOLT_ANIMATION: boltAnimation = src.boltAnimation; return true;
             case Prefs.KEY_WIFI_SCALE: wifiScale = src.wifiScale; return true;
             case Prefs.KEY_SHOW_WIFI_STANDARD: showWifiStandard = src.showWifiStandard; return true;
             case Prefs.KEY_WIFI_STANDARD_SCALE: wifiStandardScale = src.wifiStandardScale; return true;
@@ -1613,6 +1630,11 @@ public final class TrioSettings {
         s.boltScale = Prefs.clamp(
                 bundle.getInt(Prefs.KEY_BOLT_SCALE, Prefs.DEF_BOLT_SCALE),
                 Prefs.MIN_BOLT_SCALE, Prefs.MAX_BOLT_SCALE);
+        s.boltMode = Prefs.clamp(bundle.getInt(Prefs.KEY_BOLT_MODE, Prefs.BOLT_FOLLOW),
+                Prefs.BOLT_FOLLOW, Prefs.BOLT_INLINE);
+        s.boltGap = Prefs.clamp(bundle.getInt(Prefs.KEY_BOLT_GAP, Prefs.DEF_BOLT_GAP),
+                Prefs.MIN_BOLT_GAP, Prefs.MAX_BOLT_GAP);
+        s.boltAnimation = bundle.getBoolean(Prefs.KEY_BOLT_ANIMATION, Prefs.DEF_BOLT_ANIMATION);
         s.wifiScale = Prefs.clamp(
                 bundle.getInt(Prefs.KEY_WIFI_SCALE, Prefs.DEF_WIFI_SCALE),
                 Prefs.MIN_WIFI_SCALE, Prefs.MAX_WIFI_SCALE);
@@ -1814,6 +1836,9 @@ public final class TrioSettings {
         b.putInt(Prefs.KEY_OUT_SIGNAL_MARGIN, outSignalMargin);
         b.putInt(Prefs.KEY_TYPE_SUFFIX_SCALE, typeSuffixScale);
         b.putInt(Prefs.KEY_BOLT_SCALE, boltScale);
+        b.putInt(Prefs.KEY_BOLT_MODE, boltMode);
+        b.putInt(Prefs.KEY_BOLT_GAP, boltGap);
+        b.putBoolean(Prefs.KEY_BOLT_ANIMATION, boltAnimation);
         b.putInt(Prefs.KEY_WIFI_SCALE, wifiScale);
         b.putBoolean(Prefs.KEY_SHOW_WIFI_STANDARD, showWifiStandard);
         b.putInt(Prefs.KEY_WIFI_STANDARD_SCALE, wifiStandardScale);
@@ -2020,6 +2045,9 @@ public final class TrioSettings {
                 && outSignalMargin == s.outSignalMargin
                 && typeSuffixScale == s.typeSuffixScale
                 && boltScale == s.boltScale
+                && boltMode == s.boltMode
+                && boltGap == s.boltGap
+                && boltAnimation == s.boltAnimation
                 && wifiScale == s.wifiScale
                 && showWifiStandard == s.showWifiStandard
                 && wifiStandardScale == s.wifiStandardScale

@@ -82,11 +82,16 @@ public class DozeTest {
  static int checks,repaints;static void check(boolean v,String text){checks++;if(!v)throw new AssertionError(text);}
  static ColorOsDoze doze;
  static final Main MAIN=new Main();static class Main {void post(Runnable r){r.run();}}
- static class Settings {}static class TrioConfig {static Settings get(){return new Settings();}}
+ static class Prefs {static final int BOLT_OUTSIDE=1;}
+ static void invalidateHosts(){repaints++;}
+ static class Settings {int boltMode=1;}static class TrioConfig {static Settings get(){return new Settings();}}
  static class State {int level=66;boolean charging=true,chargingPaused;}
  static class TrioRenderer {static boolean allowed;static int draws;
-  static void drawSizedState(Canvas c,int w,int h,State s,Settings cfg,float scale,boolean clear,boolean animate){allowed=animate;draws++;}
-  static boolean chargeFlowActive(Settings s,int level,boolean charging,boolean paused){return true;}
+  static boolean flow=true;
+  static class ChargeMotion {float amount;boolean running;}
+  static void drawSizedState(Canvas c,int w,int h,State s,Settings cfg,float scale,boolean clear,
+      boolean animate,ChargeMotion motion){allowed=animate;draws++;}
+  static boolean chargeFlowActive(Settings s,int level,boolean charging,boolean paused){return flow;}
  }
  static class Host {boolean active=true,failed;final View image=new View(),meter=new View();
   final State state=new State();float ownedScale=1;void traceDraw(Canvas c,Rect r){}void fail(Throwable t){throw new AssertionError(t);}}
@@ -134,6 +139,11 @@ public class DozeTest {
     if(name.endsWith(".AodData"))throw new ClassNotFoundException(name);return super.loadClass(name);}});
   check(doze.install(new Runtime(),()->repaints++)==0&&doze.allowsAnimation(host.image),"firmware without native AOD fields uses platform checks");
   context.power.interactive=false;check(!doze.allowsAnimation(host.image),"platform sleep gate survives missing OEM classes");
+  context.power.interactive=true;TrioRenderer.flow=false;glyph.motion.running=true;
+  int posted=host.image.posts;glyph.draw(canvas);
+  check(host.image.posts==posted+1,"bolt transition can request a frame independently of flow");
+  context.power.interactive=false;glyph.draw(canvas);
+  check(host.image.posts==posted+1&&!TrioRenderer.allowed,"bolt transition cannot schedule frames during sleep");
   android.os.Build.VERSION.SDK_INT=32;Context older=new Context();doze.watch(older,()->{});
   check(older.receiver!=null&&older.flags==-1,"older API receiver overload remains supported");
   System.out.println("AOD state, static rendering handoff, wake and frame scheduling: "+checks+" checks passed");

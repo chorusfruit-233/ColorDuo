@@ -129,7 +129,17 @@
     <string name="bolt_scale_placed_hint">the charging bolt in the component order</string>
     <string name="bolt_scale_title">Charging bolt size</string>
     <string name="bolt_scale_summary">Default %1$d%%, range %2$d–%3$d%%.</string>
-    <string name="show_bolt_summary">Hide the bolt, use the system icon, or place it in the layout. Charging ring colors remain active.</string>
+    <string name="bolt_follow">Follow component order</string>
+    <string name="bolt_outside">Outside bolt</string>
+    <string name="bolt_contour">Outline bolt</string>
+    <string name="bolt_inline">Inline bolt</string>
+    <string name="bolt_outside_hint">Show a bolt to the right of the battery, leaving the outline and digits intact.</string>
+    <string name="bolt_contour_hint">Open a gap on the right side of the outline while charging.</string>
+    <string name="bolt_inline_hint">Place the bolt beside the percentage. If no digits are shown inside, use the right edge of the outline.</string>
+    <string name="bolt_gap">Bolt spacing</string>
+    <string name="bolt_gap_summary">Space between the bolt and the outline or digits. Default %1$d, range %2$d–%3$d.</string>
+    <string name="bolt_animation">Animate charging transitions</string>
+    <string name="show_bolt_summary">Use a layout slot or choose an outside, outline or inline bolt. Battery colors are set separately.</string>
     <string name="dot_scale_title">Signal dot thickness</string>
     <string name="dot_scale_summary">Default %1$d%%, range %2$d–%3$d%%. Adjusts dot thickness; use signal icon size for overall scaling.</string>
 

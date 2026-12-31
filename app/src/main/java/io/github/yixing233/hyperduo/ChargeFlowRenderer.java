@@ -26,7 +26,7 @@ final class ChargeFlowRenderer {
     static {BITMAP_PAINT.setFilterBitmap(true);}
 
     static void draw(Canvas canvas,int level,int role,TrioAppearance a,float phase,
-                     float p0,float p1,float sweep,float start) {
+                     float p0,float p1,float sweep,float start,float cut) {
         if(phase<0||level<=0)return;
         Field field=null;
         for(Field cached:CACHE)if(cached!=null&&cached.matches(a,p0,p1,sweep,start)){field=cached;break;}
@@ -34,7 +34,7 @@ final class ChargeFlowRenderer {
             field=new Field(a,p0,p1,sweep,start);
             CACHE[next]=field;next=(next+1)%CACHE.length;
         }
-        field.draw(canvas,Math.min(100,level),role,a,phase);
+        field.draw(canvas,Math.min(100,level),role,a,phase,cut);
     }
 
     private static final class Segment {
@@ -124,6 +124,7 @@ final class ChargeFlowRenderer {
         byte[] alpha;
         int count,lastLevel=-1;
         float firstProgress,progressSpan;
+        float lastCut;
 
         Field(TrioAppearance a,float p0,float p1,float sweep,float start) {
             geometry=a;this.p0=p0;this.p1=p1;this.sweep=sweep;this.start=start;capRight=TrioGeometry.capRight();
@@ -177,9 +178,9 @@ final class ChargeFlowRenderer {
                 }
             }
         }
-        private void updateCoverage(int level,TrioAppearance a) {
+        private void updateCoverage(int level,TrioAppearance a,float cut) {
             maskCanvas.drawColor(0,PorterDuff.Mode.CLEAR);
-            TrioRenderer.drawChargeFlowMask(maskCanvas,level,a,p0,p1,sweep,start);
+            TrioRenderer.drawChargeFlowMask(maskCanvas,level,a,p0,p1,sweep,start,cut);
             coverage.getPixels(pixels,0,width,0,0,width,height);
             count=0;for(int pixel:pixels)if((pixel>>>24)!=0)count++;
             indices=new int[count];codes=new int[count];alpha=new byte[count];
@@ -202,11 +203,11 @@ final class ChargeFlowRenderer {
                 indices[n]=at;alpha[n]=(byte)coverageAlpha;
                 codes[n]=Math.max(0,Math.min(2048,Math.round((p-firstProgress)*2048/progressSpan)));n++;
             }
-            Arrays.fill(pixels,0);lastLevel=level;
+            Arrays.fill(pixels,0);lastLevel=level;lastCut=cut;
         }
-        void draw(Canvas canvas,int level,int role,TrioAppearance a,float phase) {
+        void draw(Canvas canvas,int level,int role,TrioAppearance a,float phase,float cut) {
             if(route.length<=0)return;
-            if(lastLevel!=level)updateCoverage(level,a);
+            if(lastLevel!=level || lastCut!=cut)updateCoverage(level,a,cut);
             float charged=level/100f,band=Math.min(charged,a.chargeFlowWidth/100f);
             boolean cyclic=route.closed&&level==100;
             if(!cyclic)band*=progressSpan/charged;

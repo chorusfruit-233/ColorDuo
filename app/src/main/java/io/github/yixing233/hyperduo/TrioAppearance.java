@@ -248,7 +248,32 @@ public final class TrioAppearance {
      * renderer multiplies this into three different arrangements' own scales, and one
      * conversion keeps them from rounding differently.
      */
-    public final int boltScale;
+    public final int boltScale, boltMode, boltGap;
+    public final boolean boltAnimation;
+    public boolean integratedBolt() { return boltMode != Prefs.BOLT_FOLLOW; }
+
+    static final float BOLT_ASPECT = .58f;
+    float outsideHeight() { return (ring ? 58f : 34f) * boltScaleFactor(); }
+
+    /** Right edge of the stroke centreline, including a custom split ellipse. */
+    float boltEdge() {
+        if (capsule) return TrioGeometry.capRight();
+        if (splitMode != 1) return TrioGeometry.B_CX + TrioGeometry.B_R;
+        TrioGeometry.EllipseSide right = TrioGeometry.splitRing(this).sides[1];
+        return right.cx + right.rx;
+    }
+
+    // A shortened or shifted split arc must not move the outside bolt into the body.
+    float outsideStart() {
+        float edge = ring ? Math.max(TrioGeometry.B_CX + TrioGeometry.B_R, boltEdge()) : boltEdge();
+        return batteryDx + edge;
+    }
+
+    float outsideEnd() {
+        float ratio = capsule ? TrioGeometry.CAP_STROKE_RATIO : 1f;
+        float edge = outsideStart() + ringStroke * ratio * .5f;
+        return edge + (4f + 2f * boltGap) * ratio + outsideHeight() * BOLT_ASPECT;
+    }
     /** Wi-Fi arcs' size, in percent; see {@link Prefs#KEY_WIFI_SCALE}. */
     public final int wifiScale;
     public final boolean showWifiStandard;
@@ -450,7 +475,11 @@ public final class TrioAppearance {
         measuredSignal = c.measuredSignal;
         value = c.showValue || (editedTop && hasRingPart(Prefs.PART_VALUE));
         // Visibility is independent of charging state and slot placement.
-        boltWanted = c.showBolt || (editedTop && hasRingPart(Prefs.PART_BOLT));
+        boltMode = slotted ? c.boltMode : Prefs.BOLT_FOLLOW;
+        boltGap = c.boltGap;
+        boltAnimation = c.boltAnimation;
+        // A custom mark owns the bolt without removing the user's slot priority list.
+        boltWanted = !integratedBolt() && (c.showBolt || (editedTop && hasRingPart(Prefs.PART_BOLT)));
         centreValue = c.valueCentred && ring;
         typeMode = duoMode ? Prefs.MOBILE_TYPE_IN_RING : c.mobileTypeMode;
         typeInRing = typeMode == Prefs.MOBILE_TYPE_IN_RING;
@@ -534,8 +563,8 @@ public final class TrioAppearance {
         sim2Dy = Prefs.clamp(c.sim2Dy, Prefs.MIN_WIFI_STANDARD_OFFSET, Prefs.MAX_WIFI_STANDARD_OFFSET);
         valueDx = Prefs.clamp(c.valueDx, Prefs.MIN_WIFI_STANDARD_OFFSET, Prefs.MAX_WIFI_STANDARD_OFFSET);
         valueDy = Prefs.clamp(c.valueDy, Prefs.MIN_WIFI_STANDARD_OFFSET, Prefs.MAX_WIFI_STANDARD_OFFSET);
-        boltDx = Prefs.clamp(c.boltDx, Prefs.MIN_WIFI_STANDARD_OFFSET, Prefs.MAX_WIFI_STANDARD_OFFSET);
-        boltDy = Prefs.clamp(c.boltDy, Prefs.MIN_WIFI_STANDARD_OFFSET, Prefs.MAX_WIFI_STANDARD_OFFSET);
+        boltDx = integratedBolt() ? 0 : Prefs.clamp(c.boltDx, Prefs.MIN_WIFI_STANDARD_OFFSET, Prefs.MAX_WIFI_STANDARD_OFFSET);
+        boltDy = integratedBolt() ? 0 : Prefs.clamp(c.boltDy, Prefs.MIN_WIFI_STANDARD_OFFSET, Prefs.MAX_WIFI_STANDARD_OFFSET);
         typeDx = Prefs.clamp(c.typeDx, Prefs.MIN_WIFI_STANDARD_OFFSET, Prefs.MAX_WIFI_STANDARD_OFFSET);
         typeDy = Prefs.clamp(c.typeDy, Prefs.MIN_WIFI_STANDARD_OFFSET, Prefs.MAX_WIFI_STANDARD_OFFSET);
         clockDx = Prefs.clamp(c.clockDx, Prefs.MIN_WIFI_STANDARD_OFFSET, Prefs.MAX_WIFI_STANDARD_OFFSET);
@@ -600,12 +629,12 @@ public final class TrioAppearance {
 
     /** Whether a layout position owns the charging bolt, even while unplugged. */
     public boolean hasBolt() {
-        return hasRingPart(Prefs.PART_BOLT);
+        return integratedBolt() || hasRingPart(Prefs.PART_BOLT);
     }
 
     /** An unplaced bolt belongs to the system, including in an empty capsule. */
     public boolean drawsBolt() {
-        return boltWanted && hasBolt();
+        return integratedBolt() || (boltWanted && hasBolt());
     }
 
     /**
@@ -1521,7 +1550,7 @@ public final class TrioAppearance {
             if (!anyPlaced) {
                 // Nothing has ever been placed: behave exactly as before these cells existed,
                 // so an upgrading install looks unchanged. The clock is fixed either way.
-                final boolean boltWanted = charging && a.drawsBolt();
+                final boolean boltWanted = charging && a.boltWanted && a.drawsBolt();
                 final boolean wifiWanted = !boltWanted && a.wifiInk(wifiLevel);
                 final boolean valueWanted = !boltWanted && !wifiWanted
                         && a.value && level >= 0;
@@ -1568,7 +1597,7 @@ public final class TrioAppearance {
             final boolean leftValue = leftPart == Prefs.PART_VALUE;
             final boolean leftType = leftPart == Prefs.PART_TYPE;
             final boolean leftBolt = leftPart == Prefs.PART_BOLT;
-            bolt = contains(parts, Prefs.PART_BOLT) || leftBolt;
+            bolt = (charging && a.integratedBolt()) || contains(parts, Prefs.PART_BOLT) || leftBolt;
             wifi = contains(parts, Prefs.PART_WIFI) || leftWifi;
             value = contains(parts, Prefs.PART_VALUE) || leftValue;
             type = contains(parts, Prefs.PART_TYPE) || leftType;

@@ -309,13 +309,34 @@ class LayoutControlsTest {
         val ring = settings()
         assertEquals(listOf(ContentControl.Bolt), contentControlsFor(TrioSettingsPart.Bolt, ring))
         assertEquals(listOf(R.string.bolt_hidden, R.string.bolt_native,
-            R.string.drawing_hint_top, R.string.drawing_hint_centre, R.string.drawing_hint_bottom),
+            R.string.drawing_hint_top, R.string.drawing_hint_centre, R.string.drawing_hint_bottom,
+            R.string.bolt_outside, R.string.bolt_contour, R.string.bolt_inline),
             boltPositionOptions(ring))
         val capsule = settings(Prefs.STYLE_CAPSULE)
         assertEquals(listOf(ContentControl.Bolt), contentControlsFor(TrioSettingsPart.Bolt, capsule))
         assertEquals(listOf(R.string.bolt_hidden, R.string.bolt_native,
             R.string.drawing_hint_top, R.string.drawing_hint_left,
-            R.string.drawing_hint_right, R.string.drawing_hint_bottom), boltPositionOptions(capsule))
+            R.string.drawing_hint_right, R.string.drawing_hint_bottom,
+            R.string.bolt_outside, R.string.bolt_contour, R.string.bolt_inline), boltPositionOptions(capsule))
+    }
+
+    @Test fun integratedBoltChoicesExposeOnlyApplicableControls() {
+        val choices = mapOf(Prefs.BOLT_OUTSIDE to R.string.bolt_outside,
+            Prefs.BOLT_CONTOUR to R.string.bolt_contour, Prefs.BOLT_INLINE to R.string.bolt_inline)
+        for (s in listOf(settings(), settings(Prefs.STYLE_CAPSULE), settings().apply { duoMode = true })) {
+            val options = boltPositionOptions(s)
+            if (s.duoMode) assertEquals(listOf(R.string.bolt_follow) + choices.values, options)
+            for ((mode, label) in choices) {
+                s.boltMode = mode
+                val appearance = TrioAppearance.of(s)
+                assertEquals(label, options[boltChoice(s, options)])
+                assertEquals(listOf(ContentControl.Bolt, ContentControl.BoltAnimation),
+                    contentControlsFor(TrioSettingsPart.Bolt, s))
+                val sliders = slidersForEditor(TrioSettingsPart.Bolt, appearance)
+                assertEquals(setOf(R.string.bolt_gap, R.string.bolt_scale_title),
+                    sliders.map { it.titleRes(appearance) }.toSet())
+            }
+        }
     }
 
     @Test fun boltMenuReadsLegacyHiddenStateAndRestoresPlacementInOneChoice() {

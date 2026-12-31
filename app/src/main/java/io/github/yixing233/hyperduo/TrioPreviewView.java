@@ -96,10 +96,32 @@ public final class TrioPreviewView extends View {
         if(physicalHeightLimit!=pixels) { physicalHeightLimit=pixels;invalidate(); }
     }
 
+    private final TrioRenderer.ChargeMotion motion = new TrioRenderer.ChargeMotion();
+
+    private boolean reserveOutside() {
+        return settings.boltMode == Prefs.BOLT_OUTSIDE && (charging || chargingPaused || motion.amount > 0f);
+    }
+
+    private float[] currentTransform() {
+        return TrioZones.viewTransform(getWidth(), getHeight(), inset, TrioAppearance.of(settings), reserveOutside());
+    }
+
+    private void scheduleFrame() {
+        if (isShown() && (motion.running ||
+                TrioRenderer.chargeFlowActive(settings, level, charging, chargingPaused))) {
+            postInvalidateOnAnimation();
+        }
+    }
+
+    @Override protected void onDetachedFromWindow() {
+        motion.reset();
+        super.onDetachedFromWindow();
+    }
+
     private void drawPhysical(Canvas canvas,int width,int height) {
         TrioAppearance a=TrioAppearance.of(settings);
         TrioSizing.Metrics m=TrioSizing.measure(a,getResources().getDisplayMetrics().density,
-                Math.min(height,physicalHeightLimit),width);
+                Math.min(height,physicalHeightLimit),width,reserveOutside());
         physicalState.level=level;
         physicalState.charging=charging;
         physicalState.quickCharging=quickCharging;
@@ -115,7 +137,10 @@ public final class TrioPreviewView extends View {
         physicalState.useTint=true;physicalState.tintColor=foreground;
         int save=canvas.save();
         canvas.translate((width-m.width)/2f,(height-m.height)/2f);
-        TrioRenderer.drawSizedState(canvas,m.width,m.height,physicalState,settings,m.scale,false);
+        boolean reserved = reserveOutside();
+        TrioRenderer.drawSizedState(canvas,m.width,m.height,physicalState,settings,m.scale,false,true,motion);
+        if (reserved && !reserveOutside()) invalidate();
+        scheduleFrame();
         canvas.restoreToCount(save);
     }
 
@@ -334,7 +359,7 @@ public final class TrioPreviewView extends View {
             // the glyph's thirds do not describe them.
             return null;
         }
-        final float[] t = zoneTransform(getWidth(), getHeight(), inset, settings);
+        final float[] t = currentTransform();
         if (t == null) {
             return null;
         }
@@ -349,7 +374,7 @@ public final class TrioPreviewView extends View {
         int sims = 0;
         if (slotLevels != null) for (int signal : slotLevels) if (signal >= 0) sims++;
         TrioAppearance.Ring ring=a.ring(level,charging,wifiLevel,mobileType,sims);
-        return TrioZones.batteryRingAt(zoneTransform(getWidth(),getHeight(),inset,settings),a,
+        return TrioZones.batteryRingAt(currentTransform(),a,
                 TrioRenderer.ringOpeningDegrees(a,ring,0,level,mobileType),
                 TrioRenderer.ringOpeningDegrees(a,ring,2,level,mobileType),x,y);
     }
@@ -394,11 +419,6 @@ public final class TrioPreviewView extends View {
         final int h = getHeight();
         if (w <= 0 || h <= 0) {
             return;
-        }
-
-        if (!outTypeOnly && !outSignalOnly && isShown()
-                && TrioRenderer.chargeFlowActive(settings, level, charging, chargingPaused)) {
-            postInvalidateOnAnimation();
         }
 
         // Rounded, not a plain rect: this view paints its own background, and a Compose
@@ -460,7 +480,9 @@ public final class TrioPreviewView extends View {
             // scene it is not a conflation: nothing else knows.
             TrioRenderer.drawInto(canvas, innerW, innerH, level, charging, quickCharging,
                     powerSave, low, wifiLevel, mobileLevel, slotLevels, mobileType, foreground,
-                    settings, false, wifiLevel >= 0, 0, chargingPaused, chargingSpeed);
+                    settings, false, wifiLevel >= 0, 0, chargingPaused, false, 0f, chargingSpeed,
+                    "6", true, motion);
+            scheduleFrame();
         }
         canvas.restoreToCount(save);
 
@@ -483,7 +505,7 @@ public final class TrioPreviewView extends View {
      * columns plus the bar - and every one of them is drawn.
      */
     private void drawZoneOutline(Canvas canvas) {
-        final float[] t = zoneTransform(getWidth(), getHeight(), inset, settings);
+        final float[] t = currentTransform();
         if (t == null) {
             return;
         }

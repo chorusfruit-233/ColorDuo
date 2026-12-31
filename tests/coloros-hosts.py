@@ -75,7 +75,8 @@ public final class ColorOsHostTest {
         void setImageDrawable(Drawable value){drawable=value;}
         void setScaleType(ScaleType value){scale=value;}
     }
-    static class Glyph extends Drawable { void invalidateSelf(){} }
+    static class Motion {float amount;void reset(){amount=0;}}
+    static class Glyph extends Drawable {final Motion motion=new Motion(); void invalidateSelf(){} }
     enum ChargeSpeed {NORMAL,QUICK,FLASH,SUPER}
     static class DuoPolicy {enum Radio {UNKNOWN,AVAILABLE}}
     static class Doze {boolean allowsAnimation(ImageView image){return true;}}
@@ -118,7 +119,7 @@ public final class ColorOsHostTest {
     }
     static class ColorOsSizing {
         boolean released;
-        TrioSizing.Metrics measure(ViewGroup meter,View image,TrioAppearance a){
+        TrioSizing.Metrics measure(ViewGroup meter,View image,TrioAppearance a,boolean outside){
             released=false;
             return new TrioSizing.Metrics(a.splitMode==1?40:24,20);
         }

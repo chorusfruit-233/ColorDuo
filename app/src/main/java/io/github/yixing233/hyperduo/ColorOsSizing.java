@@ -212,6 +212,10 @@ final class ColorOsSizing {
     }
 
     TrioSizing.Metrics measure(ViewGroup meter,View image,TrioAppearance appearance) {
+        return measure(meter, image, appearance, false);
+    }
+
+    TrioSizing.Metrics measure(ViewGroup meter, View image, TrioAppearance appearance, boolean outside) {
         float density=meter.getResources().getDisplayMetrics().density;
         Surface found=surface(meter);
         ViewGroup surface=found.view;
@@ -245,7 +249,7 @@ final class ColorOsSizing {
                 }
             }
         }
-        TrioSizing.Metrics metrics=TrioSizing.measure(appearance,density,maxHeight,maxWidth);
+        TrioSizing.Metrics metrics=TrioSizing.measure(appearance,density,maxHeight,maxWidth,outside);
         Set<ViewGroup> requiredHeights=Collections.newSetFromMap(new IdentityHashMap<>());
         Map<ViewGroup,Boolean> clips=new IdentityHashMap<>();
         Map<ViewGroup,Ink> overflow=new IdentityHashMap<>();

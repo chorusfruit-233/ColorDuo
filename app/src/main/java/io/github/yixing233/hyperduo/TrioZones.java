@@ -157,8 +157,10 @@ public final class TrioZones {
         if (current == null) return null;
         Zone[] zones = boltPositionZones(current);
         if (position < BOLT_POSITION_HIDDEN || position >= zones.length + 2) return current;
-        if (position >= 2) return withPiece(current, zones[position - 2].ordinal(), Part.BOLT);
         TrioSettings next = current.copy();
+        next.boltMode = Prefs.BOLT_FOLLOW;
+        if (position == boltPosition(current)) return next;
+        if (position >= 2) return withPiece(next, zones[position - 2].ordinal(), Part.BOLT);
         next.showBolt = position == BOLT_POSITION_NATIVE;
         next.ringZones = TrioSettings.copyZones(current.ringZones);
         for (int zone = 0; zone < next.ringZones.length; zone++) {
@@ -558,6 +560,11 @@ public final class TrioZones {
      */
     public static float[] viewTransform(int width, int height, float inset,
                                         TrioAppearance appearance) {
+        return viewTransform(width, height, inset, appearance, false);
+    }
+
+    static float[] viewTransform(int width, int height, float inset, TrioAppearance appearance,
+                                 boolean outside) {
         if (width <= 0 || height <= 0 || appearance == null) {
             return null;
         }
@@ -569,7 +576,7 @@ public final class TrioZones {
             return null;
         }
         final float[] t = new float[3];
-        if (!TrioRenderer.designTransform(innerW, innerH, appearance, t)) {
+        if (!TrioRenderer.designTransform(innerW, innerH, appearance, t, outside)) {
             return null;
         }
         t[1] += pad;
@@ -1017,6 +1024,7 @@ public final class TrioZones {
             }
         }
         next.applyEditedZones(zones);
+        if (want == Part.BOLT) next.boltMode = Prefs.BOLT_FOLLOW;
         // The automatic layout owns its switches. Do not change the user's normal ring.
         if (next.trioStyle == Prefs.STYLE_RING && next.duoMode) return next;
         // A placed piece needs its own switch on, or the zone would reserve space it then
