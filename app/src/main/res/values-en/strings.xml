@@ -132,6 +132,8 @@
     <string name="bolt_follow">Follow component order</string>
     <string name="shade_native_title">Stock battery in Control center</string>
     <string name="shade_native_summary">Use the system battery and Wi-Fi in Control Center. Configure the signal layout and network label separately.</string>
+    <string name="shade_system_colors_title">Restore system colors</string>
+    <string name="shade_system_colors_summary">Use system colors for the native battery in Control Center. Turn off to keep your status and charging bolt colors when enabled.</string>
     <string name="shade_signal_title">Signal layout</string>
     <string name="shade_type_title">Network type</string>
     <string name="shade_type_auto">Use external settings</string>

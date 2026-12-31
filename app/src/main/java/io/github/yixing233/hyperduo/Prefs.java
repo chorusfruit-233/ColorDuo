@@ -1178,6 +1178,7 @@ public final class Prefs {
     public static final String KEY_LOW_SHOWS_VALUE = "low_shows_value";
 
     public static final String KEY_SHADE_NATIVE = "shade_native";
+    public static final String KEY_SHADE_SYSTEM_COLORS = "shade_system_colors";
     public static final String KEY_SHADE_DETAILS = "shade_details";
     public static final String KEY_SHADE_TOP = "shade_top";
     public static final String KEY_SHADE_BOTTOM = "shade_bottom";

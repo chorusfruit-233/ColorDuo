@@ -190,6 +190,11 @@ public final class ColorOsHostTest {
     static void invalidateHosts(){hostEvents++;}
     static final Map<View,WeakReference<Host>> HOSTS=new HashMap<>();
     static class Canvas {float position;View image;View meter;}
+    static class ColorOsShadeColors {
+        boolean active;
+        void update(TrioAppearance a, State state, ImageView image, View progress, View charge){active=true;}
+        void clear(){active=false;}
+    }
     static class ColorOsShade {
         ColorOsShade(State state){}
         int project(Canvas canvas,ViewGroup frame,View source,View image,float scale,ViewGroup meter,
@@ -230,6 +235,7 @@ public final class ColorOsHostTest {
         float expansion=Float.NaN;
         ShadeMotion shadeMotion;
         ColorOsShade transition;
+        final ColorOsShadeColors shadeColors=new ColorOsShadeColors();
         View find(String name){return null;}
         final boolean main;
         Host(boolean main,boolean constraintParent){
@@ -381,6 +387,8 @@ public final class ColorOsHostTest {
         panel.nativeHeader=true;
         for(Host h:List.of(main,keyguard,notification,controls))h.applyInternal();
         check(controls.nativeHeader&&controls.image.drawable==controls.nativeDrawable,"header returns actual native battery");
+        check(controls.shadeColors.active && !main.shadeColors.active && !notification.shadeColors.active
+                && !keyguard.shadeColors.active, "only the native QS battery receives panel colors");
         check(controls.image.params.width==18&&controls.sizing.released&&controls.extra.visibility==View.VISIBLE,
                 "native battery releases size ownership and retains readings");
         check(notification.image.drawable==notification.glyph&&main.image.drawable==main.glyph
@@ -394,6 +402,7 @@ public final class ColorOsHostTest {
         check(!controlCenterVisible() && hostEvents==2, "overscroll clamps to closed");
         controls.meter.parent.parent.parent.id="simple_qs_footer";controls.applyInternal();
         check(!controls.nativeHeader&&controls.image.drawable==controls.glyph,"reparenting releases header ownership");
+        check(!controls.shadeColors.active, "returning the battery releases all color overrides");
         check(controls.shadeMotion==null&&controls.meter.frame==null&&controls.meter.timeout==null,
                 "reparenting cancels old animation and timeout");
         // On a separate QS page OplusQSRootView has no id. Both it and the

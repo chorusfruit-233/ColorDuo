@@ -37,7 +37,11 @@ internal data class ConfigBackup(
     internal fun upgraded(profile: Map<String, JsonPrimitive>): Map<String, JsonPrimitive> {
         if (version == VERSION) return profile
         require(version in 1 until VERSION)
+        require(Prefs.KEY_SHADE_SYSTEM_COLORS !in profile)
+        val systemColors = Prefs.KEY_SHADE_SYSTEM_COLORS to JsonPrimitive(false)
+        if (version == 6) return profile + systemColors
         val shade = mapOf(
+            systemColors,
             Prefs.KEY_SHADE_NATIVE to JsonPrimitive(false),
             Prefs.KEY_SHADE_DETAILS to JsonPrimitive(false),
             Prefs.KEY_SHADE_TOP to JsonPrimitive(Prefs.READING_FOLLOW),
@@ -73,7 +77,7 @@ internal data class ConfigBackup(
 
     companion object {
         private const val FORMAT = "ColorDuo"
-        private const val VERSION = 6
+        private const val VERSION = 7
         private const val LIMIT = 128 * 1024
 
         fun capture(active: Int, ring: TrioSettings, capsule: TrioSettings) =

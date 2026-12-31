@@ -51,6 +51,7 @@ public final class StyleProfilesTest {
                 .putInt(Prefs.KEY_BOLT_MODE, Prefs.BOLT_INLINE).putInt(Prefs.KEY_BOLT_GAP, 7)
                 .putBoolean(Prefs.KEY_BOLT_ANIMATION, false)
                 .putBoolean(Prefs.KEY_SHADE_NATIVE, true).putBoolean(Prefs.KEY_SHADE_DETAILS, true)
+                .putBoolean(Prefs.KEY_SHADE_SYSTEM_COLORS, true)
                 .putInt(Prefs.KEY_SHADE_TOP, Prefs.READING_CURRENT).putInt(Prefs.KEY_SHADE_BOTTOM, Prefs.READING_VOLTAGE)
                 .putInt(Prefs.KEY_SHADE_SIGNAL, Prefs.SHADE_PARALLEL).putInt(Prefs.KEY_SHADE_TYPE, Prefs.SHADE_TYPE_ABOVE)
                 .putString(Prefs.styledKey(Prefs.KEY_RING_LAYOUT, first), Prefs.EMPTY_LAYOUT)
@@ -62,7 +63,8 @@ public final class StyleProfilesTest {
                 && inherited.boltMode == Prefs.BOLT_FOLLOW && inherited.boltGap == 3 && inherited.boltAnimation,
                 "charging bolt settings belong to one profile");
         TrioAppearance panel = TrioAppearance.of(edited).controlCenter;
-        check(panel.nativeHeader && panel.combinedSignal() && panel.parallelSignal && !panel.ownsWifi()
+        check(panel.nativeHeader && panel.shadeSystemColors && !inherited.shadeSystemColors
+                && panel.combinedSignal() && panel.parallelSignal && !panel.ownsWifi()
                 && panel.usesReading(Prefs.READING_CURRENT) && panel.usesReading(Prefs.READING_VOLTAGE)
                 && !inherited.shadeNative && !inherited.shadeDetails,
                 "control center settings belong to one profile");

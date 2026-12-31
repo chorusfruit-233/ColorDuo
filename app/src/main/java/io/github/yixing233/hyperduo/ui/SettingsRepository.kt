@@ -300,6 +300,7 @@ class SettingsRepository(context: Context) {
     // ------------------------------------------------------- performance readouts
 
     fun setShadeNative(value: Boolean) = writeBoolean(Prefs.KEY_SHADE_NATIVE, value)
+    fun setShadeSystemColors(value: Boolean) = writeBoolean(Prefs.KEY_SHADE_SYSTEM_COLORS, value)
     fun setShadeSignal(value: Int) = writeInt(Prefs.KEY_SHADE_SIGNAL, value)
     fun setShadeType(value: Int) = writeInt(Prefs.KEY_SHADE_TYPE, value)
 

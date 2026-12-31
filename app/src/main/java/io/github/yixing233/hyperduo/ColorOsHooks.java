@@ -1215,6 +1215,7 @@ final class ColorOsHooks {
         float expansion = Float.NaN;
         ShadeMotion shadeMotion;
         ColorOsShade transition;
+        final ColorOsShadeColors shadeColors = new ColorOsShadeColors();
         boolean failed;
         boolean logged;
         boolean moduleWriting;
@@ -1359,7 +1360,8 @@ final class ColorOsHooks {
             active = true;
             nativeHeader = appearance.nativeHeader;
             if (nativeHeader) {
-                // Keep all OEM battery children and the real drawable under the binder's control.
+                // The binder owns battery layout, visibility and drawables throughout the transition.
+                shadeColors.update(appearance, state, image, find("battery_progress"), find("battery_charge_icon"));
                 syncExtra(appearance);
                 syncSlots(appearance);
                 return;
@@ -1484,6 +1486,7 @@ final class ColorOsHooks {
         }
 
         void restoreBatteryInternal() {
+            shadeColors.clear();
             clearShadeMotion();
             sizing.release();
             if (active && image != null) {

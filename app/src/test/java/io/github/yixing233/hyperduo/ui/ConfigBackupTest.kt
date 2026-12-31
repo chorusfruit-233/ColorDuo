@@ -14,6 +14,7 @@ class ConfigBackupTest {
 
     private val shade = mapOf(
         Prefs.KEY_SHADE_NATIVE to JsonPrimitive(false),
+        Prefs.KEY_SHADE_SYSTEM_COLORS to JsonPrimitive(false),
         Prefs.KEY_SHADE_DETAILS to JsonPrimitive(false),
         Prefs.KEY_SHADE_TOP to JsonPrimitive(Prefs.READING_FOLLOW),
         Prefs.KEY_SHADE_BOTTOM to JsonPrimitive(Prefs.READING_FOLLOW),
@@ -49,7 +50,7 @@ class ConfigBackupTest {
             assertEquals(JsonPrimitive(false), upgraded[Prefs.KEY_CAPSULE_CENTERED])
             assertEquals(JsonPrimitive(2), upgraded[Prefs.KEY_PERF_MARGIN])
             assertEquals(JsonPrimitive(false), upgraded[Prefs.KEY_TYPE_ON_SIGNAL])
-            assertEquals(upgraded, backup.copy(version = 6).upgraded(upgraded))
+            assertEquals(upgraded, backup.copy(version = 7).upgraded(upgraded))
             assertThrows(IllegalArgumentException::class.java) { backup.upgraded(upgraded) }
         }
     }
@@ -102,9 +103,24 @@ class ConfigBackupTest {
         }
     }
 
+    @Test fun versionSixKeepsNativeBatteryAndInheritsTheSelectedPalette() {
+        val v6 = backup.copy(version = 6)
+        val old = (shade - Prefs.KEY_SHADE_SYSTEM_COLORS) + mapOf(
+            Prefs.KEY_SHADE_NATIVE to JsonPrimitive(true),
+            Prefs.KEY_COLOR_SUPER_CHARGING_ON_DARK to JsonPrimitive(0xff31aabc.toInt()),
+        )
+        val next = old + (Prefs.KEY_SHADE_SYSTEM_COLORS to JsonPrimitive(false))
+        assertEquals(next, v6.upgraded(old))
+        assertThrows(IllegalArgumentException::class.java) { v6.upgraded(next) }
+        for (restore in listOf(false, true)) {
+            val current = next + (Prefs.KEY_SHADE_SYSTEM_COLORS to JsonPrimitive(restore))
+            assertEquals(current, backup.copy(version = 7).upgraded(current))
+        }
+    }
+
     @Test fun rejectInvalidDocuments() {
         for (text in listOf("", "{}", backup.encode().dropLast(1),
-            backup.copy(format = "other").encode(), backup.copy(version = 7).encode(),
+            backup.copy(format = "other").encode(), backup.copy(version = 8).encode(),
             backup.copy(active = -1).encode(), backup.encode() + " ".repeat(131072))) {
             assertThrows(IllegalArgumentException::class.java) { ConfigBackup.read(text.byteInputStream()) }
         }

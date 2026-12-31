@@ -2255,6 +2255,11 @@ public final class TrioRenderer {
      * which variant of a role colour to use: a light icon colour means the status
      * bar is dark, so the light-background variant applies.
      */
+    static int statusColor(TrioAppearance a, TrioState state, int fg) {
+        return state.chargingPaused ? pausedColor(a, fg)
+                : roleColor(a, state.level, state.charging, state.powerSave, state.low, fg, state.chargingSpeed);
+    }
+
     static int roleColor(TrioAppearance a, int level, boolean charging,
                          boolean powerSave, boolean low, int fg) {
         return roleColor(a, level, charging, powerSave, low, fg, ChargeSpeed.NORMAL);

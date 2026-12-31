@@ -438,11 +438,12 @@ public final class TrioAppearance {
 
     /** Immutable per-row settings. Only the dedicated QS header may use this alternate view. */
     public final TrioAppearance controlCenter;
-    public final boolean nativeHeader, independentReadings;
+    public final boolean nativeHeader, shadeSystemColors, independentReadings;
     public final int readoutTop, readoutBottom;
 
     private TrioAppearance(TrioSettings c, boolean header) {
         nativeHeader = header && c.shadeNative;
+        shadeSystemColors = nativeHeader && c.shadeSystemColors;
         independentReadings = header && c.shadeDetails;
         controlCenter = !header && (c.shadeNative || c.shadeDetails) ? new TrioAppearance(c, true) : this;
         style = c.trioStyle;

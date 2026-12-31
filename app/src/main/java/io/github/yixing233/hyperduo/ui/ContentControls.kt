@@ -186,6 +186,8 @@ internal fun ContentControlRow(
             ContentToggle(settings.shadeNative, R.string.shade_native_title,
                 R.string.shade_native_summary, master) { value -> update { it.setShadeNative(value) } }
             if (settings.shadeNative) {
+                ContentToggle(settings.shadeSystemColors, R.string.shade_system_colors_title,
+                    R.string.shade_system_colors_summary, master) { value -> update { it.setShadeSystemColors(value) } }
                 ContentChoice(settings.shadeSignal, R.string.shade_signal_title, null,
                     listOf(R.string.stacked_signal_title, R.string.parallel_signal_title,
                         R.string.data_sim_only_title), master) { value -> update { it.setShadeSignal(value) } }

@@ -361,7 +361,7 @@ public final class TrioSettings {
      * <p>Shown only while a charger is attached; see {@link Prefs#KEY_PERF_POWER}.
      */
     public boolean perfPower;
-    public boolean shadeNative, shadeDetails;
+    public boolean shadeNative, shadeSystemColors, shadeDetails;
     public int shadeTop = Prefs.READING_FOLLOW, shadeBottom = Prefs.READING_FOLLOW;
     public int shadeSignal, shadeType;
 
@@ -670,6 +670,7 @@ public final class TrioSettings {
         s.duoTop = readDuoTop(p.getString(Prefs.KEY_DUO_TOP, ""));
         s.perfPower = p.getBoolean(Prefs.KEY_PERF_POWER, Prefs.DEF_PERF_POWER);
         s.shadeNative = p.getBoolean(Prefs.KEY_SHADE_NATIVE, false);
+        s.shadeSystemColors = p.getBoolean(Prefs.KEY_SHADE_SYSTEM_COLORS, false);
         s.shadeDetails = p.getBoolean(Prefs.KEY_SHADE_DETAILS, false);
         s.shadeTop = Prefs.shadeReading(p.getInt(Prefs.KEY_SHADE_TOP, Prefs.READING_FOLLOW));
         s.shadeBottom = Prefs.shadeReading(p.getInt(Prefs.KEY_SHADE_BOTTOM, Prefs.READING_FOLLOW));
@@ -1172,6 +1173,7 @@ public final class TrioSettings {
         s.duoTop = duoTop == null ? null : duoTop.clone();
         s.perfPower = perfPower;
         s.shadeNative = shadeNative;
+        s.shadeSystemColors = shadeSystemColors;
         s.shadeDetails = shadeDetails;
         s.shadeTop = shadeTop;
         s.shadeBottom = shadeBottom;
@@ -1360,6 +1362,7 @@ public final class TrioSettings {
             case Prefs.KEY_DUO_TOP: duoTop = src.duoTop == null ? null : src.duoTop.clone(); return true;
             case Prefs.KEY_PERF_POWER: perfPower = src.perfPower; return true;
             case Prefs.KEY_SHADE_NATIVE: shadeNative = src.shadeNative; return true;
+            case Prefs.KEY_SHADE_SYSTEM_COLORS: shadeSystemColors = src.shadeSystemColors; return true;
             case Prefs.KEY_SHADE_DETAILS: shadeDetails = src.shadeDetails; return true;
             case Prefs.KEY_SHADE_TOP: shadeTop = src.shadeTop; return true;
             case Prefs.KEY_SHADE_BOTTOM: shadeBottom = src.shadeBottom; return true;
@@ -1551,6 +1554,7 @@ public final class TrioSettings {
         s.duoTop = readDuoTop(bundle.getString(Prefs.KEY_DUO_TOP, ""));
         s.perfPower = bundle.getBoolean(Prefs.KEY_PERF_POWER, Prefs.DEF_PERF_POWER);
         s.shadeNative = bundle.getBoolean(Prefs.KEY_SHADE_NATIVE, false);
+        s.shadeSystemColors = bundle.getBoolean(Prefs.KEY_SHADE_SYSTEM_COLORS, false);
         s.shadeDetails = bundle.getBoolean(Prefs.KEY_SHADE_DETAILS, false);
         s.shadeTop = Prefs.shadeReading(bundle.getInt(Prefs.KEY_SHADE_TOP, Prefs.READING_FOLLOW));
         s.shadeBottom = Prefs.shadeReading(bundle.getInt(Prefs.KEY_SHADE_BOTTOM, Prefs.READING_FOLLOW));
@@ -1818,6 +1822,7 @@ public final class TrioSettings {
         b.putString(Prefs.KEY_DUO_TOP, encodedDuoTop());
         b.putBoolean(Prefs.KEY_PERF_POWER, perfPower);
         b.putBoolean(Prefs.KEY_SHADE_NATIVE, shadeNative);
+        b.putBoolean(Prefs.KEY_SHADE_SYSTEM_COLORS, shadeSystemColors);
         b.putBoolean(Prefs.KEY_SHADE_DETAILS, shadeDetails);
         b.putInt(Prefs.KEY_SHADE_TOP, shadeTop);
         b.putInt(Prefs.KEY_SHADE_BOTTOM, shadeBottom);
@@ -2016,6 +2021,7 @@ public final class TrioSettings {
                 // on showing its old state.
                 && perfPower == s.perfPower
                 && shadeNative == s.shadeNative
+                && shadeSystemColors == s.shadeSystemColors
                 && shadeDetails == s.shadeDetails
                 && shadeTop == s.shadeTop
                 && shadeBottom == s.shadeBottom
@@ -2228,6 +2234,7 @@ public final class TrioSettings {
         h = h * 31 + (hideHd ? 1 : 0);
         h = h * 31 + (perfPower ? 1 : 0);
         h = h * 31 + (shadeNative ? 1 : 0);
+        h = h * 31 + (shadeSystemColors ? 1 : 0);
         h = h * 31 + (shadeDetails ? 1 : 0);
         h = h * 31 + shadeTop;
         h = h * 31 + shadeBottom;

@@ -272,9 +272,7 @@ final class ColorOsShade {
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(frame.stroke);
         int fg = state.foreground();
-        int role = state.chargingPaused ? TrioRenderer.pausedColor(a, fg)
-                : TrioRenderer.roleColor(a, state.level, state.charging, state.powerSave,
-                        state.low, fg, state.chargingSpeed);
+        int role = TrioRenderer.statusColor(a, state, fg);
         if (state.chargingPaused && a.pausedGrayAll) fg = role;
         measure.setPath(outline, false);
         float gap = 1f - ShadeGeometry.ramp(progress, .06f, .55f);

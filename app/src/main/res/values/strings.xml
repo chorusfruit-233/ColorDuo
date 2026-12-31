@@ -154,6 +154,8 @@
     <string name="bolt_follow">跟随组件排序</string>
     <string name="shade_native_title">控制中心使用原生电池</string>
     <string name="shade_native_summary">只在控制中心切换到系统电池和 Wi-Fi，可另选信号布局和网络类型。</string>
+    <string name="shade_system_colors_title">恢复系统配色</string>
+    <string name="shade_system_colors_summary">开启后，控制中心的原生电池使用系统配色。关闭时沿用已启用的状态颜色和闪电配色。</string>
     <string name="shade_signal_title">信号布局</string>
     <string name="shade_type_title">网络类型</string>
     <string name="shade_type_auto">沿用环外设置</string>
