@@ -46,6 +46,11 @@ final class ColorOsSizing {
         return fresh;
     }
 
+    static View mirrorSource(ViewGroup frame) {
+        Mirror mirror = MIRRORS.get(frame);
+        return mirror != null && mirror.attached ? mirror.source.get() : null;
+    }
+
     static void mirrorAttached(ViewGroup frame,boolean attached) {
         Mirror mirror=MIRRORS.get(frame);
         if(mirror!=null) mirror.attached=attached;

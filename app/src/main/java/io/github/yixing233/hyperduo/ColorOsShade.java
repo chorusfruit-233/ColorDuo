@@ -24,9 +24,11 @@ final class ColorOsShade {
     private final PathMeasure measure = new PathMeasure();
     private final RectF corner = new RectF();
     private final ShadeGeometry.Frame frame = new ShadeGeometry.Frame();
+    private final ShadeGeometry.Projection projection = new ShadeGeometry.Projection();
+    private final RectF cell = new RectF();
     private int layer = -1, left, right, height, targetLeft, targetW;
     private float progress, density, targetX, targetY, targetH;
-    private boolean rtl, failed;
+    private boolean rtl, failed, mirrorFailed, mirrorLogged;
 
     private final TrioState state;
     private Source source;
@@ -89,10 +91,11 @@ final class ColorOsShade {
         this.state = state;
         fade.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_OUT));
         paint.setStrokeCap(Paint.Cap.ROUND);
+        paint.setFilterBitmap(true);
     }
 
-    boolean begin(Canvas c, ViewGroup meter, View readings, View icon, View content, float fraction) {
-        if (failed || layer >= 0 || !ShadeGeometry.transitioning(fraction)) return false;
+    private boolean readSlot(ViewGroup meter, View readings, View icon, View content) {
+        if (failed || layer >= 0) return false;
         // The horizontal style is a FrameLayout with a progress bar. Other styles use the image.
         View target = visible(content) ? content : icon;
         if (!visible(target) || target.getParent() != meter) return false;
@@ -108,10 +111,79 @@ final class ColorOsShade {
         targetW = target.getWidth();
         targetH = Math.min(target.getHeight(), targetW * .75f);
         density = meter.getResources().getDisplayMetrics().density;
+        return true;
+    }
+
+    boolean begin(Canvas c, ViewGroup meter, View readings, View icon, View content, float fraction) {
+        if (!ShadeGeometry.transitioning(fraction) || !readSlot(meter, readings, icon, content)) return false;
         progress = fraction;
         // Isolate only this meter. The mask below leaves the readings and neighboring icons intact.
         layer = c.saveLayer(0, 0, meter.getWidth(), height, null);
         return true;
+    }
+
+    /**
+     * Replay just the real QS battery in place of the phone battery. The frame draws
+     * the rest of its original source afterwards, with this cell excluded until the
+     * matching after hook. Do not alter a view or invalidate the phone's display list.
+     */
+    int project(Canvas c, ViewGroup mirror, View root, View image, float statusScale,
+                ViewGroup meter, View readings, View icon, View content, float position) {
+        if (mirrorFailed || !visible(image) || root.getWidth() <= 0 || !(statusScale > 0f)
+                || !readSlot(meter, readings, icon, content)) return -1;
+        // SystemIconFakeFrame draws root in local coordinates, end-aligned. Window
+        // coordinates include the pager translation and belong to a different window.
+        cell.set(0, 0, image.getWidth(), image.getHeight());
+        for (View v = image; v != root; ) {
+            if (!(v.getParent() instanceof View)) return -1;
+            View parent = (View) v.getParent();
+            if (!v.getMatrix().isIdentity()) v.getMatrix().mapRect(cell);
+            cell.offset(v.getLeft() - parent.getScrollX(), v.getTop() - parent.getScrollY());
+            v = parent;
+        }
+        if (mirror.getLayoutDirection() != View.LAYOUT_DIRECTION_RTL)
+            cell.offset(mirror.getWidth() - root.getWidth(), 0);
+        if (cell.isEmpty()) return -1;
+        TrioSettings settings = TrioConfig.get();
+        if (!settings.enabled || !settings.shadeNative || state.level < 0) return -1;
+        TrioAppearance a = TrioAppearance.of(settings);
+        boolean outside = a.boltMode == Prefs.BOLT_OUTSIDE && (state.charging || state.chargingPaused);
+        TrioSizing.Metrics size = TrioSizing.measure(a, density, height, right - left, outside);
+        if (!(size.scale > 0f)) return -1;
+        projection.set(position, rtl, cell.width(), cell.height(), statusScale, left, right,
+                height, size.width, size.scale);
+        int save = c.save();
+        try {
+            if (!c.clipRect(cell)) return -1;
+            c.translate(cell.left + projection.x, cell.top + projection.y);
+            c.scale(projection.scale, projection.scale);
+            if (!c.clipRect(left, 0, right, height)) return -1;
+            // The early frames need no native children. During reveal, keep the
+            // layer set so dispatchDraw cannot recursively apply the morph twice.
+            progress = position;
+            boolean reveal = ShadeGeometry.nativeReveal(position) > 0f;
+            if (reveal) {
+                layer = c.saveLayer(left, 0, right, height, null);
+                meter.draw(c);
+            }
+            if (ShadeGeometry.transitioning(position))
+                drawTransition(c, settings, a, size, outside, reveal);
+        } catch (Throwable error) {
+            mirrorFailed = true;
+            TrioHooks.log(TrioHooks.LOG_WARN, "ColorOS QS mirror unavailable: " + error);
+            return -1;
+        } finally {
+            layer = -1;
+            c.restoreToCount(save);
+        }
+        if (!mirrorLogged && TrioConfig.debugLog()) {
+            mirrorLogged = true;
+            TrioHooks.log(TrioHooks.LOG_INFO, "ColorOS QS mirror: progress=" + position
+                    + " source=" + cell + " slot=" + (right - left) + "x" + height);
+        }
+        int clip = c.save();
+        c.clipOutRect(cell);
+        return clip;
     }
 
     private static boolean visible(View v) {
@@ -128,36 +200,41 @@ final class ColorOsShade {
             boolean outside = a.boltMode == Prefs.BOLT_OUTSIDE && (state.charging || state.chargingPaused);
             TrioSizing.Metrics size = TrioSizing.measure(a, density, height, right - left, outside);
             if (size.width <= 0 || size.height <= 0 || size.scale <= 0f) return;
-            float originX = rtl ? left : right - size.width;
-            float originY = (height - size.height) * .5f;
-            if (source == null || source.bitmap.getWidth() != size.width || source.bitmap.getHeight() != size.height)
-                source = new Source(Bitmap.createBitmap(size.width, size.height, Bitmap.Config.ARGB_8888));
-            source.capture(state, settings, a, size);
-            if (!revealNative(c)) return;
-            float accessory = ShadeGeometry.sourceAlpha(progress);
-            if (accessory > 0f) {
-                paint.setAlpha(Math.round(255 * accessory));
-                c.drawBitmap(source.bitmap, originX, originY, paint);
-            }
-            TrioSizing.Bounds bounds = TrioSizing.bounds(a, outside);
-            float scale = size.scale;
-            float dx = originX + (size.width - bounds.width * scale) * .5f - bounds.x * scale;
-            float dy = originY + (size.height - bounds.height * scale) * .5f - bounds.y * scale;
-            float cx = a.ring ? TrioGeometry.B_CX : (TrioGeometry.CAP_LEFT + TrioGeometry.capRight()) * .5f;
-            float cy = a.ring ? TrioGeometry.B_CY : (TrioGeometry.CAP_TOP + TrioGeometry.CAP_BOTTOM) * .5f;
-            float w = a.ring ? 2f * TrioGeometry.B_R : TrioGeometry.capRight() - TrioGeometry.CAP_LEFT;
-            float h = a.ring ? w : TrioGeometry.CAP_BOTTOM - TrioGeometry.CAP_TOP;
-            float stroke = a.ringStroke * (a.ring ? 1f : TrioGeometry.CAP_STROKE_RATIO);
-            frame.set(progress, dx + (cx + a.batteryDx) * scale, dy + (cy + a.batteryDy) * scale,
-                    w * scale, h * scale, stroke * scale, targetX, targetY, targetW, targetH);
-            drawContour(c, state, a, ShadeGeometry.outlineAlpha(progress));
-            drawReadings(c, a, originX, originY);
+            drawTransition(c, settings, a, size, outside, true);
         } catch (Throwable error) {
             failed = true;
             TrioHooks.log(TrioHooks.LOG_WARN, "ColorOS QS transition disabled for this meter: " + error);
         } finally {
             c.restoreToCount(saved);
         }
+    }
+
+    private void drawTransition(Canvas c, TrioSettings settings, TrioAppearance a,
+                                TrioSizing.Metrics size, boolean outside, boolean hasNative) {
+        float originX = rtl ? left : right - size.width;
+        float originY = (height - size.height) * .5f;
+        if (source == null || source.bitmap.getWidth() != size.width || source.bitmap.getHeight() != size.height)
+            source = new Source(Bitmap.createBitmap(size.width, size.height, Bitmap.Config.ARGB_8888));
+        source.capture(state, settings, a, size);
+        if (hasNative && !revealNative(c)) return;
+        float accessory = ShadeGeometry.sourceAlpha(progress);
+        if (accessory > 0f) {
+            paint.setAlpha(Math.round(255 * accessory));
+            c.drawBitmap(source.bitmap, originX, originY, paint);
+        }
+        TrioSizing.Bounds bounds = TrioSizing.bounds(a, outside);
+        float scale = size.scale;
+        float dx = originX + (size.width - bounds.width * scale) * .5f - bounds.x * scale;
+        float dy = originY + (size.height - bounds.height * scale) * .5f - bounds.y * scale;
+        float cx = a.ring ? TrioGeometry.B_CX : (TrioGeometry.CAP_LEFT + TrioGeometry.capRight()) * .5f;
+        float cy = a.ring ? TrioGeometry.B_CY : (TrioGeometry.CAP_TOP + TrioGeometry.CAP_BOTTOM) * .5f;
+        float w = a.ring ? 2f * TrioGeometry.B_R : TrioGeometry.capRight() - TrioGeometry.CAP_LEFT;
+        float h = a.ring ? w : TrioGeometry.CAP_BOTTOM - TrioGeometry.CAP_TOP;
+        float stroke = a.ringStroke * (a.ring ? 1f : TrioGeometry.CAP_STROKE_RATIO);
+        frame.set(progress, dx + (cx + a.batteryDx) * scale, dy + (cy + a.batteryDy) * scale,
+                w * scale, h * scale, stroke * scale, targetX, targetY, targetW, targetH);
+        drawContour(c, state, a, ShadeGeometry.outlineAlpha(progress));
+        drawReadings(c, a, originX, originY);
     }
 
     /** As in ShadeMorph, only one battery owns each pixel along the advancing edge.
@@ -247,7 +324,10 @@ final class ColorOsShade {
         if (source.boltHeight > 0f && progress < .9f) {
             float move = ShadeGeometry.ramp(progress, .06f, .8f);
             float opacity = 1f - ShadeGeometry.ramp(progress, .72f, .90f);
-            float endX = targetLeft + targetW * (rtl ? .14f : .86f);
+            // The glyph layout is independent of the panel direction. Keep an
+            // inline bolt on its original side instead of crossing the digits.
+            boolean onLeft = source.digits != null ? source.boltX < source.valueX : rtl;
+            float endX = targetLeft + targetW * (onLeft ? .14f : .86f);
             TrioRenderer.drawChargeMark(c, ShadeGeometry.mix(originX + source.boltX, endX, move),
                     ShadeGeometry.mix(originY + source.boltY, targetY, move),
                     ShadeGeometry.mix(source.boltHeight, targetH * .56f, move),

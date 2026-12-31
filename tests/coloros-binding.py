@@ -105,7 +105,17 @@ class BindingTest {
         void translate(float x,float dy){y+=dy;}
         void restoreToCount(int save){y=old;}
     }
-    static class TrioConfig {static boolean debug;static boolean debugLog(){return debug;}}
+    static class TrioConfig {
+        static final TrioConfig settings=new TrioConfig();
+        static TrioConfig get(){return settings;}
+        boolean shadeNative;
+        static boolean debug;static boolean debugLog(){return debug;}
+    }
+    static int projectShade(ViewGroup frame,Canvas canvas){
+        int save=canvas.save();
+        canvas.translate(0,5);
+        return save;
+    }
     static class ColorOsDiagnostics {
         static ViewGroup current;
         static ViewGroup enterMirror(ViewGroup frame){ViewGroup previous=current;current=frame;return previous;}
@@ -229,6 +239,15 @@ class BindingTest {
         check(ColorOsDiagnostics.current==previousMirror,"nested diagnostic source context is restored");
         try {drawMirror(new XposedInterface.Chain(mirror,a->{throw new IllegalStateException("audit");},canvas));}
         catch(IllegalStateException expected){check(ColorOsDiagnostics.current==previousMirror,"failed native draw restores diagnostic source context");}
+        TrioConfig.settings.shadeNative=true;
+        try {drawMirror(new XposedInterface.Chain(mirror,a->{
+            check(canvas.y==8,"the original replay receives the projected clip");
+            throw new IllegalStateException("replay");
+        },canvas));throw new AssertionError("draw must propagate");}
+        catch(IllegalStateException expected){
+            check(canvas.y==3 && ColorOsDiagnostics.current==previousMirror,
+                    "the projection and trace unwind even if a native replay fails");
+        }
         TrioConfig.debug=false;
         System.out.println("Stable native binder transactions passed: "+checks+" checks");
     }

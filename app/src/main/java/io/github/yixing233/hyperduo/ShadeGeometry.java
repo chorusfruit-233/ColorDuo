@@ -58,6 +58,25 @@ final class ShadeGeometry {
         return 1f - ramp(position, .78f, .92f);
     }
 
+    /** Fit the same header drawing into the cell replayed by SystemIconFakeFrame.
+     * At rest the glyph has its status-bar size. By the handoff, align the OEM slot to the end. */
+    static final class Projection {
+        float x, y, scale;
+
+        void set(float p, boolean rtl, float width, float height, float statusScale,
+                 int left, int right, int rowHeight, int glyphWidth, float glyphScale) {
+            float t = outlineProgress(p);
+            float from = statusScale / glyphScale;
+            float to = Math.min(1f, Math.min(width / (right - left), height / rowHeight));
+            float center = rtl ? left + glyphWidth * .5f : right - glyphWidth * .5f;
+            float startX = width * .5f - center * from;
+            float endX = rtl ? -left * to : width - right * to;
+            scale = mix(from, to, t);
+            x = mix(startX, endX, t);
+            y = (height - rowHeight * scale) * .5f;
+        }
+    }
+
     /** Fit between the readings strip and the outside edge without changing row measurements. */
     static final class Frame {
         float x, y, width, height, radius, stroke;

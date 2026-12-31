@@ -48,6 +48,19 @@ public final class ColorOsLayoutTest {
         Node splitHeader = container.add(new Node("header"));
         Node splitMeter = splitHeader.add(new Node("quick_qs_status_icons")).add(new Node("batteryRemainingIcon"));
         check(ColorOsLayout.controlHeaderFor(splitMeter, TREE) == splitHeader, "separate QS header selected");
+        Node replay = container.parent.add(new Node("separateqs_fake_status_layout"))
+                .add(new Node("qs_fake_statusicon_container")).add(new Node("SystemIconFakeFrame"));
+        Node combined = header.parent.add(new Node("qs_fake_status_layout"))
+                .add(new Node("qs_fake_statusicon_container")).add(new Node("SystemIconFakeFrame"));
+        check(ColorOsLayout.controlMirrorPanel(replay, TREE) == container.parent
+                && ColorOsLayout.controlMirrorPanel(combined, TREE) == header.parent, "match the exact QS roots");
+        check(!ColorOsLayout.inPanel(header, ColorOsLayout.controlMirrorPanel(replay, TREE), TREE),
+                "a separate mirror may not render a combined header");
+        for (String id : List.of("qs_keyguard_fake_statusicon_container", "simple_qs_fake_statusbar_icons_container",
+                "qs_fake_pricacy_container", "qs_fake_clock_container")) {
+            Node unrelated = replay.parent.parent.add(new Node(id)).add(new Node("frame"));
+            check(ColorOsLayout.controlMirrorPanel(unrelated, TREE) == null, "ignore " + id);
+        }
         Node notify = pager.add(new Node("notification_panel")).add(new Node("notification_container_parent"));
         Node other = notify.add(new Node("split_shade_status_bar")).add(new Node("rightLayout"))
                 .add(new Node("quick_qs_status_icons")).add(new Node("batteryRemainingIcon"));

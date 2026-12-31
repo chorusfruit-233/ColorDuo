@@ -441,7 +441,9 @@ public final class ColorOsSizingTest {
               "shrinking the glyph releases unnecessary overflow");
         s.glyphScale=150;
         replayOwner.measure(replayBattery,replayImage,TrioAppearance.of(s));
+        check(ColorOsSizing.mirrorSource(replayFrame)==replaySource,"an attached replay identifies its source");
         ColorOsSizing.mirrorAttached(replayFrame,false);
+        check(ColorOsSizing.mirrorSource(replayFrame)==null,"a detached replay cannot project the source");
         replayOwner.measure(replayBattery,replayImage,TrioAppearance.of(s));
         check(replayFrame.params.height==20 && replayFrame.clipChildren && replayFrame.getClipBounds().top==0,
               "detaching a replay restores native clipping immediately");

@@ -81,8 +81,33 @@ public final class ShadeTest {
         }
     }
 
+    private static void projection() {
+        ShadeGeometry.Projection frame = new ShadeGeometry.Projection();
+        for (boolean rtl : new boolean[]{false, true}) {
+            // A 150% status glyph is replayed in an 80px row. The real meter
+            // contains a 96px readings strip, which must stay outside the clip.
+            int left = rtl ? 0 : 96, right = left + 88;
+            float previousScale = Float.POSITIVE_INFINITY;
+            for (int i = 0; i <= 100; i++) {
+                frame.set(i / 100f, rtl, 119, 119, 1.5f, left, right, 80, 80, 1f);
+                float center = frame.x + (rtl ? left + 40 : right - 40) * frame.scale;
+                if (i == 0) check(Math.abs(center - 59.5f) < .001f && frame.scale == 1.5f,
+                        "start centered at the source glyph scale");
+                check(Math.abs(frame.y + 40 * frame.scale - 59.5f) < .001f,
+                        "do not inherit the shorter row's vertical offset");
+                check(frame.scale <= previousScale && frame.scale >= 1f, "continuous scale to native slot");
+                previousScale = frame.scale;
+                if (i >= 56) check(frame.scale == 1f && (rtl ? frame.x + left == 0 : frame.x + right == 119),
+                        "align the same end edge before the system crossfade");
+            }
+            frame.set(1, rtl, 44, 40, .5f, left, right, 80, 44, .5f);
+            check(frame.scale == .5f, "keep a larger native slot inside a small image");
+        }
+    }
+
     public static void main(String[] args) {
         timing();
+        projection();
         for (int style : new int[] {Prefs.STYLE_RING, Prefs.STYLE_CAPSULE}) {
             capture(style);
             TrioSettings s = TrioSettings.defaults();

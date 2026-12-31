@@ -694,6 +694,7 @@ final class ColorOsHooks {
     private static final class MirrorCall {
         ViewGroup previous;
         boolean trace;
+        int clip = -1;
     }
 
     private static void drawMirror(HookRuntime.Call call) {
@@ -702,12 +703,45 @@ final class ColorOsHooks {
         call.data = state;
         state.trace = TrioConfig.debugLog();
         if (state.trace) state.previous = ColorOsDiagnostics.enterMirror(frame);
+        if (TrioConfig.get().shadeNative) state.clip = projectShade(frame, (Canvas) call.args[0]);
     }
 
     private static void afterMirror(HookRuntime.Call call) {
         if (!(call.data instanceof MirrorCall)) return;
         MirrorCall state = (MirrorCall) call.data;
         if (state.trace) ColorOsDiagnostics.leaveMirror(state.previous);
+        if (state.clip >= 0) ((Canvas) call.args[0]).restoreToCount(state.clip);
+    }
+
+    // The phone status bar is also replayed by the notification shade. Only replace
+    // its image in the QS copy, even when both copies use the same cached display list.
+    private static int projectShade(ViewGroup frame, Canvas canvas) {
+        View panel = ColorOsLayout.controlMirrorPanel(frame, VIEW_TREE);
+        if (panel == null) return -1;
+        View source = ColorOsSizing.mirrorSource(frame);
+        if (source == null) return -1;
+        Host controls = null, status = null;
+        for (WeakReference<Host> ref : HOSTS.values()) {
+            Host host = ref.get();
+            if (host == null || !host.active) continue;
+            if (host.nativeHeader && host.shadeMotion != null
+                    && ColorOsLayout.inPanel(host.controlHeader, panel, VIEW_TREE)) {
+                if (controls != null) return -1;
+                controls = host;
+            } else if (!host.nativeHeader && host.image != null
+                    && ColorOsLayout.inPanel(host.image, source, VIEW_TREE) && host.image.getDrawable() == host.glyph) {
+                if (status != null) return -1;
+                status = host;
+            }
+        }
+        if (controls == null || status == null || !shadeAnimationsEnabled(controls.meter)) return -1;
+        ShadeMotion motion = controls.shadeMotion;
+        motion.bindMirror(frame);
+        float position = motion.position;
+        if (!(position > 0f) || (!motion.bound && position != 1f)) return -1;
+        if (controls.transition == null) controls.transition = new ColorOsShade(controls.state);
+        return controls.transition.project(canvas, frame, source, status.image, status.ownedScale,
+                controls.meter, controls.extra, controls.image, controls.find("battery_content"), position);
     }
 
     static boolean controlCenterVisible() {
@@ -760,6 +794,7 @@ final class ColorOsHooks {
     private static final class ShadeMotion implements Runnable {
         private final View meter;
         private final Runnable closeTimeout = this::cancel;
+        private WeakReference<ViewGroup> mirror;
         private float position, target;
         private long lastTime, started;
         private boolean bound, scheduled;
@@ -773,8 +808,29 @@ final class ColorOsHooks {
             return bound ? position : Float.NaN;
         }
 
+        void bindMirror(ViewGroup frame) {
+            if (mirror == null || mirror.get() != frame) mirror = new WeakReference<>(frame);
+        }
+
+        private void redraw() {
+            meter.invalidate();
+            ViewGroup frame = mirror != null ? mirror.get() : null;
+            if (frame != null && frame.isAttachedToWindow()) frame.invalidate();
+        }
+
         void moveTo(float fraction) {
-            if (target == 0f) meter.removeCallbacks(closeTimeout);
+            if (target == 0f) {
+                meter.removeCallbacks(closeTimeout);
+                // The frame may already have cached the closed glyph. Force its first
+                // redraw even if SystemUI is only animating parent properties.
+                for (ViewGroup frame : ColorOsSizing.trackedMirrors()) {
+                    View panel = ColorOsLayout.controlMirrorPanel(frame, VIEW_TREE);
+                    if (panel != null && frame.isAttachedToWindow() && ColorOsLayout.inPanel(meter, panel, VIEW_TREE)) {
+                        bindMirror(frame);
+                        break;
+                    }
+                }
+            }
             target = fraction;
             if (!bound) {
                 if (position == target) return;
@@ -808,7 +864,7 @@ final class ColorOsHooks {
             position = ShadeGeometry.advance(position, target, now - lastTime, now - started);
             lastTime = now;
             if (ShadeGeometry.atNative(position, target)) bound = false;
-            meter.invalidate();
+            redraw();
             if (position != target) {
                 scheduled = true;
                 meter.postOnAnimation(this);
@@ -820,7 +876,8 @@ final class ColorOsHooks {
             if (target == 0f) meter.removeCallbacks(closeTimeout);
             scheduled = false;
             position = target;
-            if (bound) meter.invalidate();
+            if (bound || mirror != null) redraw();
+            mirror = null;
             bound = false;
         }
     }

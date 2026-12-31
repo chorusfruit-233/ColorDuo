@@ -146,6 +146,9 @@ public final class ColorOsHostTest {
         }
     }
     static class ColorOsSizing {
+        static final Map<ViewGroup,View> sources=new IdentityHashMap<>();
+        static Set<ViewGroup> trackedMirrors(){return sources.keySet();}
+        static View mirrorSource(ViewGroup frame){return frame.attached?sources.get(frame):null;}
         boolean released;
         TrioSizing.Metrics measure(ViewGroup meter,View image,TrioAppearance a,boolean outside){
             released=false;
@@ -186,6 +189,20 @@ public final class ColorOsHostTest {
     static int hostEvents;
     static void invalidateHosts(){hostEvents++;}
     static final Map<View,WeakReference<Host>> HOSTS=new HashMap<>();
+    static class Canvas {float position;View image;View meter;}
+    static class ColorOsShade {
+        ColorOsShade(State state){}
+        int project(Canvas canvas,ViewGroup frame,View source,View image,float scale,ViewGroup meter,
+                    View readings,View icon,View content,float p){
+            canvas.position=p;canvas.image=image;canvas.meter=meter;
+            return 1;
+        }
+    }
+    static ViewGroup addMirror(View panel,String parent,View root){
+        ViewGroup frame=new ViewGroup();frame.parent=new View();frame.parent.id=parent;frame.parent.parent=panel;
+        ColorOsSizing.sources.put(frame,root);
+        return frame;
+    }
 @EXPANSION@
     static class MAIN {static void post(Runnable r){r.run();}}
     static void start(Object context){}
@@ -212,7 +229,8 @@ public final class ColorOsHostTest {
         boolean pagerProgress;
         float expansion=Float.NaN;
         ShadeMotion shadeMotion;
-        Object transition;
+        ColorOsShade transition;
+        View find(String name){return null;}
         final boolean main;
         Host(boolean main,boolean constraintParent){
             this.main=main;
@@ -391,23 +409,50 @@ public final class ColorOsHostTest {
         expansionChanged(new View(),.5f,true);
         check(Float.isNaN(controls.expansion),"another display cannot drive this panel");
         expansionChanged(qsPage,0,true);
+        HOSTS.put(main.meter,new WeakReference<>(main));
+        View root=main.meter.parent;
+        ViewGroup frame=addMirror(area,"qs_fake_statusicon_container",root);
+        ViewGroup otherPanel=addMirror(new View(),"qs_fake_statusicon_container",root);
+        ViewGroup simple=addMirror(area,"simple_qs_fake_statusbar_icons_container",root);
+        ViewGroup lock=addMirror(area,"qs_keyguard_fake_statusicon_container",root);
+        Canvas c=new Canvas();
+        check(projectShade(frame,c)==-1,"do not change the resting mirror");
+        expansionChanged(qsPage,.08f,true);
+        check(frame.invalidations==1 && simple.invalidations==0 && lock.invalidations==0,
+                "wake the cached QS frame at the first positive progress");
+        controls.meter.step(16);
+        check(projectShade(frame,c)==1 && c.position==16f/215f && c.image==main.image && c.meter==controls.meter,
+                "before header fade-in the replay already shows the real QS motion");
+        check(projectShade(simple,c)==-1 && projectShade(lock,c)==-1 && projectShade(otherPanel,c)==-1,
+                "same status source never changes the notification, keyguard or other page replay");
+        ColorOsSizing.sources.put(frame,new View());
+        check(projectShade(frame,c)==-1,"do not cover a newly rebound source");
+        ColorOsSizing.sources.put(frame,root);
         expansionChanged(qsPage,.43f,true);
         expansionChanged(header,0,false);
         check(controlCenterVisible()&&controls.expansion==.43f&&Float.isNaN(notification.expansion),
                 "pager progress wins over the reused header but stays on the correct page");
         controls.meter.step(16);
-        check(controls.shadeMotion.drawPosition()==16f/215f, "separate and combined QS share timing");
+        check(controls.shadeMotion.drawPosition()==32f/215f && projectShade(frame,c)==1
+                && c.position==controls.shadeMotion.drawPosition() && frame.invalidations==3,
+                "same clock redraws both layers without another expansion callback");
         qsPage.visibility=View.GONE;
         check(!controlCenterVisible(),"hidden QS page stops reading even with stale progress");
         qsPage.visibility=View.VISIBLE;
         expansionChanged(qsPage,.12f,true);
-        check(controls.expansion==.12f,"separate QS supports reversing the gesture");
+        controls.meter.step(16);
+        check(controls.expansion==.12f && projectShade(frame,c)==1 && c.position==.12f,
+                "reversing the gesture keeps both layers in sync");
+        doze.asleep=true;
+        check(projectShade(frame,c)==-1,"never replay a transition during doze");
+        doze.asleep=false;
         expansionChanged(qsPage,0,true);
         check(!controlCenterVisible(),"separate QS collapse stops the extra readings");
         panel.nativeHeader=false;controls.applyInternal();
         check(controls.image.drawable==controls.glyph&&controls.extra.last==panel,
                 "separate QS supports independent readings with a custom battery");
         header.parent.id="header_container";controls.applyInternal();
+        check(projectShade(frame,c)==-1,"a reused header cannot keep the old mirror animated");
         check(controls.extra.last==TrioConfig.appearance && !controls.pagerProgress,
                 "returning to the notification page drops the pager binding");
         header.parent.id="quick_settings_container";header.parent.parent=null;
@@ -429,7 +474,7 @@ public final class ColorOsHostTest {
 }
 '''.replace("@METHODS@", methods)
 harness=harness.replace("@RENDER_SNAPSHOT@",render_snapshot)
-harness=harness.replace("@EXPANSION@",hooks[hooks.index("    static boolean controlCenterVisible()"):hooks.index("    private static void beforeShadeDraw")])
+harness=harness.replace("@EXPANSION@",hooks[hooks.index("    private static int projectShade("):hooks.index("    private static void beforeShadeDraw")])
 with tempfile.TemporaryDirectory(prefix="colorduo-hosts-") as directory:
     fixture=Path(directory)/"ColorOsHostTest.java"
     fixture.write_text(harness)

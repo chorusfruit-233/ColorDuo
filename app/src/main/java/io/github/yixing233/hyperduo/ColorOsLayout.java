@@ -46,6 +46,18 @@ final class ColorOsLayout {
         return null;
     }
 
+    /** The early QS icons and the real header are siblings, never use their shared window. */
+    static <N> N controlMirrorPanel(N frame, Tree<N> tree) {
+        N icons = tree.parent(frame);
+        if (icons == null || !"qs_fake_statusicon_container".equals(tree.id(icons))) return null;
+        for (N parent = tree.parent(icons); parent != null; parent = tree.parent(parent)) {
+            String id = tree.id(parent);
+            if ("qs_container_area_layout".equals(id) || "quick_settings_container".equals(id)) return parent;
+            if ("simple_qs_footer".equals(id) || "panel_view_pager".equals(id)) break;
+        }
+        return null;
+    }
+
     /** The pager and notification page share a window. Match the specific QS page by identity. */
     static <N> boolean inPanel(N header, N panel, Tree<N> tree) {
         for (N current = header; current != null; current = tree.parent(current)) {
