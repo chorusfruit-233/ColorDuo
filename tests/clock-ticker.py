@@ -38,7 +38,7 @@ public class DateFormat {
 }''',
     "io/github/yixing233/hyperduo/MemoryTicker.java": "package io.github.yixing233.hyperduo; class MemoryTicker {static void pause(){}}",
 })
-scenes = ("boundaries", "minute", "seconds", "right", "middle", "hidden-middle", "disabled",
+scenes = ("boundaries", "coalescing", "minute", "seconds", "right", "middle", "hidden-middle", "disabled",
           "format", "sleep", "aod", "wake", "config", "time-event", "wake-fallback", "retire", "unavailable")
 with tempfile.TemporaryDirectory(prefix="colorduo-clock-") as directory:
     files = [p for p in (ROOT / "tests/shims").rglob("*.java")

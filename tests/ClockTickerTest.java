@@ -14,12 +14,21 @@ import java.util.TimeZone;
 public final class ClockTickerTest {
     static final long NOW = Instant.parse("2026-11-15T19:41:30.250Z").toEpochMilli();
     static Method refresh;
+    static Handler.Task pending;
     static void check(boolean ok, String message) { if (!ok) throw new AssertionError(message); }
-    static void at(long wall) throws Exception { refresh.invoke(null, wall); }
+    static void at(long wall) throws Exception {
+        pending = Handler.tasks.size() == 1 ? Handler.tasks.get(0) : null;
+        refresh.invoke(null, wall);
+    }
     static void text(String expected) { check(expected.equals(TrioState.sClockText), "clock: " + TrioState.sClockText + " != " + expected); }
     static void deadline(long delay) {
         check(Handler.tasks.size() == 1, "only one timer: " + Handler.tasks.size());
-        check(Handler.tasks.get(0).due() - SystemClock.now == delay, "boundary delay: " + Handler.tasks.get(0).due());
+        Handler.Task task = Handler.tasks.get(0);
+        long actual = task.due() - SystemClock.now;
+        // A lifecycle callback may have just scheduled a tick using the real wall clock.
+        // Only that same queued task may be reused within 1 ms. New posts must be exact.
+        check(actual == delay || (task == pending && Math.abs(actual - delay) == 1),
+                "boundary delay: " + actual + " expected " + delay);
     }
 
     public static void main(String[] args) throws Exception {
@@ -40,6 +49,18 @@ public final class ClockTickerTest {
                         check(delay > 0 && delay <= interval && Math.floorMod(wall + delay, interval) == 0,
                                 "future aligned boundary across clock changes");
                     }
+                break;
+            case "coalescing":
+                // A resume at .251 followed by a controlled .250 refresh keeps the 749 ms timer.
+                at(NOW + 1); deadline(749);
+                Handler.Task earlier = Handler.tasks.get(0);
+                at(NOW); deadline(750);
+                check(Handler.tasks.get(0) == earlier, "one millisecond early reuses the timer");
+                at(NOW - 1); deadline(751);
+                Handler.Task later = Handler.tasks.get(0);
+                check(later != earlier, "two milliseconds of drift reschedules the timer");
+                at(NOW); deadline(750);
+                check(Handler.tasks.get(0) == later, "one millisecond late reuses the timer");
                 break;
             case "minute":
                 s.clockSeconds = false;
