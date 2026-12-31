@@ -44,6 +44,9 @@ public class View implements ViewParent {
     public void setMinimumHeight(int value){minimumHeight=minimumFilter.apply(this,value);}
     public android.graphics.Rect getClipBounds(){return clip==null?null:new android.graphics.Rect(clip.left,clip.top,clip.right,clip.bottom);}
     public void setClipBounds(android.graphics.Rect value){value=clipFilter.apply(this,value);clip=value==null?null:new android.graphics.Rect(value.left,value.top,value.right,value.bottom);}
+    public static final int LAYOUT_DIRECTION_RTL=1;
+    public int x,direction;
+    public int getLayoutDirection(){return direction;}
     public int getWidth(){return width;} public int getHeight(){return height;}
     public int getPaddingTop(){return paddingTop;} public int getPaddingBottom(){return paddingBottom;}
     public boolean isAttachedToWindow(){return attached;}
@@ -67,7 +70,7 @@ public class View implements ViewParent {
     }
     public int getId(){return id;}
     public android.content.res.Resources getResources(){return resources;}
-    public void getLocationInWindow(int[] out){out[0]=0;out[1]=y;}
+    public void getLocationInWindow(int[] out){out[0]=x;out[1]=y;}
     public void setSize(int width,int height){this.width=width;this.height=height;}
 }""",
     "android/view/ViewGroup.java": """package android.view;
@@ -116,7 +119,48 @@ public final class ColorOsSizingTest {
         View v=new View();v.parent=parent;v.height=Math.round(16*density);v.y=Math.round(16*density);
         return v;
     }
+    enum Location { HOME, KEYGUARD, OTHER }
+    static void liveAlert(){
+        PhoneStatusBarView bar=new PhoneStatusBarView();bar.width=400;bar.height=60;
+        KeyguardStatusBarView lock=new KeyguardStatusBarView();lock.width=400;lock.height=60;
+        ViewGroup row=child(bar), strip=child(row), meter=child(row);
+        View image=icon(meter,1);image.width=40;image.x=340;image.y=22;
+        strip.x=258;strip.width=82;
+        android.graphics.Rect r=new android.graphics.Rect(50,0,350,60);
+        check(!ColorOsAlerts.update(Location.OTHER,java.util.List.of(r)), "ignore unsupported alert locations");
+        check(ColorOsAlerts.update(Location.HOME,java.util.List.of(r)), "HOME alert event accepted");
+        check(!ColorOsAlerts.update(Location.HOME,java.util.List.of(r)), "equal rectangles do not request layout");
+        check(ColorOsSizing.stripBoundary(strip)==82, "no readings behind actual capsule");
+        r.left=100;r.right=300;
+        check(ColorOsSizing.stripBoundary(strip)==82, "no reference to reused OEM rectangle");
+        ColorOsSizing owner=new ColorOsSizing();
+        TrioSettings s=TrioSettings.defaults();s.enabled=true;s.trioStyle=Prefs.STYLE_CAPSULE;s.glyphScale=250;
+        check(owner.measure(meter,image,TrioAppearance.of(s)).width==25,"large glyph fits before the live alert");
+        owner.release();
+        ColorOsAlerts.update(Location.HOME,java.util.List.of(r));
+        check(ColorOsSizing.stripBoundary(strip)==47, "partial obstruction preserves near side");
+        strip.parent=lock;
+        check(ColorOsSizing.stripBoundary(strip)==0, "HOME and KEYGUARD are independent");
+        ColorOsAlerts.update(Location.KEYGUARD,java.util.List.of(r));
+        strip.x=60;lock.direction=1;
+        check(ColorOsSizing.stripBoundary(strip)==47, "RTL exclusion mirrors without changing order");
+        lock.width=800;
+        check(ColorOsSizing.stripBoundary(strip)==0, "ignore old alert frame after rotation");
+        strip.parent=child(bar);((ViewGroup)strip.parent).id=3;
+        check(ColorOsSizing.stripBoundary(strip)==0, "QS nested in status bar never inherits alert");
+        int[] snapshot=ColorOsAlerts.snapshot();
+        ColorOsAlerts.update(Location.HOME,null);
+        ColorOsAlerts.update(Location.KEYGUARD,java.util.List.of(new android.graphics.Rect()));
+        check(!ColorOsAlerts.active(), "empty area and null both release all space");
+        ColorOsAlerts.restore(snapshot);strip.parent=row;strip.x=258;
+        check(ColorOsSizing.stripBoundary(strip)==47, "reload restores occupied region");
+        ColorOsAlerts.update(Location.HOME,java.util.List.of());
+        ColorOsAlerts.update(Location.KEYGUARD,null);
+        check(owner.measure(meter,image,TrioAppearance.of(s)).width>25,"dismissal restores requested size");
+        owner.release();
+    }
     public static void main(String[] args){
+        liveAlert();
         View.layoutFilter=ColorOsSizing::retainLayoutParams;
         View.minimumFilter=ColorOsSizing::retainMinimumHeight;
         androidx.constraintlayout.widget.ConstraintLayout.widgetMinimumFilter=ColorOsSizing::retainWidgetMinimumHeight;
@@ -518,7 +562,7 @@ with tempfile.TemporaryDirectory(prefix="colorduo-sizing-") as directory:
                 if p.relative_to(ROOT / "tests/shims").as_posix() not in fixtures]
     sources += [SOURCE / (name + ".java") for name in (
         "Prefs", "TrioSettings", "TrioAppearance", "TrioGeometry", "TrioZones", "TrioSizing",
-        "TrioRenderer", "ChargeFlowRenderer", "DuoPolicy", "ColorOsSizing", "ChargeSpeed")]
+        "TrioRenderer", "ChargeFlowRenderer", "DuoPolicy", "ColorOsAlerts", "ColorOsSizing", "ChargeSpeed")]
     subprocess.run(["javac", "-encoding", "UTF-8", "-d", directory, *map(str, sources)], check=True)
     subprocess.run(["java", "-Djava.awt.headless=true", "-cp", directory,
                     "io.github.yixing233.hyperduo.ColorOsSizingTest"], check=True)

@@ -342,6 +342,7 @@ public final class DuoNoticeTest {
         }
         static int[] outRingDropOrder(Appearance appearance){return new int[]{2,1,0};}
     }
+    static class ColorOsSizing { static int stripBoundary(Object ignored){return 0;} }
     static class ColorOsHooks {static int changes;static void invalidateHosts(){changes++;}}
     Appearance appearance=new Appearance();
     View signal=new View();
@@ -360,7 +361,7 @@ public final class DuoNoticeTest {
         DuoNoticeTest row=new DuoNoticeTest();
         row.signal.width=40;row.perf.width=50;row.type.width=30;
         check(!row.hasVisibleRadioNotice(),"do not claim a warning before layout");
-        OutRingLayout.Plan narrow=row.plan(35,16);
+        OutRingLayout.Plan narrow=row.plan(35,16,0);
         check(narrow.widths[2]==30 && narrow.widths[0]==0 && narrow.widths[1]==0,
               "optional bars and power yield before the explicit warning");
         check(narrow.reserve==30 && narrow.scale==1f,"drop recalculates width without shrinking the warning");
@@ -386,7 +387,7 @@ public final class DuoNoticeTest {
         row.radioNotice=true;
         row.appearance.outOrder=new int[]{2,0,1};
         row.width=35;
-        OutRingLayout.Plan reordered=row.plan(35,16);
+        OutRingLayout.Plan reordered=row.plan(35,16,0);
         check(reordered.widths[0]==30 && reordered.reserve==30,"custom ordering retains warning priority");
         OutRingLayout.Plan empty=OutRingLayout.solve(50,0,0,0,16,new int[]{0,0},
                 new int[]{0,0},new int[]{0,0},5,new int[]{0,1});
@@ -395,26 +396,26 @@ public final class DuoNoticeTest {
         row.appearance.outOrder=new int[]{0,1,2};
         row.signal.width=40;row.perf.width=60;row.type.width=40;
         row.type.height=54;
-        OutRingLayout.Plan tall=row.plan(240,48);
+        OutRingLayout.Plan tall=row.plan(240,48,0);
         check(tall.widths[2]==40 && tall.reserve==125 && Math.abs(tall.scale-48f/54)<0.001f,
               "fit an oversized 5G label before sacrificing any reading");
         row.type.height=44;row.perf.height=52;
-        OutRingLayout.Plan power=row.plan(240,48);
+        OutRingLayout.Plan power=row.plan(240,48,0);
         check(power.widths[1]==60 && power.widths[2]==40 && Math.abs(power.scale-48f/52)<0.001f,
               "a tall power readout must not hide the network type");
         row.perf.height=16;row.type.height=16;
         row.appearance.outOrder=new int[]{0,2,1};
         TrioHooks.left=7;TrioHooks.right=3;TrioHooks.perfGap=5;
-        OutRingLayout.Plan moved=row.plan(240,48);
+        OutRingLayout.Plan moved=row.plan(240,48,0);
         check(moved.reserve==155 && moved.near[1]==197 && moved.near[2]==145,
               "a reordered type keeps both margins and the readout has its own gap");
         row.direction=LAYOUT_DIRECTION_RTL;
-        OutRingLayout.Plan rtl=row.plan(240,48);
+        OutRingLayout.Plan rtl=row.plan(240,48,0);
         check(rtl.reserve==155 && rtl.near[1]==193 && rtl.near[2]==145,"RTL swaps physical type margins");
         row.type.visibility=GONE;
-        check(row.plan(240,48).reserve==105,"a hidden type reserves neither margin");
+        check(row.plan(240,48,0).reserve==105,"a hidden type reserves neither margin");
         row.type.visibility=VISIBLE;row.direction=0;row.appearance.outOrder=new int[]{0,1,2};
-        OutRingLayout.Plan dropped=row.plan(106,48);
+        OutRingLayout.Plan dropped=row.plan(106,48,0);
         check(dropped.reserve==105 && dropped.widths[2]==0 && dropped.widths[1]==60,
               "dropping type also frees both margins before testing the next slot");
         System.out.println("Production warning priority, native fallback, height fit and margins passed");

@@ -166,6 +166,7 @@ final class ColorOsHooks {
         saved.put("settings", TrioConfig.get().toBundle());
         saved.put("context", context);
         saved.put("wifi", wifiFlow);
+        saved.put("alerts", ColorOsAlerts.snapshot());
         saved.put("wifiSample", new Object[] {renderedWifi.connected, renderedWifi.level,
                 renderedWifi.carrierMerged, renderedWifi.kind});
         saved.put("battery", new Object[] {batteryLevelFlow, chargeFlow, savingFlow});
@@ -255,6 +256,7 @@ final class ColorOsHooks {
         wifiFlow = saved.get("wifi");
         Object[] w = (Object[]) saved.get("wifiSample");
         renderedWifi = new WifiSample((Boolean) w[0], (Integer) w[1], (Boolean) w[2], (String) w[3]);
+        ColorOsAlerts.restore(saved.get("alerts"));
         Object[] b = (Object[]) saved.get("battery");
         batteryLevelFlow = b[0]; chargeFlow = b[1]; savingFlow = b[2];
         Map<Integer, Object[]> mobiles = (Map<Integer, Object[]>) saved.get("mobiles");
@@ -408,6 +410,15 @@ final class ColorOsHooks {
         TrioConfig.addListener(ColorOsHooks::invalidateHosts);
 
         int count = 0;
+        // Read the dispatcher, never the full-width CapsulePluginContainer or the QS mirror.
+        Class<?> alertDispatcher = Refl.cls("com.oplus.systemui.statusbar.seeding.HiddenIconDispatcherImpl", loader);
+        Class<?> barLocation = Refl.cls("com.android.systemui.statusbar.phone.StatusBarLocation", loader);
+        if (alertDispatcher != null && barLocation != null) {
+            count += after(module, Refl.method(alertDispatcher, "setHiddenIconAreas", barLocation, List.class),
+                    call -> {
+                        if (ColorOsAlerts.update(call.args[0], call.args[1])) invalidateHosts();
+                    });
+        }
         count += doze.install(module, ()->{PowerSampling.changed();invalidateHosts();});
         // OEM/R8 builds can inline binder helpers. Filter framework writes by our exact child
         // instances too, so an inlined style update cannot leave a stale restoration snapshot.

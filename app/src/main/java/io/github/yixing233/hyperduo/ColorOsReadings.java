@@ -23,6 +23,7 @@ final class ColorOsReadings extends ViewGroup {
     private int signalFontGeneration;
     private TrioAppearance appearance;
     private int lastForeground;
+    private ColorOsAlerts.Area homeAlert, keyguardAlert;
     private boolean radioNotice;
     private boolean radioNoticeVisible, signalLaidOut, typeLaidOut;
 
@@ -54,6 +55,11 @@ final class ColorOsReadings extends ViewGroup {
     void update(TrioAppearance appearance) {
         boolean layoutChanged=this.appearance!=appearance;
         this.appearance = appearance;
+        ColorOsAlerts.Area home = ColorOsAlerts.area(ColorOsAlerts.HOME);
+        ColorOsAlerts.Area lock = ColorOsAlerts.area(ColorOsAlerts.KEYGUARD);
+        layoutChanged |= homeAlert != home || keyguardAlert != lock;
+        homeAlert = home;
+        keyguardAlert = lock;
         int generation = TrioRenderer.fontGeneration();
         boolean pair = reading.paired(), labelled = reading.labelled();
         boolean signalChanged = reading.update(appearance, state.mobileLevel, state.slotLevels,
@@ -122,7 +128,7 @@ final class ColorOsReadings extends ViewGroup {
         return views;
     }
 
-    private OutRingLayout.Plan plan(int width, int height) {
+    private OutRingLayout.Plan plan(int width, int height, int boundary) {
         View[] views = orderedViews();
         int[] widths = new int[views.length];
         int[] heights = new int[views.length];
@@ -154,7 +160,7 @@ final class ColorOsReadings extends ViewGroup {
             if (at < priority.length) priority[at] = typeIndex;
             dropOrder = priority;
         }
-        return OutRingLayout.solve(width, 0, 0, 0, height, widths, heights, gaps,
+        return OutRingLayout.solve(width, 0, 0, boundary, height, widths, heights, gaps,
                 outward, dropOrder, typeIndex);
     }
 
@@ -176,14 +182,16 @@ final class ColorOsReadings extends ViewGroup {
                 : MeasureSpec.getSize(heightMeasureSpec);
         int width = MeasureSpec.getMode(widthMeasureSpec) == MeasureSpec.UNSPECIFIED
                 ? Integer.MAX_VALUE / 4 : MeasureSpec.getSize(widthMeasureSpec);
-        OutRingLayout.Plan plan = plan(width, height);
+        // Measure the natural strip: reducing its reservation would move the native icons
+        // into the blocked area and feed a different start position into the next layout.
+        OutRingLayout.Plan plan = plan(width, height, 0);
         setMeasuredDimension(resolveSize(plan.reserve, widthMeasureSpec), resolveSize(height, heightMeasureSpec));
     }
 
     @Override protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
         if (appearance == null) return;
         View[] views = orderedViews();
-        OutRingLayout.Plan plan = plan(getWidth(), getHeight());
+        OutRingLayout.Plan plan = plan(getWidth(), getHeight(), ColorOsSizing.stripBoundary(this));
         boolean rtl = getLayoutDirection() == LAYOUT_DIRECTION_RTL;
         boolean noticeVisible = false, showSignal = false, showType = false;
         for (int i = 0; i < views.length; i++) {

@@ -33,6 +33,10 @@ final class ColorOsSizing {
         View view;
         float originalX, originalY, lastX, lastY;
 
+        float appliedX(View v) {
+            return view == v && v.getTranslationX() == lastX ? lastX - originalX : 0f;
+        }
+
         float appliedY(View v) {
             return view == v && v.getTranslationY() == lastY ? lastY - originalY : 0f;
         }
@@ -112,6 +116,7 @@ final class ColorOsSizing {
     private static final class Surface {
         final ViewGroup view;
         final boolean expandable,keepCenter;
+        int location;
         Surface(ViewGroup view,boolean expandable) { this(view,expandable,false); }
         Surface(ViewGroup view,boolean expandable,boolean keepCenter) {
             this.view=view;this.expandable=expandable;this.keepCenter=keepCenter;
@@ -294,8 +299,13 @@ final class ColorOsSizing {
                 }
             }
         }
-        TrioSizing.Metrics metrics=TrioSizing.measure(appearance,density,maxHeight,maxWidth,outside);
         offsetX = appearance.glyphDx * density * .5f;
+        // Keep the OEM end anchor. Limit a large capsule only while its row has a live alert.
+        if (ColorOsAlerts.active()) {
+            int room = alertRoom(found, image, Math.round(offsetX - batteryOffset.appliedX(meter)));
+            maxWidth = Math.min(maxWidth, Math.max(Math.round(12f * density), room));
+        }
+        TrioSizing.Metrics metrics=TrioSizing.measure(appearance,density,maxHeight,maxWidth,outside);
         offsetY = appearance.glyphDy * density * .5f;
         if (offsetY != 0f && Float.isFinite(centre)) {
             float up = Math.max(0f, centre - metrics.height * .5f - surface.getPaddingTop());
@@ -494,8 +504,29 @@ final class ColorOsSizing {
         return Math.max(0,margins.topMargin)+Math.max(0,margins.bottomMargin);
     }
 
+    static int stripBoundary(ViewGroup strip) {
+        if (!ColorOsAlerts.active() || strip.getWidth() <= 0) return 0;
+        Surface found = surface(strip);
+        int room = alertRoom(found, strip, 0);
+        return Math.max(0, strip.getWidth() - room);
+    }
+
+    private static int alertRoom(Surface found, View child, int correction) {
+        ColorOsAlerts.Area alert = ColorOsAlerts.area(found.location);
+        if (alert == ColorOsAlerts.Area.EMPTY || child.getWidth() <= 0) return Integer.MAX_VALUE;
+        ViewGroup bar = found.view;
+        boolean rtl = bar.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
+        int[] origin = new int[2], position = new int[2];
+        bar.getLocationInWindow(origin);
+        child.getLocationInWindow(position);
+        int end = position[0] - origin[0] + correction + (rtl ? 0 : child.getWidth());
+        int gap = Math.round(5f * child.getResources().getDisplayMetrics().density);
+        return alert.room(bar.getWidth(), end, rtl, gap);
+    }
+
     private static Surface surface(ViewGroup meter) {
         ViewGroup fixed=null,header=null,fallback=null,notificationRow=null;
+        int location=0;
         for(ViewParent p=meter.getParent();p instanceof ViewGroup;p=p.getParent()) {
             ViewGroup group=(ViewGroup)p;
             String type=group.getClass().getSimpleName(),name="";
@@ -519,12 +550,20 @@ final class ColorOsSizing {
             if(type.contains("QuickStatusBarHeader") || "quick_status_bar_header".equals(name)) header=group;
             if(fixed==null && (type.contains("PhoneStatusBarView") || type.contains("KeyguardStatusBarView")
                     || "status_bar".equals(name) || "keyguard_header".equals(name)
-                    || "keyguard_status_bar".equals(name))) fixed=group;
+                    || "keyguard_status_bar".equals(name))) {
+                fixed=group;
+                location = type.contains("KeyguardStatusBarView") || name.startsWith("keyguard_")
+                        ? ColorOsAlerts.KEYGUARD : ColorOsAlerts.HOME;
+            }
             if("system_icons".equals(name) || "quick_qs_status_icons".equals(name))
                 fallback=group.getParent() instanceof ViewGroup?(ViewGroup)group.getParent():group;
         }
         if(header!=null) return new Surface(header,true);
-        if(fixed!=null) return new Surface(fixed,false);
+        if(fixed!=null) {
+            Surface result = new Surface(fixed,false);
+            result.location = location;
+            return result;
+        }
         return new Surface(fallback!=null?fallback:meter.getParent() instanceof ViewGroup
                 ?(ViewGroup)meter.getParent():null,false);
     }
