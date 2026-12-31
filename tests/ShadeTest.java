@@ -65,9 +65,11 @@ public final class ShadeTest {
                     && f.y + f.height / 2 <= 40 && f.radius * 2 <= f.height && f.stroke > 0, "bounded frame");
             float src = ShadeGeometry.sourceAlpha(p), dst = ShadeGeometry.nativeAlpha(p);
             check(src >= 0 && dst >= 0 && src + dst <= 1, "valid blend");
+            float value = ShadeGeometry.valueAlpha(p);
+            check(value == 0 || (src == 0 && dst == 0), "never stack two percentage labels or overlap the clock");
             if (step == 0) check(src == 1 && f.x == 20, "glyph endpoint");
             if (step == 100) check(dst == 1 && f.x == 64, "system endpoint");
-            if (step == 40) check(ShadeGeometry.transitioning(p) && src == 0 && dst == 0, "contour midpoint");
+            if (step == 40) check(ShadeGeometry.transitioning(p) && src == 0 && dst == 0 && value == 1, "contour midpoint");
         }
         System.out.println("Control center appearance, readings and reversible transition passed");
     }

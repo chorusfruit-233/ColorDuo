@@ -24,11 +24,17 @@ final class ShadeGeometry {
     }
 
     static float outlineProgress(float position) {
-        return ramp(position, .035f, .56f);
+        return ramp(position, .10f, .56f);
     }
 
     static float sourceAlpha(float position) {
-        return 1f - ramp(position, .06f, .32f);
+        return 1f - ramp(position, .035f, .22f);
+    }
+
+    // Neither the capsule clock nor the OEM percentage has a fixed location. Give the
+    // moving value sole ownership of the text between these two fully rendered layers.
+    static float valueAlpha(float position) {
+        return ramp(position, .22f, .31f) * (1f - ramp(position, .46f, .55f));
     }
 
     static float nativeAlpha(float position) {

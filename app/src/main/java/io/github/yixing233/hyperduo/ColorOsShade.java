@@ -125,6 +125,7 @@ final class ColorOsShade {
         int role = state.chargingPaused ? TrioRenderer.pausedColor(a, fg)
                 : TrioRenderer.roleColor(a, state.level, state.charging, state.powerSave,
                         state.low, fg, state.chargingSpeed);
+        if (state.chargingPaused && a.pausedGrayAll) fg = role;
         paint.setColor(TrioRenderer.withAlpha(fg, Math.round(a.trackAlpha * alpha)));
         c.drawPath(outline, paint);
         if (state.level > 0) {
@@ -134,12 +135,13 @@ final class ColorOsShade {
             paint.setColor(TrioRenderer.withAlpha(role, Math.round((role >>> 24) * alpha)));
             c.drawPath(segment, paint);
         }
-        if (a.ownsValue()) {
+        float valueAlpha = ShadeGeometry.valueAlpha(progress);
+        if (a.ownsValue() && valueAlpha > 0f) {
             paint.setStyle(Paint.Style.FILL);
             paint.setTextAlign(Paint.Align.CENTER);
             paint.setTypeface(TrioRenderer.typefaceFor(a.valueWeight));
             paint.setTextSize(Math.min(frame.height * .52f, frame.width * .35f));
-            paint.setColor(TrioRenderer.withAlpha(fg, Math.round((fg >>> 24) * alpha)));
+            paint.setColor(TrioRenderer.withAlpha(fg, Math.round((fg >>> 24) * valueAlpha)));
             c.drawText(Integer.toString(state.level), x, y + paint.getTextSize() * .36f, paint);
         }
     }
