@@ -39,7 +39,7 @@ public final class ColorOsHostTest {
         boolean attached=true;
         int invalidations;
         int getWindowVisibility(){return visibility;}
-        boolean isShown(){return visibility==VISIBLE;}
+        boolean isShown(){return visibility==VISIBLE && (parent==null || parent.isShown());}
         void invalidate(){invalidations++;}
         View parent;
         ViewGroup.LayoutParams params=new LinearLayout.LayoutParams(18,16);
@@ -108,7 +108,7 @@ public final class ColorOsHostTest {
     }
     static class TrioAppearance {
         TrioAppearance controlCenter=this;
-        boolean nativeHeader;
+        boolean nativeHeader,independentReadings;
         boolean capsule,ring=true,hideBolt;
         int splitMode;
         int signalIconScale=100;
@@ -188,6 +188,7 @@ public final class ColorOsHostTest {
         String lastSizeNote;
         boolean active,nativeHeader,failed,logged,moduleWriting;
         View controlHeader;
+        boolean pagerProgress;
         float expansion=Float.NaN;
         final boolean main;
         Host(boolean main,boolean constraintParent){
@@ -274,6 +275,7 @@ public final class ColorOsHostTest {
             row.parent.parent.id=h==controls?"quick_settings_container":"simple_qs_footer";
         }
         TrioAppearance panel=new TrioAppearance();
+        panel.independentReadings=true;
         TrioConfig.appearance.controlCenter=panel;
         keyguard.state.level=62;
         for(Host h:List.of(main,keyguard,notification,controls)){
@@ -285,14 +287,14 @@ public final class ColorOsHostTest {
         HOSTS.put(controls.meter,new WeakReference<>(controls));
         HOSTS.put(notification.meter,new WeakReference<>(notification));
         check(controlCenterVisible(), "a shown QS header works without a progress event");
-        expansionChanged(header,0);
+        expansionChanged(header,0,false);
         int baseline=BatteryPresence.refreshes;
-        expansionChanged(notification.meter.parent.parent,.55f);
-        expansionChanged(header,Float.NaN);
+        expansionChanged(notification.meter.parent.parent,.55f,false);
+        expansionChanged(header,Float.NaN,false);
         check(!controlCenterVisible() && controls.expansion==0,"ignore wrong instance and invalid progress");
-        expansionChanged(header,.2f);expansionChanged(header,.7f);expansionChanged(header,.4f);
+        expansionChanged(header,.2f,false);expansionChanged(header,.7f,false);expansionChanged(header,.4f,false);
         check(controlCenterVisible() && BatteryPresence.refreshes==baseline+1,"only opening triggers a sample");
-        expansionChanged(header,0);
+        expansionChanged(header,0,false);
         check(!controlCenterVisible() && BatteryPresence.refreshes==baseline+2,"closing stops demand");
         panel.nativeHeader=true;
         for(Host h:List.of(main,keyguard,notification,controls))h.applyInternal();
@@ -301,14 +303,47 @@ public final class ColorOsHostTest {
                 "native battery releases size ownership and retains readings");
         check(notification.image.drawable==notification.glyph&&main.image.drawable==main.glyph
                 &&keyguard.image.drawable==keyguard.glyph,"other surfaces keep their glyph");
-        expansionChanged(header,.4f);expansionChanged(header,.4f);expansionChanged(header,.35f);
+        expansionChanged(header,.4f,false);expansionChanged(header,.4f,false);expansionChanged(header,.35f,false);
         check(hostEvents==1 && controls.meter.invalidations==2, "hold and reverse without redundant IPC");
-        expansionChanged(header,-.25f);
+        expansionChanged(header,-.25f,false);
         check(!controlCenterVisible() && hostEvents==2, "overscroll clamps to closed");
         controls.meter.parent.parent.parent.id="simple_qs_footer";controls.applyInternal();
         check(!controls.nativeHeader&&controls.image.drawable==controls.glyph,"reparenting releases header ownership");
-        controls.meter.parent.parent.parent.id="quick_settings_container";controls.applyInternal();
-        check(controls.nativeHeader&&controls.image.drawable==controls.nativeDrawable,"re-entering the QS panel");
+        // On a separate QS page OplusQSRootView has no id. Both it and the
+        // notification page are children of the same OplusPanelViewPager.
+        View pager=new View(),qsPage=new View(),area=new View();
+        pager.id="panel_view_pager";qsPage.parent=pager;
+        area.id="qs_container_area_layout";area.parent=qsPage;
+        header.parent.id="qs_status_bar_container_layout";header.parent.parent=area;
+        notification.meter.parent.parent.parent.parent=pager;
+        controls.applyInternal();
+        check(controls.nativeHeader&&controls.image.drawable==controls.nativeDrawable
+                &&controls.extra.last==panel,"separate QS panel receives the native battery and independent readings");
+        expansionChanged(new View(),.5f,true);
+        check(Float.isNaN(controls.expansion),"another display cannot drive this panel");
+        expansionChanged(qsPage,0,true);
+        expansionChanged(qsPage,.43f,true);
+        expansionChanged(header,0,false);
+        check(controlCenterVisible()&&controls.expansion==.43f&&Float.isNaN(notification.expansion),
+                "pager progress wins over the reused header but stays on the correct page");
+        qsPage.visibility=View.GONE;
+        check(!controlCenterVisible(),"hidden QS page stops reading even with stale progress");
+        qsPage.visibility=View.VISIBLE;
+        expansionChanged(qsPage,.12f,true);
+        check(controls.expansion==.12f,"separate QS supports reversing the gesture");
+        expansionChanged(qsPage,0,true);
+        check(!controlCenterVisible(),"separate QS collapse stops the extra readings");
+        panel.nativeHeader=false;controls.applyInternal();
+        check(controls.image.drawable==controls.glyph&&controls.extra.last==panel,
+                "separate QS supports independent readings with a custom battery");
+        header.parent.id="header_container";controls.applyInternal();
+        check(controls.extra.last==TrioConfig.appearance && !controls.pagerProgress,
+                "returning to the notification page drops the pager binding");
+        header.parent.id="quick_settings_container";header.parent.parent=null;
+        panel.nativeHeader=true;controls.applyInternal();
+        expansionChanged(header,.72f,false);
+        check(controls.nativeHeader&&controls.image.drawable==controls.nativeDrawable&&controls.expansion==.72f,
+                "returning to the combined panel restores header progress");
         TrioConfig.config.enabled=false;
         for(Host host:List.of(main,keyguard,notification,controls)){
             host.applyInternal();

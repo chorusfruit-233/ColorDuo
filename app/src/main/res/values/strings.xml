@@ -160,7 +160,7 @@
     <string name="shade_type_above">信号上方</string>
     <string name="shade_type_beside">信号旁边</string>
     <string name="shade_details_title">单独设置控制中心读数</string>
-    <string name="shade_details_summary">关闭后跟随状态栏。选择另一行的读数可交换顺序。</string>
+    <string name="shade_details_summary">首次开启时沿用状态栏读数，可在下方更换。选中另一行的读数可交换顺序。</string>
     <string name="shade_top">上行读数</string>
     <string name="shade_bottom">下行读数</string>
     <string name="shade_current">电池电流（绝对值）</string>

@@ -471,11 +471,22 @@ final class ColorOsHooks {
             }
         }
 
-        // ColorOS 15–17 pass the local fraction to each header, including a second
-        // instance in the notification panel. Never use one process-wide fraction.
+        // The combined panel drives the header directly. In separate mode, the pager
+        // supplies currentQsFraction as argument zero and owns a distinct QS root.
         Class<?> headerClass = Refl.cls("com.oplus.systemui.qs.OplusQuickStatusBarHeader", loader);
         count += after(module, Refl.method(headerClass, "setExpansion", float.class),
-                call -> expansionChanged((View) call.receiver, (Float) call.args[0]));
+                call -> expansionChanged((View) call.receiver, (Float) call.args[0], false));
+        Class<?> pagerClass = Refl.cls("com.oplus.systemui.separate.OplusPanelViewPagerController", loader);
+        Method qsPanel = Refl.method(pagerClass, "getQSPanelView");
+        if (qsPanel != null) {
+            count += after(module, Refl.method(pagerClass, "updateQSExpandFraction",
+                    float.class, boolean.class, boolean.class, float.class), call -> {
+                TrioSettings settings = TrioConfig.get();
+                if (!settings.enabled || (!settings.shadeNative && !settings.shadeDetails)) return;
+                Object root = Refl.invoke(qsPanel, call.receiver);
+                if (root instanceof View) expansionChanged((View) root, (Float) call.args[0], true);
+            });
+        }
         count += around(module, Refl.method(meterClass, "dispatchDraw", Canvas.class),
                 ColorOsHooks::beforeShadeDraw, ColorOsHooks::afterShadeDraw);
 
@@ -703,17 +714,23 @@ final class ColorOsHooks {
             Host host = ref.get();
             if (host != null && host.active && host.controlHeader != null
                     && host.meter.isAttachedToWindow() && host.meter.getWindowVisibility() == View.VISIBLE
-                    && (Float.isNaN(host.expansion) ? host.meter.isShown() : host.expansion > 0f)) return true;
+                    && host.meter.isShown() && (Float.isNaN(host.expansion) || host.expansion > 0f)) return true;
         }
         return false;
     }
 
-    private static void expansionChanged(View header, float fraction) {
-        if (!Float.isFinite(fraction) || !TrioConfig.get().enabled) return;
+    private static void expansionChanged(View source, float fraction, boolean fromPager) {
+        if (source == null || !Float.isFinite(fraction) || !TrioConfig.get().enabled) return;
         float next = Math.max(0f, Math.min(1f, fraction));
         for (WeakReference<Host> ref : HOSTS.values()) {
             Host host = ref.get();
-            if (host == null || host.controlHeader != header || !host.active || next == host.expansion) continue;
+            if (host == null || !host.active || host.controlHeader == null) continue;
+            if (fromPager) {
+                if (!ColorOsLayout.inPanel(host.controlHeader, source, VIEW_TREE)) continue;
+                // A reused header can still receive a zero while its page is fully open.
+                host.pagerProgress = true;
+            } else if (host.pagerProgress || host.controlHeader != source) continue;
+            if (next == host.expansion) continue;
             float previous = host.expansion;
             host.expansion = next;
             if (host.nativeHeader) host.meter.invalidate();
@@ -1054,6 +1071,7 @@ final class ColorOsHooks {
         boolean active;
         boolean nativeHeader;
         View controlHeader;
+        boolean pagerProgress;
         float expansion = Float.NaN;
         ColorOsShade transition;
         boolean failed;
@@ -1186,7 +1204,13 @@ final class ColorOsHooks {
             }
             if (header != controlHeader) {
                 controlHeader = header;
+                pagerProgress = false;
                 expansion = Float.NaN;
+                if (header != null) {
+                    TrioHooks.log(TrioHooks.LOG_INFO, "ColorOS control center: header=" + resourceName(header)
+                            + " parent=" + resourceName(VIEW_TREE.parent(header))
+                            + " native=" + appearance.nativeHeader + " independent=" + appearance.independentReadings);
+                }
                 MAIN.post(BatteryPresence::refreshNow);
             }
             if (!active) capture();
@@ -1332,6 +1356,7 @@ final class ColorOsHooks {
         void restore() {
             if (controlHeader != null) {
                 controlHeader = null;
+                pagerProgress = false;
                 expansion = Float.NaN;
                 transition = null;
                 if (!ColorOsReload.retiring) MAIN.post(BatteryPresence::refreshNow);

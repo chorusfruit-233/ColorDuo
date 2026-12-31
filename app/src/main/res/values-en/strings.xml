@@ -138,7 +138,7 @@
     <string name="shade_type_above">Above signal</string>
     <string name="shade_type_beside">Beside signal</string>
     <string name="shade_details_title">Customize Control center readings</string>
-    <string name="shade_details_summary">Turn off to follow the status bar. Select the other reading to swap rows.</string>
+    <string name="shade_details_summary">Starts with the status bar readings. Choose new readings below or select the other reading to swap rows.</string>
     <string name="shade_top">Top row</string>
     <string name="shade_bottom">Bottom row</string>
     <string name="shade_current">Battery current (absolute)</string>

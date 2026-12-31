@@ -37,9 +37,15 @@ alpha5 接管 `StatBatteryMeterView` 的各个实例，包括主状态栏、锁�
 
 ## 控制中心独立配置
 
-在 ColorOS 15、16、17 参考 SystemUI 中，控制中心和通知中心共用头部布局。仅对 `quick_settings_container` 下的 `header` 和 `quick_qs_status_icons` 启用独立配置。未识别的容器沿用原布局。
+ColorOS 15、16、17 的控制中心和通知中心复用头部布局。test7 只识别了合并式面板，已有真机日志显示分离式面板运行时将头部装入独立的 QS 页面。test8 按图标行所属容器选择配置和下拉进度。
 
-下拉进度取自各自的 `OplusQuickStatusBarHeader.setExpansion(float)`。过渡只在对应的 `StatBatteryMeterView.dispatchDraw` 中绘制，展开后由系统绘制电池。离线测试覆盖面板识别、原生控件恢复、读数和往返进度。仍需真机核对放大到 150% 后慢拉、停留、反向收起时的裁剪与交接。
+| 面板 | 头部所在容器 | 进度来源 |
+| --- | --- | --- |
+| 合并式控制中心 | `quick_settings_container` | `OplusQuickStatusBarHeader.setExpansion` |
+| 分离式控制中心 | `qs_status_bar_container_layout` | `OplusPanelViewPagerController.updateQSExpandFraction` 的第一个参数，仅作用于 `getQSPanelView()` 返回的页面 |
+| 通知中心 | `header_container`、`simple_qs_footer` 或 `split_shade_status_bar` | 沿用状态栏设置 |
+
+过渡只在对应的 `StatBatteryMeterView.dispatchDraw` 中绘制，展开后由系统绘制电池。按真机层级构造的离线测试覆盖分离式页面、通知中心隔离、切换布局和往返拖动。还需真机核对 150% 尺寸时的裁剪与交接。
 
 ## 充电档位与状态颜色
 

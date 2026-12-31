@@ -35,11 +35,23 @@ final class ColorOsLayout {
         for (N parent = tree.parent(row); parent != null; parent = tree.parent(parent)) {
             String id = tree.id(parent);
             if ("header".equals(id) && header == null) header = parent;
+            // In separate mode the QS plugin inserts the header into the status bar
+            // container at runtime. The qs_panel.xml ancestor is absent on this path.
+            if ("qs_status_bar_container_layout".equals(id)) return header != null ? header : parent;
             if ("quick_settings_container".equals(id)) return header;
             if ("simple_qs_footer".equals(id) || "header_container".equals(id)
-                    || "keyguard_header".equals(id) || "status_bar".equals(id)) return null;
+                    || "split_shade_status_bar".equals(id) || "keyguard_header".equals(id)
+                    || "status_bar".equals(id)) return null;
         }
         return null;
+    }
+
+    /** The pager and notification page share a window. Match the specific QS page by identity. */
+    static <N> boolean inPanel(N header, N panel, Tree<N> tree) {
+        for (N current = header; current != null; current = tree.parent(current)) {
+            if (current == panel) return true;
+        }
+        return false;
     }
 
     static <N> N iconsFor(N meter, Tree<N> tree) {

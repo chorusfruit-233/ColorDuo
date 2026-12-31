@@ -40,7 +40,21 @@ public final class ColorOsLayoutTest {
         check(ColorOsLayout.iconsFor(keyguardMeter, TREE) == keyguardIcons, "lock screen uses its own icons");
         check(ColorOsLayout.iconsFor(qsMeter, TREE) == qsIcons, "QS finds the nested icons beside its battery");
 
-        Node simple = window.add(new Node("simple_qs_footer")).add(new Node("header_container"))
+        // OS 15–17 build a separate QS page beside the notification page. The root has no id.
+        Node pager = window.add(new Node("panel_view_pager"));
+        Node controls = pager.add(new Node("no-id"));
+        Node container = controls.add(new Node("qs_container_area_layout"))
+                .add(new Node("qs_status_bar_container_layout"));
+        Node splitHeader = container.add(new Node("header"));
+        Node splitMeter = splitHeader.add(new Node("quick_qs_status_icons")).add(new Node("batteryRemainingIcon"));
+        check(ColorOsLayout.controlHeaderFor(splitMeter, TREE) == splitHeader, "separate QS header selected");
+        Node notify = pager.add(new Node("notification_panel")).add(new Node("notification_container_parent"));
+        Node other = notify.add(new Node("split_shade_status_bar")).add(new Node("rightLayout"))
+                .add(new Node("quick_qs_status_icons")).add(new Node("batteryRemainingIcon"));
+        check(ColorOsLayout.controlHeaderFor(other, TREE) == null, "split-shade notification row is independent");
+
+        Node simple = notify.add(new Node("qs_frame")).add(new Node("simple_qs_footer"))
+                .add(new Node("simple_qs_container")).add(new Node("header_container"))
                 .add(new Node("header")).add(new Node("quick_qs_status_icons")).add(new Node("batteryRemainingIcon"));
         check(ColorOsLayout.controlHeaderFor(qsMeter, TREE) == header, "ColorOS control panel identified");
         for (Node n : List.of(simple, mainMeter, keyguardMeter))
