@@ -211,6 +211,54 @@ final class ColorOsReadings extends ViewGroup {
         }
     }
 
+    private static boolean drawable(View v) {
+        return v.getVisibility() == VISIBLE && v.getAlpha() > 0f && v.getWidth() > 0 && v.getHeight() > 0;
+    }
+
+    boolean hasSignal() { return drawable(signal) && signal.getScaleX() > 0f; }
+
+    /**
+     * Redraw the three children on the transient meter layer. Reuse their actual pivot,
+     * fit, ordering and text layout. No translation or alpha is written into a live view.
+     */
+    void drawTransition(Canvas c, float p, float slack, ShadeSignals dots, float startX,
+                        float startY, float stroke, boolean rtl) {
+        boolean moving = dots != null && hasSignal();
+        float shift = ShadeGeometry.stripShift(p, rtl, slack, 0f);
+        float room = moving ? signal.getWidth() * signal.getScaleX() : 0f;
+        moveLabel(c, perf, p, rtl, slack, room);
+        moveLabel(c, type, p, rtl, slack, room);
+        if (!hasSignal()) return;
+        if (!moving || p >= ShadeSignals.END) {
+            drawAt(c, signal, shift);
+            return;
+        }
+        dots.end.clear();
+        reading.targets(dots.end, signal.getWidth(), signal.getHeight(), appearance);
+        float zoom = signal.getScaleX();
+        float x = signal.getX() + signal.getPivotX() * (1f - zoom);
+        float y = signal.getY() + signal.getPivotY() * (1f - zoom);
+        dots.draw(c, p, startX, startY, x, y, zoom, stroke, state.foreground(), appearance.signalTrackAlpha);
+    }
+
+    private void moveLabel(Canvas c, View label, float p, boolean rtl, float slack, float room) {
+        if (!drawable(label)) return;
+        // Only pieces on the far side of the opening signal slot may use that space.
+        boolean pastSignal = rtl ? label.getLeft() >= signal.getLeft() : label.getRight() <= signal.getRight();
+        drawAt(c, label, ShadeGeometry.stripShift(p, rtl, slack, pastSignal ? room : 0f));
+    }
+
+    private static void drawAt(Canvas c, View child, float dx) {
+        int save = c.save();
+        try {
+            c.translate(child.getLeft() + dx, child.getTop());
+            c.concat(child.getMatrix());
+            child.draw(c);
+        } finally {
+            c.restoreToCount(save);
+        }
+    }
+
     private final class Signal extends View {
         Signal(Context context) { super(context); }
 

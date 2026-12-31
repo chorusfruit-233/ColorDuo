@@ -42,6 +42,12 @@ final class ShadeGeometry {
         return ramp(position, .035f, .56f);
     }
 
+    /** Close the temporary signal gap, then give it back as dots leave the glyph. */
+    static float stripShift(float p, boolean rtl, float slack, float signalRoom) {
+        float space = Math.max(0, slack) + Math.max(0, signalRoom);
+        return (rtl ? -space : space) * (1f - outlineProgress(p));
+    }
+
     static float sourceAlpha(float position) {
         return 1f - ramp(position, .015f, .32f);
     }
@@ -65,9 +71,16 @@ final class ShadeGeometry {
 
         void set(float p, boolean rtl, float width, float height, float statusScale,
                  int left, int right, int rowHeight, int glyphWidth, float glyphScale) {
+            set(p, rtl, width, height, statusScale, left, right, rowHeight, glyphWidth,
+                    glyphScale, width, right - left);
+        }
+
+        void set(float p, boolean rtl, float width, float height, float statusScale,
+                 int left, int right, int rowHeight, int glyphWidth, float glyphScale,
+                 float available, int meterWidth) {
             float t = outlineProgress(p);
             float from = statusScale / glyphScale;
-            float to = Math.min(1f, Math.min(width / (right - left), height / rowHeight));
+            float to = Math.min(1f, Math.min(available / meterWidth, height / rowHeight));
             float center = rtl ? left + glyphWidth * .5f : right - glyphWidth * .5f;
             float startX = width * .5f - center * from;
             float endX = rtl ? -left * to : width - right * to;

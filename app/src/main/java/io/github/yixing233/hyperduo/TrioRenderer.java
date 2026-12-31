@@ -552,8 +552,16 @@ public final class TrioRenderer {
         return Math.max(0f, right - stroke * .5f - x + half + 2f * amount);
     }
 
-    /** The control center snapshots accessories and moves the value, outline and bolt separately. */
-    interface ShadeLayer {
+    /** Physical SIM identity survives reordering from data-first dots to side-by-side bars. */
+    interface SignalSink {
+        boolean mark(int slot, int index, float x, float y, float radius, float halfHeight, boolean lit);
+    }
+
+    /** A transition may extract individual marks. Other canvases retain the ordinary drawing. */
+    interface ShadeLayer extends SignalSink {
+        default boolean mark(int slot, int index, float x, float y, float radius, float halfHeight, boolean lit) {
+            return false;
+        }
         void value(String text, float x, float baseline, Paint paint);
         void bolt(float x, float y, float height, int color);
         void gaps(float top, float bottom, float side);
@@ -927,7 +935,8 @@ public final class TrioRenderer {
                 final float scale = a.signalIconScaleFactor();
                 c.scale(-scale, scale);
                 c.translate(-width / 2f, -height / 2f);
-                drawStack(c, width, height, bars, dots, fg, a, 0f, 0f);
+                drawStack(c, width, height, bars, dots, fg, a, 0f, 0f,
+                        c instanceof ShadeLayer ? (ShadeLayer)c : null, Math.max(0, primary), 0, 0);
             } else if (part == Prefs.PART_SIM_PAIR) {
                 drawSimPairRing(c, levels, z,
                         4f * a.dotScaleFactor(), fg, a);
@@ -956,7 +965,7 @@ public final class TrioRenderer {
                 float scale=a.signalIconScaleFactor();
                 if(a.splitMode==1)c.translate(0,alignedY(a,z,(high-low)*scale/2)-cy-mid);
                 c.translate(0,mid);c.scale(scale,scale);c.translate(0,-mid);
-                drawArcDotRow(c,active,z,radius,fg,a);
+                drawArcDotRow(c, signalSlot(part, DuoPolicy.primarySlot(dataSlot, levels)), active, z, radius, fg, a);
             } else {
                 final String text = part == Prefs.PART_VALUE ? String.valueOf(level)
                         : part == Prefs.PART_TYPE ? type
@@ -1180,13 +1189,22 @@ public final class TrioRenderer {
             for (int dot=0; dot<4; dot++) {
                 float bend=a.simDotBend(dot);
                 FILL.setColor(dot < Math.min(4,levels[slot]) ? fg : withAlpha(fg,a.signalTrackAlpha));
-                c.drawCircle(cx+a.pairX+(dot-1.5f)*12f*a.pairPitch/100f*scale,
-                        cy+a.pairY+(dy+bend)*scale, radius*scale, FILL);
+                dot(c, slot, dot, cx+a.pairX+(dot-1.5f)*12f*a.pairPitch/100f*scale,
+                        cy+a.pairY+(dy+bend)*scale, radius*scale, dot < levels[slot]);
             }
         }
     }
 
-    private static void drawArcDotRow(Canvas c, int active, int zone, float radius,
+    private static int signalSlot(int part, int automatic) {
+        return part == Prefs.PART_SIM_1 ? 0 : part == Prefs.PART_SIM_2 ? 1 : Math.max(0, automatic);
+    }
+
+    private static void dot(Canvas c, int slot, int i, float x, float y, float r, boolean lit) {
+        if (!(c instanceof ShadeLayer) || !((ShadeLayer)c).mark(slot, i, x, y, r, r, lit))
+            c.drawCircle(x, y, r, FILL);
+    }
+
+    private static void drawArcDotRow(Canvas c, int slot, int active, int zone, float radius,
                                       int fg, TrioAppearance a) {
         final int inactive = withAlpha(fg, a.signalTrackAlpha);
         if (zone == 1) {
@@ -1196,7 +1214,7 @@ public final class TrioRenderer {
             final float step = radius * 3f;
             for (int dot = 0; dot < 4; dot++) {
                 FILL.setColor(dot < active ? fg : inactive);
-                c.drawCircle((dot - 1.5f) * step, 0f, radius, FILL);
+                dot(c, slot, dot, (dot - 1.5f) * step, 0f, radius, dot < active);
             }
             return;
         }
@@ -1234,8 +1252,8 @@ public final class TrioRenderer {
             final float ringX = TrioGeometry.B_CX + rho * (float) Math.sin(angle);
             final float ringY = TrioGeometry.B_CY + sign * rho * (float) Math.cos(angle);
             FILL.setColor(dot < active ? fg : inactive);
-            c.drawCircle(ringX - TrioGeometry.B_CX,
-                    ringY - TrioGeometry.ZONE_CY[zone], radius, FILL);
+            dot(c, slot, dot, ringX - TrioGeometry.B_CX,
+                    ringY - TrioGeometry.ZONE_CY[zone], radius, dot < active);
         }
     }
 
@@ -1760,17 +1778,22 @@ public final class TrioRenderer {
         final float radius = TrioGeometry.capDotRadius(a);
         final float iconScale=a.signalIconScaleFactor();
         final float first = TrioGeometry.capDotCx() - TrioGeometry.CAP_DOT_PITCH * iconScale * 1.5f;
+        int primary = Math.max(0, DuoPolicy.primarySlot(dataSlot, slotLevels));
+        int upper = cap == null ? Prefs.PART_MOBILE : cap.dotParts[TrioZones.Zone.TOP.ordinal()];
+        int lower = cap == null ? Prefs.PART_MOBILE : cap.dotParts[TrioZones.Zone.BOTTOM.ordinal()];
         FILL.setStyle(Paint.Style.FILL);
 
         for (int i = 0; i < TrioGeometry.RECT_DOT_ROWS; i++) {
             final float x = first + i * TrioGeometry.CAP_DOT_PITCH * iconScale;
             if (topRow && !topPair) {
                 FILL.setColor(i < topActive ? fg : inactive);
-                c.drawCircle(x+a.horizontalOffset(cap==null?Prefs.PART_MOBILE:cap.dotParts[TrioZones.Zone.TOP.ordinal()]), topY+a.verticalOffset(cap==null?Prefs.PART_MOBILE:cap.dotParts[TrioZones.Zone.TOP.ordinal()]), radius, FILL);
+                dot(c, signalSlot(upper, primary), i, x + a.horizontalOffset(upper),
+                        topY + a.verticalOffset(upper), radius, i < topActive);
             }
             if (bottomRow && !bottomPair) {
                 FILL.setColor(i < bottomActive ? fg : inactive);
-                c.drawCircle(x+a.horizontalOffset(cap==null?Prefs.PART_MOBILE:cap.dotParts[TrioZones.Zone.BOTTOM.ordinal()]), bottomY+a.verticalOffset(cap==null?Prefs.PART_MOBILE:cap.dotParts[TrioZones.Zone.BOTTOM.ordinal()]), radius, FILL);
+                dot(c, signalSlot(lower, dual ? 1 - primary : primary), i, x + a.horizontalOffset(lower),
+                        bottomY + a.verticalOffset(lower), radius, i < bottomActive);
             }
         }
         if (topRow && topPair) drawSimPairCapsule(c, slotLevels, true, fg, a);
@@ -2787,6 +2810,7 @@ public final class TrioRenderer {
         private static final float PAIR_WIDTH = 2.2f;
         private static final float HEADROOM = 1f / 6f;
         private final int[] levels = {-1, -1};
+        private int firstSlot;
         private String first = "", second = "";
         private boolean pair;
 
@@ -2798,6 +2822,7 @@ public final class TrioRenderer {
             // Stacked bars and the single-data-line option put the data SIM first.
             int preferred = a.parallelSignal && !a.dataSimOnly ? 0 : dataSlot;
             int slot = outSignalLevels(a.dataSimOnly, mobile, slots, preferred, levels);
+            firstSlot = Math.max(0, slot);
             pair = a.parallelSignal && levels[1] >= 0;
             String left = "", right = "";
             if (a.combinedSignal() && levels[0] >= 0) {
@@ -2824,10 +2849,25 @@ public final class TrioRenderer {
             return labelled() ? baseHeight + Math.round(baseHeight * HEADROOM) : baseHeight;
         }
 
+        private int columnWidth(int width) { return pair ? Math.round(width / PAIR_WIDTH) : width; }
+
+        // Use one inset even if only one SIM has reported a network type.
+        private int inset(int height) {
+            return labelled() ? height - Math.round(height / (1f + HEADROOM)) : 0;
+        }
+
+        /** Use the exact terminal bar/dot geometry, including user offsets and the label inset. */
+        void targets(SignalSink sink, int width, int height, TrioAppearance a) {
+            int column = columnWidth(width), top = inset(height);
+            drawStack(null, column, height - top, levels[0], pair ? -1 : levels[1], 0, a,
+                    a.mobileDx, a.mobileDy, sink, firstSlot, 0, top);
+            if (pair) drawStack(null, column, height - top, levels[1], -1, 0, a,
+                    a.mobileDx, a.mobileDy, sink, 1 - firstSlot, width - column, top);
+        }
+
         void draw(Canvas c, int width, int height, int fg, TrioAppearance a) {
-            int column = pair ? Math.round(width / PAIR_WIDTH) : width;
-            // Use one inset even if only one SIM has reported a network type.
-            int inset = labelled() ? height - Math.round(height / (1f + HEADROOM)) : 0;
+            int column = columnWidth(width);
+            int inset = inset(height);
             drawColumn(c, column, height, inset, levels[0], pair ? -1 : levels[1], fg, first, a);
             if (pair) {
                 int save = c.save();
@@ -2947,7 +2987,7 @@ public final class TrioRenderer {
      */
     static boolean drawOutSignal(Canvas c, int width, int height, int bars, int dots,
                                  int fg, TrioAppearance a) {
-        return drawStack(c, width, height, bars, dots, fg, a, a.mobileDx, a.mobileDy);
+        return drawStack(c, width, height, bars, dots, fg, a, a.mobileDx, a.mobileDy, null, 0, 0, 0);
     }
 
     private static float signalScale(float width, float height, float dx, float dy) {
@@ -2965,7 +3005,8 @@ public final class TrioRenderer {
     }
 
     private static boolean drawStack(Canvas c, float width, float height, int bars, int dots,
-                                     int fg, TrioAppearance a, float dx, float dy) {
+                                     int fg, TrioAppearance a, float dx, float dy,
+                                     SignalSink sink, int slot, float x, float y) {
         if (bars < 0 || width <= 0 || height <= 0) {
             return false;
         }
@@ -2985,11 +3026,15 @@ public final class TrioRenderer {
         final int inactive = withAlpha(fg, a.signalTrackAlpha);
         for (int i = 0; i < columns; i++) {
             final float left = x0 + i * TrioGeometry.STACK_PITCH * scale;
-            FILL.setColor(i < bars ? fg : inactive);
-            OUT_BAR.set(left, baseline - TrioGeometry.STACK_BAR_H[i] * scale,
-                    left + barW, baseline);
-            c.drawRoundRect(OUT_BAR, radius, radius, FILL);
-            if (dotRow) {
+            float h = TrioGeometry.STACK_BAR_H[i] * scale;
+            if ((sink == null || !sink.mark(slot, i, x + left + radius, y + baseline - h / 2,
+                    radius, h / 2, i < bars)) && c != null) {
+                FILL.setColor(i < bars ? fg : inactive);
+                OUT_BAR.set(left, baseline - h, left + barW, baseline);
+                c.drawRoundRect(OUT_BAR, radius, radius, FILL);
+            }
+            if (dotRow && (sink == null || !sink.mark(1 - slot, i, x + left + radius, y + dotCy,
+                    dotR, dotR, i < dots)) && c != null) {
                 FILL.setColor(i < dots ? fg : inactive);
                 c.drawCircle(left + radius, dotCy, dotR, FILL);
             }

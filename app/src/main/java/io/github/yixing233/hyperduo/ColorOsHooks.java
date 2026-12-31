@@ -740,7 +740,7 @@ final class ColorOsHooks {
         float position = motion.position;
         if (!(position > 0f) || (!motion.bound && position != 1f)) return -1;
         if (controls.transition == null) controls.transition = new ColorOsShade(controls.state);
-        return controls.transition.project(canvas, frame, source, status.image, status.ownedScale,
+        return controls.transition.project(canvas, frame, source, status.image, status.extra, status.ownedScale,
                 controls.meter, controls.extra, controls.image, controls.find("battery_content"), position);
     }
 
@@ -1794,13 +1794,14 @@ final class ColorOsHooks {
         }
 
         void syncExtra(TrioAppearance appearance) {
-            if (extra == null) {
-                ViewParent parent = meter.getParent();
-                // QS uses ConstraintLayout with an end-to-start battery constraint. Put the
-                // strip inside its LinearLayout meter so the battery's measured width reserves
-                // space automatically. Standard status/keyguard rows accept a sibling strip.
-                ViewGroup row = parent instanceof LinearLayout ? (ViewGroup) parent : meter;
-                extra = new ColorOsReadings(meter.getContext(), state);
+            // The QS meter owns its whole transition, even if a firmware uses a LinearLayout
+            // header. Other status rows reserve space in their parent when possible.
+            ViewParent parent = meter.getParent();
+            ViewGroup row = controlHeader == null && parent instanceof LinearLayout
+                    ? (ViewGroup) parent : meter;
+            if (extra == null) extra = new ColorOsReadings(meter.getContext(), state);
+            if (extra.getParent() != row) {
+                if (extra.getParent() instanceof ViewGroup) ((ViewGroup)extra.getParent()).removeView(extra);
                 row.addView(extra, row == meter ? 0 : row.indexOfChild(meter), new LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT));
             }

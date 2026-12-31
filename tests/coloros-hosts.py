@@ -81,6 +81,7 @@ public final class ColorOsHostTest {
         }
         final List<View> children=new ArrayList<>();
         int indexOfChild(View v){return children.indexOf(v);}
+        void removeView(View view){children.remove(view);view.parent=null;}
         void addView(View view,int at,LayoutParams p){view.parent=this;view.params=p;children.add(at,view);}
     }
     static class LinearLayout extends ViewGroup {
@@ -197,7 +198,7 @@ public final class ColorOsHostTest {
     }
     static class ColorOsShade {
         ColorOsShade(State state){}
-        int project(Canvas canvas,ViewGroup frame,View source,View image,float scale,ViewGroup meter,
+        int project(Canvas canvas,ViewGroup frame,View source,View image,View phoneStrip,float scale,ViewGroup meter,
                     View readings,View icon,View content,float p){
             canvas.position=p;canvas.image=image;canvas.meter=meter;
             return 1;
