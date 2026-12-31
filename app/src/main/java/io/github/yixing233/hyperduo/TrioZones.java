@@ -316,6 +316,10 @@ public final class TrioZones {
      * capsule. The hit region stays as wide as it was; only the drawn guide narrows.
      */
     public static float[][] highlightBoxes(Zone zone, TrioAppearance a) {
+        return highlightBoxes(zone, a, null);
+    }
+
+    static float[][] highlightBoxes(Zone zone, TrioAppearance a, Zone single) {
         if (a.capsule) {
             // The two INTERIOR cells are already tight - each is the half of the body that
             // holds its piece - so those are reused unchanged. The OPENINGS are not: their
@@ -327,7 +331,7 @@ public final class TrioZones {
             if (zone == Zone.TOP || zone == Zone.BOTTOM) {
                 return new float[][] { openingGuide(zone, a) };
             }
-            return boxes(zone, a);
+            return boxes(zone, a, single);
         }
         if (a.rect) {
             return boxes(zone, true);
@@ -392,7 +396,18 @@ public final class TrioZones {
     }
 
     /** Layout-aware regions, including the capsule's four cells and its dot bands. */
+    static Zone centeredCell(TrioAppearance a, TrioAppearance.Capsule cap) {
+        if (!a.capsuleCentered || a.capsuleColumns != 2 || cap == null) return null;
+        boolean left = occupant(Zone.LEFT, a, cap) != null;
+        boolean right = occupant(Zone.CENTRE, a, cap) != null;
+        return left == right ? null : left ? Zone.LEFT : Zone.CENTRE;
+    }
+
     public static float[][] boxes(Zone zone, TrioAppearance a) {
+        return boxes(zone, a, null);
+    }
+
+    private static float[][] boxes(Zone zone, TrioAppearance a, Zone single) {
         if (!a.zoneVisible(zone.ordinal())) return new float[0][];
         if (!a.capsule) {
             return boxes(zone, a.rect);
@@ -411,6 +426,9 @@ public final class TrioZones {
         final float fringe = 1f;
         final float left = TrioGeometry.CAP_INK_X - fringe;
         final float right = TrioGeometry.CAP_INK_X + TrioGeometry.capInkW() + fringe;
+        if (single != null && (zone == Zone.LEFT || zone == Zone.CENTRE)) {
+            return zone == single ? new float[][] {{left, top, right, bottom}} : new float[0][];
+        }
         if (a.capsuleColumns == 3 && zone != Zone.TOP && zone != Zone.BOTTOM) {
             int column = zone == Zone.LEFT ? 0 : zone == Zone.MIDDLE ? 1 : 2;
             float start = column == 0 ? left : TrioGeometry.capColumnEdge(stroke, column);
@@ -444,13 +462,17 @@ public final class TrioZones {
 
     /** The same shared inverse transform, with style-aware region boundaries. */
     public static Zone zoneAt(float[] transform, TrioAppearance a, float viewX, float viewY) {
+        return zoneAt(transform, a, null, viewX, viewY);
+    }
+
+    static Zone zoneAt(float[] transform, TrioAppearance a, Zone single, float viewX, float viewY) {
         if (a == null || transform == null || transform.length < 3 || transform[0] <= 0f) {
             return null;
         }
         final float x = (viewX - transform[1]) / transform[0];
         final float y = (viewY - transform[2]) / transform[0];
         for (Zone zone : Zone.values()) {
-            for (float[] box : boxes(zone, a)) {
+            for (float[] box : boxes(zone, a, single)) {
                 if (inside(box, x, y)) {
                     return zone;
                 }

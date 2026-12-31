@@ -25,6 +25,43 @@ final class ColorOsSizing {
     private final Set<ViewGroup> heights = Collections.newSetFromMap(new IdentityHashMap<>());
     private final Set<ViewGroup> mirrors = Collections.newSetFromMap(new IdentityHashMap<>());
 
+    private final Offset batteryOffset = new Offset(), stripOffset = new Offset();
+    private float offsetX, offsetY;
+
+    /** Add a displacement to the current OEM animation. Undo only the writes we still own. */
+    private static final class Offset {
+        View view;
+        float originalX, originalY, lastX, lastY;
+
+        float appliedY(View v) {
+            return view == v && v.getTranslationY() == lastY ? lastY - originalY : 0f;
+        }
+
+        void move(View v, float dx, float dy) {
+            if (view != v || dx == 0f && dy == 0f) clear();
+            if (v == null || dx == 0f && dy == 0f) return;
+            if (view == null || v.getTranslationX() != lastX) originalX = v.getTranslationX();
+            if (view == null || v.getTranslationY() != lastY) originalY = v.getTranslationY();
+            view = v;
+            lastX = originalX + dx;
+            lastY = originalY + dy;
+            if (v.getTranslationX() != lastX) v.setTranslationX(lastX);
+            if (v.getTranslationY() != lastY) v.setTranslationY(lastY);
+        }
+
+        void clear() {
+            if (view == null) return;
+            if (view.getTranslationX() == lastX) view.setTranslationX(originalX);
+            if (view.getTranslationY() == lastY) view.setTranslationY(originalY);
+            view = null;
+        }
+    }
+
+    void placeReadings(View meter, View readings) {
+        // A nested strip already inherits the meter translation in the QS and notification rows.
+        stripOffset.move(readings != null && readings.getParent() != meter ? readings : null, offsetX, offsetY);
+    }
+
     private static final class Ink {
         final int top,bottom;
         final boolean replay;
@@ -225,6 +262,7 @@ final class ColorOsSizing {
         Surface found=surface(meter);
         ViewGroup surface=found.view;
         int maxHeight=Math.round(20f*density),maxWidth=Math.round(180f*density);
+        float centre = Float.NaN;
         if(surface!=null) {
             if(surface.getWidth()>0) maxWidth=Math.max(Math.round(24f*density),surface.getWidth()/2);
             if(found.expandable) {
@@ -248,19 +286,30 @@ final class ColorOsSizing {
                 if(image.getHeight()>0) {
                     int[] origin=new int[2],position=new int[2];
                     surface.getLocationInWindow(origin);image.getLocationInWindow(position);
-                    int centre=position[1]-origin[1]+image.getHeight()/2;
-                    maxHeight=Math.min(maxHeight,Math.max(1,2*Math.min(centre-surface.getPaddingTop(),
-                            surface.getHeight()-surface.getPaddingBottom()-centre)));
+                    // Location already contains our last offset. Never feed that displacement back
+                    // into sizing, or each layout pass can shrink the icon a little further.
+                    centre = position[1] - origin[1] + image.getHeight() * .5f - Math.round(batteryOffset.appliedY(meter));
+                    maxHeight=Math.min(maxHeight,Math.max(1,(int)Math.floor(2*Math.min(centre-surface.getPaddingTop(),
+                            surface.getHeight()-surface.getPaddingBottom()-centre))));
                 }
             }
         }
         TrioSizing.Metrics metrics=TrioSizing.measure(appearance,density,maxHeight,maxWidth,outside);
+        offsetX = appearance.glyphDx * density * .5f;
+        offsetY = appearance.glyphDy * density * .5f;
+        if (offsetY != 0f && Float.isFinite(centre)) {
+            float up = Math.max(0f, centre - metrics.height * .5f - surface.getPaddingTop());
+            float down = Math.max(0f, surface.getHeight() - surface.getPaddingBottom() - centre - metrics.height * .5f);
+            offsetY = Math.max(-up, Math.min(offsetY, down));
+        }
+        batteryOffset.move(meter, offsetX, offsetY);
+        if (stripOffset.view != null) placeReadings(meter, stripOffset.view);
         Set<ViewGroup> requiredHeights=Collections.newSetFromMap(new IdentityHashMap<>());
         Map<ViewGroup,Boolean> clips=new IdentityHashMap<>();
         Map<ViewGroup,Ink> overflow=new IdentityHashMap<>();
         if(found.expandable) reservePath((ViewGroup)image.getParent(),found,
                 metrics.height+image.getPaddingTop()+image.getPaddingBottom()+margins(image),requiredHeights);
-        if(surface!=null && (found.expandable || metrics.height>Math.round(20f*density)))
+        if(surface!=null && (found.expandable || metrics.height>Math.round(20f*density) || offsetX!=0f || offsetY!=0f))
             clipPath((ViewGroup)image.getParent(),found,clips);
         if(found.keepCenter) {
             // The real control-center row and its seamless copy share a native
@@ -505,6 +554,9 @@ final class ColorOsSizing {
     }
 
     void release() {
+        batteryOffset.clear();
+        stripOffset.clear();
+        offsetX = offsetY = 0f;
         for(ViewGroup frame:mirrors.toArray(new ViewGroup[0])) releaseMirror(frame);
         for(ViewGroup group:heights.toArray(new ViewGroup[0])) releaseHeight(group);
         for(ViewGroup group:held.toArray(new ViewGroup[0])) releaseClip(group);

@@ -53,7 +53,9 @@ public class View implements ViewParent {
     public int getVisibility(){return visibility;} public boolean isShown(){return visibility==0;}
     public float getAlpha(){return alpha;} public float getTransitionAlpha(){return transitionAlpha;}
     public float getScaleX(){return scaleX;} public float getScaleY(){return scaleY;}
-    public float getTranslationX(){return 0;} public boolean isLayoutRequested(){return false;}
+    public float translationX;
+    public float getTranslationX(){return translationX;} public boolean isLayoutRequested(){return false;}
+    public void setTranslationX(float x){translationX=x;} public void setTranslationY(float y){translationY=y;}
     public float translationY;
     public int getTop(){return top;} public float getTranslationY(){return translationY;} public int getScrollY(){return 0;}
     public float getPivotY(){return height/2f;}
@@ -151,6 +153,30 @@ public final class ColorOsSizingTest {
             m=first.measure(one,imageOne,TrioAppearance.of(config));
             check(m.limited && m.height<=Math.round(20*density),"unmeasured hosts use a safe initial bound");
             first.release();
+        }
+        {
+            ViewGroup surface = new PhoneStatusBarView(); surface.width=900;surface.height=160;
+            ViewGroup row=child(surface),meter=child(row);
+            meter.resources.metrics.density=2.5f;
+            View icon=icon(meter,2.5f), strip=icon(row,2.5f), nested=icon(meter,2.5f);
+            icon.y=50;icon.height=60;
+            meter.setTranslationX(5f);meter.setTranslationY(-4f);
+            TrioSettings cfg=TrioSettings.defaults();cfg.glyphScale=150.5f;cfg.glyphDx=5;cfg.glyphDy=-3;
+            ColorOsSizing owner=new ColorOsSizing();
+            TrioSizing.Metrics previous=null;
+            for(int i=0;i<5;i++){
+                TrioSizing.Metrics m=owner.measure(meter,icon,TrioAppearance.of(cfg));
+                owner.placeReadings(meter,strip);
+                check(meter.getTranslationX()==11.25f && meter.getTranslationY()==-7.75f,"add half dp to native origin");
+                check(strip.getTranslationX()==6.25f && strip.getTranslationY()==-3.75f,"sibling follows the whole group");
+                check(previous==null||m.scale==previous.scale,"no sizing drift");
+                icon.y=46;previous=m;
+            }
+            owner.placeReadings(meter,nested);
+            check(nested.getTranslationX()==0 && strip.getTranslationX()==0,"do not offset nested readings twice");
+            meter.setTranslationX(42f);
+            owner.release();
+            check(meter.getTranslationX()==42f && meter.getTranslationY()==-4f,"release preserves a newer OEM animation");
         }
         ViewGroup window=new ViewGroup();window.height=2000;window.width=1000;
         ViewGroup header=child(window);header.height=30;header.width=400;

@@ -9,7 +9,7 @@
 
 
     <string name="group_stroke">描边</string>
-    <string name="group_scale">整体尺寸</string>
+    <string name="group_scale">尺寸与位置</string>
     <string name="group_text">文字</string>
     <string name="group_type">网络类型</string>
     <string name="group_out_signal">环外信号</string>
@@ -206,6 +206,10 @@
 
     <string name="perf_temp_title">电池温度</string>
 
+    <string name="glyph_dx_title">整体水平偏移</string>
+    <string name="glyph_dx_summary">图标和环外读数一起移动。负值向左，正值向右。</string>
+    <string name="glyph_dy_title">整体垂直偏移</string>
+    <string name="glyph_dy_summary">图标和环外读数一起移动。负值向上，正值向下。</string>
     <string name="glyph_scale_title">图标整体尺寸</string>
     <string name="glyph_scale_summary">默认 %1$d%%，可调 %2$d–%3$d%%。</string>
 

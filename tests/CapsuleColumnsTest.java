@@ -58,6 +58,16 @@ public final class CapsuleColumnsTest {
             TrioSettings single = settings(2, layout);
             single.capsuleCentered = true;
             Rectangle2D number = render(single, image()).texts.get("100");
+            TrioAppearance preview = TrioAppearance.of(single);
+            TrioZones.Zone only = TrioZones.centeredCell(preview, preview.capsule(100, false, -1, "5G", 2));
+            check(only == (layout.startsWith("|3") ? TrioZones.Zone.CENTRE : TrioZones.Zone.LEFT), "visible cell");
+            float[] transform = TrioZones.viewTransform(480, 200, 0, preview);
+            for (float x : new float[]{225, 240, 255})
+                check(TrioZones.zoneAt(transform, preview, only, x, (float)number.getCenterY()) == only,
+                        "the whole centered percentage opens one cell");
+            float[] guide = TrioZones.highlightBoxes(only, preview, only)[0];
+            check(guide[0] < TrioGeometry.capTextLeft(preview.ringStroke)
+                    && guide[2] > TrioGeometry.capTextRight(preview.ringStroke), "highlight follows the visible cell");
             check(number != null && Math.abs(number.getCenterX() - 240) < 5,
                     "a lone active reading is centred from either side " + number);
         }

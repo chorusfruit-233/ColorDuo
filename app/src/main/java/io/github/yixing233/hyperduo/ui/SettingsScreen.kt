@@ -2302,6 +2302,7 @@ internal fun IntSlider(
     onValueChange: (Int) -> Unit,
     step: Int = 1,
     valueTextSuffix: String? = null,
+    halfUnits: Boolean = false,
     identity: Any = title,
 ) {
     androidx.compose.runtime.key(identity, min, max) {
@@ -2334,7 +2335,8 @@ internal fun IntSlider(
         },
         title = title,
         summary = summary,
-        valueText = draft.toString() + (valueTextSuffix ?: ""),
+        valueText = (if (halfUnits) (draft * .5f).toString().removeSuffix(".0")
+            else draft.toString()) + valueTextSuffix.orEmpty(),
         enabled = enabled,
         valueRange = min.toFloat()..max.toFloat(),
         // NO discrete steps. Compose treats steps as the number of marks BETWEEN the

@@ -71,7 +71,11 @@ public final class Prefs {
      * <p>60..300. ColorOS reserves the measured pixel bounds and applies this scale
      * once; each surface limits the effective size to its available space.
      */
-    public static final String KEY_GLYPH_SCALE = "glyph_scale_pct";
+    public static final String KEY_GLYPH_SCALE = "glyph_scale_pct"; // old profiles
+    public static final String KEY_GLYPH_HALF_PCT = "glyph_scale_half_pct";
+    public static final String KEY_GLYPH_DX = "glyph_dx_half_dp";
+    public static final String KEY_GLYPH_DY = "glyph_dy_half_dp";
+    public static final int MAX_GLYPH_OFFSET = 12; // ±6 dp
     public static final String KEY_SHOW_WIFI = "show_wifi";
     public static final String KEY_SHOW_MOBILE = "show_mobile";
     public static final String KEY_SHOW_VALUE = "show_value";

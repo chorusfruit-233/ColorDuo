@@ -154,6 +154,7 @@ internal class SliderSpec(
     val hints: (TrioAppearance) -> List<Pair<Boolean, Int>> = { emptyList() },
     val step: Int = 1,
     val suffix: String? = null,
+    val halfUnits: Boolean = false,
     val editorOwner: TrioSettingsPart = TrioSettingsPart.Appearance,
     val scope: SliderScope = SliderScope.Shared,
 )
@@ -451,17 +452,27 @@ private fun buildGeometrySliders(): List<SliderSpec> {
         SliderSpec(
             group = GeometryGroup.Scale,
             part = null,
-            min = Prefs.MIN_GLYPH_SCALE,
-            max = Prefs.MAX_GLYPH_SCALE,
-            read = { it.glyphScale },
-            write = { r, v -> r.setGlyphScale(v) },
+            min = 2 * Prefs.MIN_GLYPH_SCALE,
+            max = 2 * Prefs.MAX_GLYPH_SCALE,
+            read = { Math.round(it.glyphScale * 2) },
+            write = { r, v -> r.setGlyphHalfPct(v) },
             titleRes = { R.string.glyph_scale_title },
             summaryRes = { R.string.glyph_scale_summary },
-            // Gated on the master switch and nothing else: it sizes the glyph
-            // itself, so with the glyph off there is nothing for it to act on. No
-            // row is gated by it, so it can never be the reason another is shut.
-            enabled = { it.glyph },
-            suffix = "%",
+            enabled = { it.glyph }, suffix = "%", halfUnits = true,
+        ),
+        SliderSpec(
+            group = GeometryGroup.Scale, part = null,
+            min = -Prefs.MAX_GLYPH_OFFSET, max = Prefs.MAX_GLYPH_OFFSET,
+            read = { it.glyphDx }, write = { r, v -> r.setGlyphDx(v) },
+            titleRes = { R.string.glyph_dx_title }, summaryRes = { R.string.glyph_dx_summary },
+            enabled = { it.glyph }, suffix = " dp", halfUnits = true,
+        ),
+        SliderSpec(
+            group = GeometryGroup.Scale, part = null,
+            min = -Prefs.MAX_GLYPH_OFFSET, max = Prefs.MAX_GLYPH_OFFSET,
+            read = { it.glyphDy }, write = { r, v -> r.setGlyphDy(v) },
+            titleRes = { R.string.glyph_dy_title }, summaryRes = { R.string.glyph_dy_summary },
+            enabled = { it.glyph }, suffix = " dp", halfUnits = true,
         ),
         SliderSpec(
             group = GeometryGroup.Scale,
@@ -1045,7 +1056,7 @@ internal fun slidersForEditor(part: TrioSettingsPart, a: TrioAppearance): List<S
     }
     return rows.filter { spec ->
         visibleParameter(spec,a) && when (spec.scope) {
-            SliderScope.Shared -> spec.titleRes(a) != R.string.glyph_scale_title
+            SliderScope.Shared -> !spec.halfUnits
             SliderScope.CapsuleStructure -> a.capsule // Its dedicated, scrollable sheet owns these.
             SliderScope.SplitLeft -> a.ring && a.splitMode == 1
             SliderScope.SplitRight -> a.ring && a.splitMode == 1 && a.splitLink == 0
@@ -1260,6 +1271,7 @@ internal fun SliderRow(
 ) {
     val a = remember(settings) { TrioAppearance.of(settings) }
     val maximum = spec.maxFor(a)
+    val unit = if (spec.halfUnits) 2 else 1
     val defaults = remember { TrioSettings.defaults() }
     IntSlider(
         value = spec.read(settings).coerceAtMost(maximum),
@@ -1269,12 +1281,13 @@ internal fun SliderRow(
         title = stringResource(spec.titleRes(a)),
         summary = if (spec.part == TrioZones.Part.VALUE) null else stringResource(
             spec.summaryRes(a),
-            spec.read(defaults).coerceIn(spec.min, maximum),
-            spec.min,
-            maximum,
+            spec.read(defaults).coerceIn(spec.min, maximum) / unit,
+            spec.min / unit,
+            maximum / unit,
         ),
         enabled = spec.enabled(a),
         valueTextSuffix = spec.suffix,
+        halfUnits = spec.halfUnits,
         identity = spec,
         onValueChange = { v -> update { r -> spec.write(r, v) } },
     )

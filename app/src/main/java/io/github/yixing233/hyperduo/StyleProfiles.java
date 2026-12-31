@@ -81,7 +81,10 @@ public final class StyleProfiles {
         for (String key : values.keySet()) {
             String stored = shared(key) ? key : INACTIVE + Prefs.styledBase(key);
             Object value = values.get(key);
-            if (value instanceof Boolean v) values.putBoolean(key, prefs.getBoolean(stored, v));
+            if (Prefs.KEY_GLYPH_HALF_PCT.equals(key) && !prefs.contains(stored)) {
+                int old = prefs.getInt(INACTIVE + Prefs.KEY_GLYPH_SCALE, Prefs.DEF_GLYPH_SCALE);
+                values.putInt(key, 2 * Prefs.clamp(old, Prefs.MIN_GLYPH_SCALE, Prefs.MAX_GLYPH_SCALE));
+            } else if (value instanceof Boolean v) values.putBoolean(key, prefs.getBoolean(stored, v));
             else if (value instanceof Integer v) values.putInt(key, prefs.getInt(stored, v));
             else if (value instanceof String v) values.putString(key, prefs.getString(stored, v));
         }

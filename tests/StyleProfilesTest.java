@@ -42,7 +42,8 @@ public final class StyleProfilesTest {
         check(!StyleProfiles.select(prefs, 3f, first) && prefs.commits == before, "idempotent initialization");
         check(TrioSettings.from(prefs, 3f).equals(original), "upgrade preserves active style");
         check(StyleProfiles.replaceFont(prefs, first, "/fonts/new.ttf").isEmpty(), "other style still needs original font");
-        prefs.edit().putInt(Prefs.KEY_GLYPH_SCALE, 205).putBoolean(Prefs.KEY_CLOCK_SECONDS, true)
+        prefs.edit().putInt(Prefs.KEY_GLYPH_HALF_PCT, 411)
+                .putInt(Prefs.KEY_GLYPH_DX, -11).putInt(Prefs.KEY_GLYPH_DY, 5).putBoolean(Prefs.KEY_CLOCK_SECONDS, true)
                 .putBoolean(Prefs.KEY_CHARGE_FLOW, true).putBoolean(Prefs.KEY_PERF_POWER, true)
                 .putInt(Prefs.KEY_WIFI_DX, -7).putInt(Prefs.KEY_VALUE_SIZE, 42)
                 .putBoolean(Prefs.styledKey(Prefs.KEY_SHOW_WIFI, first), true)
@@ -57,6 +58,8 @@ public final class StyleProfilesTest {
                 .putString(Prefs.styledKey(Prefs.KEY_RING_LAYOUT, first), Prefs.EMPTY_LAYOUT)
                 .putInt(Prefs.KEY_COLOR_CHARGING_ON_DARK, 0xffaaff66).commit();
         TrioSettings edited = TrioSettings.from(prefs, 3f);
+        check(edited.glyphScale == 205.5f && edited.glyphDx == -11 && edited.glyphDy == 5,
+                "half-percent size and half-dp offsets replace old integer settings");
         check(edited.signalMode == Prefs.SIGNAL_PARALLEL && edited.typeOnSignal && !inherited.typeOnSignal,
                 "outside labels belong to one profile");
         check(edited.boltMode == Prefs.BOLT_INLINE && edited.boltGap == 7 && !edited.boltAnimation
@@ -80,7 +83,7 @@ public final class StyleProfilesTest {
         check(inherited.equals(TrioSettings.from(prefs, 3f)), "late import leaves active font alone");
         prefs.edit().putBoolean(Prefs.KEY_ENABLED, false).putBoolean(Prefs.KEY_HIDE_HD, true)
                 .putBoolean(Prefs.KEY_DEBUG_LOG, true).putInt(Prefs.KEY_NAV_LABELS, 1)
-                .putInt(Prefs.KEY_GLYPH_SCALE, 97).putInt(Prefs.KEY_TRACK_ALPHA, 88)
+                .putInt(Prefs.KEY_GLYPH_HALF_PCT, 194).putInt(Prefs.KEY_TRACK_ALPHA, 88)
                 .putInt(Prefs.KEY_COLOR_CHARGING_ON_DARK, Prefs.DEF_COLOR_CHARGING_ON_DARK).commit();
         TrioSettings second = TrioSettings.from(prefs, 3f);
         edited.enabled = second.enabled; edited.hideHd = second.hideHd;

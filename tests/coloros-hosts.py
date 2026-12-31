@@ -155,6 +155,7 @@ public final class ColorOsHostTest {
             released=false;
             return new TrioSizing.Metrics(a.splitMode==1?40:24,20);
         }
+        void placeReadings(View meter, View extra){}
         void release(){released=true;}
     }
     static class TrioGeometry {

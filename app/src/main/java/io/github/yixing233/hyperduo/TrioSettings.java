@@ -409,7 +409,8 @@ public final class TrioSettings {
      * Overall size of the trio glyph, as a percentage of the fit the host box
      * implies. ColorOS measures a larger host for values above 100; see {@link Prefs#KEY_GLYPH_SCALE}.
      */
-    public int glyphScale;
+    public float glyphScale;
+    public int glyphDx, glyphDy;
     /** Interior cell nudges, in design units; see Prefs.KEY_CAPSULE_LEFT_DX. */
     public int capsuleLeftDx;
     public int capsuleLeftDy;
@@ -689,9 +690,13 @@ public final class TrioSettings {
         s.perfWeight = Prefs.clamp(
                 p.getInt(Prefs.KEY_PERF_WEIGHT, Prefs.DEF_PERF_WEIGHT),
                 Prefs.MIN_PERF_WEIGHT, Prefs.MAX_PERF_WEIGHT);
-        s.glyphScale = Prefs.clamp(
-                p.getInt(Prefs.KEY_GLYPH_SCALE, Prefs.DEF_GLYPH_SCALE),
-                Prefs.MIN_GLYPH_SCALE, Prefs.MAX_GLYPH_SCALE);
+        s.glyphScale = p.contains(Prefs.KEY_GLYPH_HALF_PCT)
+                ? Prefs.clamp(p.getInt(Prefs.KEY_GLYPH_HALF_PCT, 2 * Prefs.DEF_GLYPH_SCALE),
+                        2 * Prefs.MIN_GLYPH_SCALE, 2 * Prefs.MAX_GLYPH_SCALE) * .5f
+                : Prefs.clamp(p.getInt(Prefs.KEY_GLYPH_SCALE, Prefs.DEF_GLYPH_SCALE),
+                        Prefs.MIN_GLYPH_SCALE, Prefs.MAX_GLYPH_SCALE);
+        s.glyphDx = Prefs.clamp(p.getInt(Prefs.KEY_GLYPH_DX, 0), -Prefs.MAX_GLYPH_OFFSET, Prefs.MAX_GLYPH_OFFSET);
+        s.glyphDy = Prefs.clamp(p.getInt(Prefs.KEY_GLYPH_DY, 0), -Prefs.MAX_GLYPH_OFFSET, Prefs.MAX_GLYPH_OFFSET);
         s.capsuleLeftDx = Prefs.clamp(p.getInt(Prefs.KEY_CAPSULE_LEFT_DX,
                 Prefs.DEF_CAPSULE_NUDGE), Prefs.MIN_CAPSULE_NUDGE_X,
                 Prefs.MAX_CAPSULE_NUDGE_X);
@@ -1185,6 +1190,8 @@ public final class TrioSettings {
         s.perfMargin = perfMargin;
         s.perfWeight = perfWeight;
         s.glyphScale = glyphScale;
+        s.glyphDx = glyphDx;
+        s.glyphDy = glyphDy;
         s.capsuleLeftDx = capsuleLeftDx;
         s.capsuleLeftDy = capsuleLeftDy;
         s.capsuleRightDx = capsuleRightDx;
@@ -1373,6 +1380,9 @@ public final class TrioSettings {
             case Prefs.KEY_PERF_SCALE: perfScale = src.perfScale; return true;
             case Prefs.KEY_PERF_MARGIN: perfMargin = src.perfMargin; return true;
         case Prefs.KEY_PERF_WEIGHT: perfWeight = src.perfWeight; return true;
+            case Prefs.KEY_GLYPH_DX: glyphDx = src.glyphDx; return true;
+            case Prefs.KEY_GLYPH_DY: glyphDy = src.glyphDy; return true;
+            case Prefs.KEY_GLYPH_HALF_PCT:
             case Prefs.KEY_GLYPH_SCALE: glyphScale = src.glyphScale; return true;
             case Prefs.KEY_CAPSULE_LEFT_DX: capsuleLeftDx = src.capsuleLeftDx; return true;
             case Prefs.KEY_CAPSULE_LEFT_DY: capsuleLeftDy = src.capsuleLeftDy; return true;
@@ -1573,9 +1583,13 @@ public final class TrioSettings {
         s.perfWeight = Prefs.clamp(
                 bundle.getInt(Prefs.KEY_PERF_WEIGHT, Prefs.DEF_PERF_WEIGHT),
                 Prefs.MIN_PERF_WEIGHT, Prefs.MAX_PERF_WEIGHT);
-        s.glyphScale = Prefs.clamp(
-                bundle.getInt(Prefs.KEY_GLYPH_SCALE, Prefs.DEF_GLYPH_SCALE),
-                Prefs.MIN_GLYPH_SCALE, Prefs.MAX_GLYPH_SCALE);
+        s.glyphScale = bundle.containsKey(Prefs.KEY_GLYPH_HALF_PCT)
+                ? Prefs.clamp(bundle.getInt(Prefs.KEY_GLYPH_HALF_PCT, 2 * Prefs.DEF_GLYPH_SCALE),
+                        2 * Prefs.MIN_GLYPH_SCALE, 2 * Prefs.MAX_GLYPH_SCALE) * .5f
+                : Prefs.clamp(bundle.getInt(Prefs.KEY_GLYPH_SCALE, Prefs.DEF_GLYPH_SCALE),
+                        Prefs.MIN_GLYPH_SCALE, Prefs.MAX_GLYPH_SCALE);
+        s.glyphDx = Prefs.clamp(bundle.getInt(Prefs.KEY_GLYPH_DX, 0), -Prefs.MAX_GLYPH_OFFSET, Prefs.MAX_GLYPH_OFFSET);
+        s.glyphDy = Prefs.clamp(bundle.getInt(Prefs.KEY_GLYPH_DY, 0), -Prefs.MAX_GLYPH_OFFSET, Prefs.MAX_GLYPH_OFFSET);
         s.capsuleLeftDx = Prefs.clamp(bundle.getInt(Prefs.KEY_CAPSULE_LEFT_DX,
                 Prefs.DEF_CAPSULE_NUDGE), Prefs.MIN_CAPSULE_NUDGE_X,
                 Prefs.MAX_CAPSULE_NUDGE_X);
@@ -1833,7 +1847,9 @@ public final class TrioSettings {
         b.putInt(Prefs.KEY_PERF_SCALE, perfScale);
         b.putInt(Prefs.KEY_PERF_MARGIN, perfMargin);
         b.putInt(Prefs.KEY_PERF_WEIGHT, perfWeight);
-        b.putInt(Prefs.KEY_GLYPH_SCALE, glyphScale);
+        b.putInt(Prefs.KEY_GLYPH_HALF_PCT, Math.round(glyphScale * 2f));
+        b.putInt(Prefs.KEY_GLYPH_DX, glyphDx);
+        b.putInt(Prefs.KEY_GLYPH_DY, glyphDy);
         b.putInt(Prefs.KEY_CAPSULE_LEFT_DX, capsuleLeftDx);
         b.putInt(Prefs.KEY_CAPSULE_LEFT_DY, capsuleLeftDy);
         b.putInt(Prefs.KEY_CAPSULE_RIGHT_DX, capsuleRightDx);
@@ -2045,7 +2061,7 @@ public final class TrioSettings {
                 // has to be able to see its own write, or the row snaps back to
                 // the old number on the next recomposition.
                 && perfWeight == s.perfWeight
-                && glyphScale == s.glyphScale
+                && glyphScale == s.glyphScale && glyphDx == s.glyphDx && glyphDy == s.glyphDy
                 // The four capsule nudges, and the reason this defect was noticed at all:
                 // they were added to defaults(), from(), copy(), applyKeyFrom() and both
                 // bundle directions - the whole pipeline except this list - so the only
@@ -2247,7 +2263,9 @@ public final class TrioSettings {
         h = h * 31 + (lowShowsValue ? 1 : 0);
         h = h * 31 + (capsuleCentered ? 1 : 0);
         h = h * 31 + perfWeight;
-        h = h * 31 + glyphScale;
+        h = h * 31 + Math.round(glyphScale * 2f);
+        h = h * 31 + glyphDx;
+        h = h * 31 + glyphDy;
         h = h * 31 + memorySize;
         h = h * 31 + memoryWeight;
         h = h * 31 + (perfTempChargingOnly ? 1 : 0);

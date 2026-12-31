@@ -176,7 +176,8 @@ public final class TrioAppearance {
      * look. The renderer multiplies its own scale by this; see
      * {@code TrioRenderer.drawInto}.
      */
-    public final int glyphScale;
+    public final float glyphScale;
+    public final int glyphDx, glyphDy;
 
     public final boolean chargeFlow;
     public final int chargeFlowSpeed;
@@ -515,6 +516,8 @@ public final class TrioAppearance {
         perfMargin = c.perfMargin;
         perfWeight = c.perfWeight;
         glyphScale = c.glyphScale;
+        glyphDx = nativeHeader ? 0 : c.glyphDx;
+        glyphDy = nativeHeader ? 0 : c.glyphDy;
 
         chargeFlow = c.chargeFlow;
         chargeFlowSpeed = Prefs.clamp(c.chargeFlowSpeed, Prefs.MIN_CHARGE_FLOW_SPEED, Prefs.MAX_CHARGE_FLOW_SPEED);
@@ -949,7 +952,7 @@ public final class TrioAppearance {
      * the canvas.
      */
     public float glyphFit() {
-        return Prefs.clamp(glyphScale, Prefs.MIN_GLYPH_SCALE, Prefs.MAX_GLYPH_SCALE) / 100f;
+        return Math.max(Prefs.MIN_GLYPH_SCALE, Math.min(glyphScale, Prefs.MAX_GLYPH_SCALE)) / 100f;
     }
 
     /** The same, for the reading: {@code perfScale} as a multiplier. */

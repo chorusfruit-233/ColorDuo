@@ -36,7 +36,23 @@ internal data class ConfigBackup(
     // Each schema must contain exactly its own keys. Migrate both styles independently.
     internal fun upgraded(profile: Map<String, JsonPrimitive>): Map<String, JsonPrimitive> {
         if (version == VERSION) return profile
-        require(version in 1 until VERSION)
+        val previous = upgradedToV7(profile)
+        val key = Prefs.KEY_GLYPH_SCALE
+        val original = requireNotNull(previous[key])
+        val scale = original.int
+        require(original == JsonPrimitive(scale) && scale in Prefs.MIN_GLYPH_SCALE..Prefs.MAX_GLYPH_SCALE)
+        val placement = mapOf(
+            Prefs.KEY_GLYPH_HALF_PCT to JsonPrimitive(2 * scale),
+            Prefs.KEY_GLYPH_DX to JsonPrimitive(0),
+            Prefs.KEY_GLYPH_DY to JsonPrimitive(0),
+        )
+        require(placement.keys.none { it in previous })
+        return previous - key + placement
+    }
+
+    internal fun upgradedToV7(profile: Map<String, JsonPrimitive>): Map<String, JsonPrimitive> {
+        if (version == 7) return profile
+        require(version in 1..6)
         require(Prefs.KEY_SHADE_SYSTEM_COLORS !in profile)
         val systemColors = Prefs.KEY_SHADE_SYSTEM_COLORS to JsonPrimitive(false)
         if (version == 6) return profile + systemColors
@@ -77,7 +93,7 @@ internal data class ConfigBackup(
 
     companion object {
         private const val FORMAT = "ColorDuo"
-        private const val VERSION = 7
+        private const val VERSION = 8
         private const val LIMIT = 128 * 1024
 
         fun capture(active: Int, ring: TrioSettings, capsule: TrioSettings) =

@@ -542,8 +542,9 @@ class SettingsRepository(context: Context) {
     fun setTrackAlpha(value: Int) = writeInt(Prefs.KEY_TRACK_ALPHA, value)
     fun setSignalTrackAlpha(value: Int) = writeInt(Prefs.KEY_SIGNAL_TRACK_ALPHA, value)
 
-    /** Overall size of the trio glyph, in percent - see [Prefs.KEY_GLYPH_SCALE]. */
-    fun setGlyphScale(value: Int) = writeInt(Prefs.KEY_GLYPH_SCALE, value)
+    fun setGlyphHalfPct(value: Int) = writeInt(Prefs.KEY_GLYPH_HALF_PCT, value)
+    fun setGlyphDx(value: Int) = writeInt(Prefs.KEY_GLYPH_DX, value)
+    fun setGlyphDy(value: Int) = writeInt(Prefs.KEY_GLYPH_DY, value)
 
     /** Interior cell nudges; see [Prefs.KEY_CAPSULE_LEFT_DX]. */
     fun setCapsuleLeftDx(value: Int) = writeInt(Prefs.KEY_CAPSULE_LEFT_DX, value)

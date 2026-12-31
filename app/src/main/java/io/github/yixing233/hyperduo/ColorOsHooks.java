@@ -1805,6 +1805,7 @@ final class ColorOsHooks {
                 row.addView(extra, row == meter ? 0 : row.indexOfChild(meter), new LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT));
             }
+            sizing.placeReadings(meter, extra);
             extra.update(appearance);
         }
 

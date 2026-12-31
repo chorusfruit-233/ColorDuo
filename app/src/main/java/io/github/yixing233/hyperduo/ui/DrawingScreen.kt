@@ -1650,8 +1650,7 @@ private fun DrawingSizeControls(
     val density=LocalDensity.current
     val inset=WindowInsets.statusBars.getTop(density)
     val height=if(inset>0) inset else with(density) { 32.dp.roundToPx() }
-    val scale=geometrySliders().first { it.titleRes(a)==R.string.glyph_scale_title }
-    SliderRow(scale,settings,update)
+    for (spec in geometrySliders().filter { it.halfUnits }) SliderRow(spec, settings, update)
     Text(stringResource(R.string.readability_size_limit),
         style=MiuixTheme.textStyles.footnote2,
         color=MiuixTheme.colorScheme.onSurfaceVariantSummary)

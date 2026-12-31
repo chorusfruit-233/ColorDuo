@@ -44,14 +44,14 @@ class ConfigBackupTest {
         for (size in listOf(24, 40)) {
             val old = mapOf(Prefs.KEY_VALUE_SIZE to JsonPrimitive(size),
                 "protocol_first" to JsonPrimitive(true))
-            val upgraded = backup.upgraded(old)
+            val upgraded = backup.upgradedToV7(old)
             assertEquals(JsonPrimitive(size), upgraded[Prefs.KEY_VALUE_END_SIZE])
             assertEquals(JsonPrimitive(false), upgraded[Prefs.KEY_LOW_SHOWS_VALUE])
             assertEquals(JsonPrimitive(false), upgraded[Prefs.KEY_CAPSULE_CENTERED])
             assertEquals(JsonPrimitive(2), upgraded[Prefs.KEY_PERF_MARGIN])
             assertEquals(JsonPrimitive(false), upgraded[Prefs.KEY_TYPE_ON_SIGNAL])
-            assertEquals(upgraded, backup.copy(version = 7).upgraded(upgraded))
-            assertThrows(IllegalArgumentException::class.java) { backup.upgraded(upgraded) }
+            assertEquals(upgraded, backup.copy(version = 7).upgradedToV7(upgraded))
+            assertThrows(IllegalArgumentException::class.java) { backup.upgradedToV7(upgraded) }
         }
     }
 
@@ -63,11 +63,11 @@ class ConfigBackupTest {
         val v2 = backup.copy(version = 2)
         for (enabled in listOf(true, false)) {
             assertEquals(colors + bolt + shade + (Prefs.KEY_TYPE_ON_SIGNAL to JsonPrimitive(false)),
-                v2.upgraded(colors + ("protocol_first" to JsonPrimitive(enabled))))
+                v2.upgradedToV7(colors + ("protocol_first" to JsonPrimitive(enabled))))
         }
-        assertThrows(IllegalArgumentException::class.java) { v2.upgraded(colors) }
+        assertThrows(IllegalArgumentException::class.java) { v2.upgradedToV7(colors) }
         assertThrows(IllegalArgumentException::class.java) {
-            v2.upgraded(colors + ("protocol_first" to JsonPrimitive("true")))
+            v2.upgradedToV7(colors + ("protocol_first" to JsonPrimitive("true")))
         }
     }
 
@@ -77,8 +77,8 @@ class ConfigBackupTest {
             val old = mapOf(Prefs.KEY_SIGNAL_MODE to JsonPrimitive(Prefs.SIGNAL_OUT_RING),
                 Prefs.KEY_STACKED_SIGNAL to JsonPrimitive(stacked))
             val next = old + bolt + shade + (Prefs.KEY_TYPE_ON_SIGNAL to JsonPrimitive(false))
-            assertEquals(next, v3.upgraded(old))
-            assertThrows(IllegalArgumentException::class.java) { v3.upgraded(next) }
+            assertEquals(next, v3.upgradedToV7(old))
+            assertThrows(IllegalArgumentException::class.java) { v3.upgradedToV7(next) }
         }
     }
 
@@ -87,9 +87,9 @@ class ConfigBackupTest {
         for (shown in listOf(true, false)) {
             val old = mapOf(Prefs.KEY_SHOW_BOLT to JsonPrimitive(shown),
                 Prefs.KEY_RING_LAYOUT to JsonPrimitive("5|4,3|7|"))
-            assertEquals(old + bolt + shade, v4.upgraded(old))
+            assertEquals(old + bolt + shade, v4.upgradedToV7(old))
             for ((key, value) in bolt) {
-                assertThrows(IllegalArgumentException::class.java) { v4.upgraded(old + (key to value)) }
+                assertThrows(IllegalArgumentException::class.java) { v4.upgradedToV7(old + (key to value)) }
             }
         }
     }
@@ -97,9 +97,9 @@ class ConfigBackupTest {
     @Test fun versionFiveBackupsKeepCurrentPanelAndReadouts() {
         val v5 = backup.copy(version = 5)
         val old = bolt + mapOf(Prefs.KEY_PERF_POWER to JsonPrimitive(true))
-        assertEquals(old + shade, v5.upgraded(old))
+        assertEquals(old + shade, v5.upgradedToV7(old))
         for ((key, value) in shade) {
-            assertThrows(IllegalArgumentException::class.java) { v5.upgraded(old + (key to value)) }
+            assertThrows(IllegalArgumentException::class.java) { v5.upgradedToV7(old + (key to value)) }
         }
     }
 
@@ -110,17 +110,35 @@ class ConfigBackupTest {
             Prefs.KEY_COLOR_SUPER_CHARGING_ON_DARK to JsonPrimitive(0xff31aabc.toInt()),
         )
         val next = old + (Prefs.KEY_SHADE_SYSTEM_COLORS to JsonPrimitive(false))
-        assertEquals(next, v6.upgraded(old))
-        assertThrows(IllegalArgumentException::class.java) { v6.upgraded(next) }
+        assertEquals(next, v6.upgradedToV7(old))
+        assertThrows(IllegalArgumentException::class.java) { v6.upgradedToV7(next) }
         for (restore in listOf(false, true)) {
             val current = next + (Prefs.KEY_SHADE_SYSTEM_COLORS to JsonPrimitive(restore))
-            assertEquals(current, backup.copy(version = 7).upgraded(current))
+            assertEquals(current, backup.copy(version = 7).upgradedToV7(current))
+        }
+    }
+
+    @Test fun oldBackupsConvertEachScaleOnceAndRejectMixedUnits() {
+        for (scale in listOf(60, 97, 150, 300)) {
+            val old = mapOf(Prefs.KEY_GLYPH_SCALE to JsonPrimitive(scale))
+            val v7 = backup.copy(version = 7)
+            val next = v7.upgraded(old)
+            assertEquals(JsonPrimitive(scale * 2), next[Prefs.KEY_GLYPH_HALF_PCT])
+            assertEquals(JsonPrimitive(0), next[Prefs.KEY_GLYPH_DX])
+            assertEquals(JsonPrimitive(0), next[Prefs.KEY_GLYPH_DY])
+            assertEquals(next, backup.copy(version = 8).upgraded(next))
+            assertThrows(IllegalArgumentException::class.java) { v7.upgraded(old + next) }
+        }
+        for (bad in listOf(JsonPrimitive("100"), JsonPrimitive(301), JsonPrimitive(59))) {
+            assertThrows(IllegalArgumentException::class.java) {
+                backup.copy(version = 7).upgraded(mapOf(Prefs.KEY_GLYPH_SCALE to bad))
+            }
         }
     }
 
     @Test fun rejectInvalidDocuments() {
         for (text in listOf("", "{}", backup.encode().dropLast(1),
-            backup.copy(format = "other").encode(), backup.copy(version = 8).encode(),
+            backup.copy(format = "other").encode(), backup.copy(version = 9).encode(),
             backup.copy(active = -1).encode(), backup.encode() + " ".repeat(131072))) {
             assertThrows(IllegalArgumentException::class.java) { ConfigBackup.read(text.byteInputStream()) }
         }

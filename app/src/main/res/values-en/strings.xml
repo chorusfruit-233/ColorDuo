@@ -12,7 +12,7 @@
 
 
     <string name="group_stroke">Stroke</string>
-    <string name="group_scale">Overall size</string>
+    <string name="group_scale">Size and position</string>
     <string name="group_text">Text</string>
     <string name="group_type">Network type</string>
     <string name="group_out_signal">Out-of-ring signal</string>
@@ -184,6 +184,10 @@
 
     <string name="perf_temp_title">Battery temperature</string>
 
+    <string name="glyph_dx_title">Horizontal offset</string>
+    <string name="glyph_dx_summary">Move the icon and outside readings together. Negative moves left, positive moves right.</string>
+    <string name="glyph_dy_title">Vertical offset</string>
+    <string name="glyph_dy_summary">Move the icon and outside readings together. Negative moves up, positive moves down.</string>
     <string name="glyph_scale_title">Overall icon size</string>
     <string name="glyph_scale_summary">Default %1$d%%, range %2$d–%3$d%%.</string>
 

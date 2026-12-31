@@ -101,9 +101,18 @@ class LayoutControlsTest {
         val s = settings()
         val a = TrioAppearance.of(s)
         val row = geometrySliders().single { it.titleRes(a) == R.string.glyph_scale_title }
-        assertEquals(60, row.min)
-        assertEquals(300, row.maxFor(a))
-        assertEquals(100, s.glyphScale)
+        assertTrue(row.halfUnits)
+        assertEquals(60, row.min / 2)
+        assertEquals(300, row.maxFor(a) / 2)
+        assertEquals(100f, s.glyphScale, 0f)
+        assertEquals(301, row.read(s.copy().apply { glyphScale = 150.5f }))
+        for (id in listOf(R.string.glyph_dx_title, R.string.glyph_dy_title)) {
+            val placement = geometrySliders().single { it.titleRes(a) == id }
+            assertTrue(placement.halfUnits)
+            assertEquals(-12, placement.min)
+            assertEquals(12, placement.max)
+            assertEquals(0, placement.read(s))
+        }
     }
 
     @Test fun overallScaleUpdatePreservesLayoutAndTypography() {
@@ -112,9 +121,9 @@ class LayoutControlsTest {
             valueSize = 40
             showBolt = false
         }
-        val update = original.copy().apply { glyphScale = 250 }
+        val update = original.copy().apply { glyphScale = 250.5f }
         assertTrue(original.applyKeyFrom(update, Prefs.KEY_GLYPH_SCALE))
-        assertEquals(250, original.glyphScale)
+        assertEquals(250.5f, original.glyphScale, 0f)
         assertTrue(original.ringZones.contentDeepEquals(update.ringZones))
         assertEquals(40, original.valueSize)
         assertFalse(original.showBolt)

@@ -136,7 +136,9 @@ public final class TrioPreviewView extends View {
         physicalState.mobileType=mobileType;
         physicalState.useTint=true;physicalState.tintColor=foreground;
         int save=canvas.save();
-        canvas.translate((width-m.width)/2f,(height-m.height)/2f);
+        float unit = getResources().getDisplayMetrics().density * .5f;
+        canvas.translate((width - m.width) * .5f + a.glyphDx * unit,
+                (height - m.height) * .5f + a.glyphDy * unit);
         boolean reserved = reserveOutside();
         TrioRenderer.drawSizedState(canvas,m.width,m.height,physicalState,settings,m.scale,false,true,motion);
         if (reserved && !reserveOutside()) invalidate();
@@ -363,7 +365,16 @@ public final class TrioPreviewView extends View {
         if (t == null) {
             return null;
         }
-        return TrioZones.zoneAt(t, TrioAppearance.of(settings), x, y);
+        TrioAppearance a = TrioAppearance.of(settings);
+        return TrioZones.zoneAt(t, a, centeredCell(a), x, y);
+    }
+
+    private TrioZones.Zone centeredCell(TrioAppearance a) {
+        if (!a.capsule || !a.capsuleCentered || a.capsuleColumns != 2) return null;
+        int sims = 0;
+        if (slotLevels != null) for (int signal : slotLevels) if (signal >= 0) sims++;
+        String type = a.visibleMobileType(mobileType, wifiLevel >= 0);
+        return TrioZones.centeredCell(a, a.capsule(level, charging || chargingPaused, wifiLevel, type, sims));
     }
 
     /** Whether a tap hits the battery arc rather than an internal component. */
@@ -521,9 +532,9 @@ public final class TrioPreviewView extends View {
         // Two passes over the same boxes: every fill, then every outline. Interleaving them
         // would let one box's fill wash over the previous box's line, which the rectangular
         // arrangement can produce - its bottom zone is two dot columns plus the bar.
+        TrioAppearance a = TrioAppearance.of(settings);
         final java.util.List<float[]> boxes =
-                java.util.Arrays.asList(
-                        TrioZones.highlightBoxes(highlight, TrioAppearance.of(settings)));
+                java.util.Arrays.asList(TrioZones.highlightBoxes(highlight, a, centeredCell(a)));
         final float r = HIGHLIGHT_CORNER_DP * density;
         for (int pass = 0; pass < 2; pass++) {
             if (pass == 1) {
