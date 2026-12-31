@@ -1010,7 +1010,7 @@ public final class TrioAppearance {
         return new Capsule(this, level, charging, wifiLevel, mobileType, sims, wifiConnected);
     }
 
-    private static int drawnParts(int[] parts, int count) {
+    static int drawnParts(int[] parts, int count) {
         int mask = 0;
         for (int i = 0; i < count; i++) {
             if (parts[i] != Prefs.PART_NONE) mask |= 1 << parts[i];

@@ -118,7 +118,11 @@ public final class ColorOsHostTest {
 @RENDER_SNAPSHOT@
 
     static class TrioRenderer {
-        static boolean drawsClock(State state,TrioAppearance appearance){return state.clock;}
+        static class Ownership {boolean value,bolt,clock;}
+        static Ownership ownership(State state,TrioAppearance appearance){
+            Ownership result=new Ownership();result.clock=state.clock;result.bolt=appearance.hideBolt;
+            result.value=true;return result;
+        }
     }
     static class Config { boolean enabled=true,shadeDetails=true,shadeNative=true; int glyphScale=100; }
     static class TrioConfig {
@@ -254,7 +258,7 @@ public final class ColorOsHostTest {
         void readState(){}
         void hide(String name,boolean hidden){namedHidden.put(name,hidden);}
         void hide(View view,boolean hidden){if(view!=null)view.setVisibility(hidden?View.GONE:nativeVisibility.get(view));}
-        void syncSlots(TrioAppearance appearance){}
+        void syncSlots(TrioAppearance appearance,TrioRenderer.Ownership drawn){}
         void restore(){restoreBatteryInternal();}
 
 @METHODS@

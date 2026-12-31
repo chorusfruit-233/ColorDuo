@@ -1359,11 +1359,12 @@ final class ColorOsHooks {
             if (!active) capture();
             active = true;
             nativeHeader = appearance.nativeHeader;
+            TrioRenderer.Ownership drawn = TrioRenderer.ownership(state, appearance);
             if (nativeHeader) {
                 // The binder owns battery layout, visibility and drawables throughout the transition.
                 shadeColors.update(appearance, state, image, find("battery_progress"), find("battery_charge_icon"));
                 syncExtra(appearance);
-                syncSlots(appearance);
+                syncSlots(appearance, drawn);
                 return;
             }
             resize(appearance);
@@ -1372,13 +1373,13 @@ final class ColorOsHooks {
             visibilityOverrides.put(image, View.VISIBLE);
             image.setVisibility(View.VISIBLE);
             hide("battery_content", true);
-            hide("battery_percentage_view", !appearance.handsBackPercentage());
-            hide("battery_charge_icon", appearance.hidesNativeBolt());
+            hide("battery_percentage_view", drawn.value);
+            hide("battery_charge_icon", drawn.bolt);
             // battery_charge_reverse is wireless power sharing, not a second bolt layer.
             // Its visibility remains under the native binder's control.
-            hide(clockContainer, TrioRenderer.drawsClock(state, appearance));
+            hide(clockContainer, drawn.clock);
             syncExtra(appearance);
-            syncSlots(appearance);
+            syncSlots(appearance, drawn);
             boolean animate=doze!=null&&doze.allowsAnimation(image);
             if(lastPaint==null||!lastPaint.matches(state,appearance,ownedWidth,ownedHeight,ownedScale,animate)) {
                 lastPaint=new TrioRenderState(state,appearance,ownedWidth,ownedHeight,ownedScale,animate);
@@ -1745,7 +1746,7 @@ final class ColorOsHooks {
             nativeTypes.clear();
         }
 
-        void syncSlots(TrioAppearance appearance) {
+        void syncSlots(TrioAppearance appearance, TrioRenderer.Ownership drawn) {
             View resolved = ColorOsLayout.iconsFor(meter, VIEW_TREE);
             if (iconContainer != resolved) {
                 releaseSlots();
@@ -1755,13 +1756,19 @@ final class ColorOsHooks {
             Set<String> wanted = new HashSet<>();
             // Register before an HD child exists, so both shade hosts inherit the choice.
             boolean noticeVisible = extra != null && extra.hasVisibleRadioNotice();
+            boolean registering = state.mobileService == DuoPolicy.Radio.REGISTERING;
+            boolean signal = drawn.mobile || (extra != null && extra.hasSignal())
+                    || (appearance.foldsMobile() && (registering || noticeVisible));
+            boolean typeReplaced = drawn.type || (extra != null && extra.hasType())
+                    || (appearance.ownsType() && (registering || noticeVisible
+                        || appearance.hidesTypeForWifi(state.wifiPresent)));
             if (TrioConfig.get().hideHd) wanted.add("volte");
             if (iconContainer != null) for (int i = 0; i < iconContainer.getChildCount(); i++) {
                 Object slot = Refl.callByName(iconContainer.getChildAt(i), "getSlot");
                 if (!(slot instanceof String)) continue;
-                if (DuoPolicy.foldSlot((String) slot, appearance.foldsMobile(), state.sims,
+                if (DuoPolicy.foldSlot((String) slot, signal, state.sims,
                         state.mobileService, noticeVisible)) wanted.add((String) slot);
-                if (slot.equals("wifi") && appearance.ownsWifi() && state.wifiLevel >= 0) wanted.add((String) slot);
+                if (slot.equals("wifi") && drawn.wifi) wanted.add((String) slot);
                 if (slot.equals("mobile") || slot.equals("stacked_mobile")) {
                     // Upstream also hands off the RAT label when bars remain native.
                     // Track only these children; never hide the whole radio for a type label.
@@ -1776,14 +1783,14 @@ final class ColorOsHooks {
                         }
                         nativeTypes.add(type);
                         hide(type, name.equals("mobile_volte") ? TrioConfig.get().hideHd
-                                : appearance.ownsType()
+                                : typeReplaced
                                     && (!DuoPolicy.hasNotice(state.mobileService) || noticeVisible));
                     }
                 }
             }
             boolean applied = updateSlots(wanted);
             if (TrioConfig.debugLog()) {
-                String note = "ColorOS wifi handoff: owns=" + appearance.ownsWifi()
+                String note = "ColorOS wifi handoff: owns=" + drawn.wifi
                         + " level=" + state.wifiLevel + " container=" + (iconContainer != null)
                         + " requested=" + wanted + " applied=" + applied;
                 if (!note.equals(lastWifiHandoff)) {

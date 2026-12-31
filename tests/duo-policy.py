@@ -346,7 +346,7 @@ public final class DuoNoticeTest {
     Appearance appearance=new Appearance();
     View signal=new View();
     Text perf=new Text(),type=new Text();
-    boolean radioNotice=true,radioNoticeVisible;
+    boolean radioNotice=true,radioNoticeVisible,signalLaidOut,typeLaidOut;
     int width=35;
     int direction;
     int getLayoutDirection(){return direction;}

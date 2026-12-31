@@ -19,6 +19,7 @@ printf "%s\n" tests/StyleProfilesTest.java >> "$test_sources"
 printf '%s\n' tests/SignalTrackTest.java >> "$test_sources"
 printf "%s\n" tests/OutsideSignalTest.java >> "$test_sources"
 printf "%s\n" tests/ChargeBoltTest.java >> "$test_sources"
+printf "%s\n" tests/FrameOwnershipTest.java >> "$test_sources"
 printf "%s\n" tests/ShadeTest.java >> "$test_sources"
 printf "%s\n" tests/ShadeSignalsTest.java >> "$test_sources"
 # Use the local Android fixtures only for the native battery so desktop rendering stays unchanged.
@@ -41,6 +42,7 @@ java -Djava.awt.headless=true -Xmx512m -cp "$test_classes" io.github.yixing233.h
 java -Djava.awt.headless=true -Xmx512m -cp "$test_classes" io.github.yixing233.hyperduo.SignalTrackTest
 java -Djava.awt.headless=true -cp "$test_classes" io.github.yixing233.hyperduo.OutsideSignalTest
 java -Djava.awt.headless=true -Xmx512m -cp "$test_classes" io.github.yixing233.hyperduo.ChargeBoltTest
+java -Djava.awt.headless=true -Xmx512m -cp "$test_classes" io.github.yixing233.hyperduo.FrameOwnershipTest
 java -Djava.awt.headless=true -Xmx512m -cp "$test_classes" io.github.yixing233.hyperduo.ShadeTest
 java -Djava.awt.headless=true -cp "$test_classes" io.github.yixing233.hyperduo.ShadeSignalsTest
 java -Djava.awt.headless=true -cp "$test_classes" io.github.yixing233.hyperduo.ShadeColorsTest

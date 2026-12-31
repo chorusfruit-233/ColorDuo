@@ -24,7 +24,7 @@ final class ColorOsReadings extends ViewGroup {
     private TrioAppearance appearance;
     private int lastForeground;
     private boolean radioNotice;
-    private boolean radioNoticeVisible;
+    private boolean radioNoticeVisible, signalLaidOut, typeLaidOut;
 
     boolean hasVisibleRadioNotice() { return radioNotice && radioNoticeVisible; }
 
@@ -185,7 +185,7 @@ final class ColorOsReadings extends ViewGroup {
         View[] views = orderedViews();
         OutRingLayout.Plan plan = plan(getWidth(), getHeight());
         boolean rtl = getLayoutDirection() == LAYOUT_DIRECTION_RTL;
-        boolean noticeVisible = false;
+        boolean noticeVisible = false, showSignal = false, showType = false;
         for (int i = 0; i < views.length; i++) {
             View child = views[i];
             if (child == null || child.getVisibility() != VISIBLE) continue;
@@ -203,10 +203,16 @@ final class ColorOsReadings extends ViewGroup {
             child.setScaleX(plan.scale);
             child.setScaleY(plan.scale);
             child.layout(x, y, x + w, y + h);
-            if (child == type && radioNotice && plan.scale > 0f) noticeVisible = true;
+            if (plan.scale > 0f && h > 0) {
+                if (child == type && radioNotice) noticeVisible = true;
+                if (child == type && !radioNotice) showType = true;
+                if (child == signal) showSignal = true;
+            }
         }
-        if (radioNoticeVisible != noticeVisible) {
+        if (radioNoticeVisible != noticeVisible || signalLaidOut != showSignal || typeLaidOut != showType) {
             radioNoticeVisible = noticeVisible;
+            signalLaidOut = showSignal;
+            typeLaidOut = showType;
             ColorOsHooks.invalidateHosts();
         }
     }
@@ -215,7 +221,11 @@ final class ColorOsReadings extends ViewGroup {
         return v.getVisibility() == VISIBLE && v.getAlpha() > 0f && v.getWidth() > 0 && v.getHeight() > 0;
     }
 
-    boolean hasSignal() { return drawable(signal) && signal.getScaleX() > 0f; }
+    boolean hasSignal() { return signalLaidOut && drawable(signal) && signal.getScaleX() > 0f; }
+
+    boolean hasType() {
+        return (typeLaidOut && !radioNotice && drawable(type)) || (hasSignal() && reading.labelled());
+    }
 
     /**
      * Redraw the three children on the transient meter layer. Reuse their actual pivot,

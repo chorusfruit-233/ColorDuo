@@ -118,11 +118,13 @@ class CompatTest {
         boolean nativeHeader;
         boolean type,bars;
         boolean ownsType(){return type;}
+        boolean hidesTypeForWifi(boolean wifi){return false;}
         boolean foldsMobile(){return bars;}
         boolean ownsWifi(){return false;}
     }
-    static class State {int wifiLevel=-1,sims=1;DuoPolicy.Radio mobileService=DuoPolicy.Radio.AVAILABLE;}
-    static class Extra {boolean hasVisibleRadioNotice(){return false;} }
+    static class TrioRenderer {static class Ownership {boolean wifi,mobile,type;}}
+    static class State {boolean wifiPresent;int wifiLevel=-1,sims=1;DuoPolicy.Radio mobileService=DuoPolicy.Radio.AVAILABLE;}
+    static class Extra {boolean hasSignal(){return false;} boolean hasType(){return false;} boolean hasVisibleRadioNotice(){return false;} }
     static class Host {
         final ViewGroup meter;final State state=new State();
         final Map<View,Integer> nativeVisibility=new IdentityHashMap<>(),visibilityOverrides=new IdentityHashMap<>();
@@ -136,7 +138,7 @@ class CompatTest {
         int resourceId(String name){return resource(name);}
         View find(String name){return meter.findViewById(resource(name));}
         void releaseSlots(){updateSlots(Collections.emptySet());}
-        void sync(TrioAppearance a){moduleWriting=true;try{syncSlots(a);}finally{moduleWriting=false;}}
+        void sync(TrioAppearance a){moduleWriting=true;try{TrioRenderer.Ownership drawn=new TrioRenderer.Ownership();drawn.type=a.type;drawn.mobile=a.bars;syncSlots(a,drawn);}finally{moduleWriting=false;}}
         void release(){moduleWriting=true;try{releaseNativeTypes();releaseSlots();}finally{moduleWriting=false;}}
         void apply(){} void traceLayout(){} void fail(Throwable error){throw new AssertionError(error);}
         // HOST_METHODS

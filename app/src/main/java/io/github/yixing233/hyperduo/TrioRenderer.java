@@ -279,26 +279,59 @@ public final class TrioRenderer {
 
     // ------------------------------------------------------------------ public
 
-    /** Resolve clock ownership from the same live layout that this renderer paints. */
-    static boolean drawsClock(TrioState state, TrioAppearance appearance) {
-        if (state == null || !appearance.glyph || TrioState.sClockText == null
-                || TrioState.sClockText.isEmpty()) return false;
+    /** What actually replaces system icons after slot priority, promotion and route selection. */
+    static final class Ownership {
+        final boolean wifi, mobile, type, clock, value, bolt;
+        private static final int SIGNAL = (1 << Prefs.PART_MOBILE) | (1 << Prefs.PART_SIM_1)
+                | (1 << Prefs.PART_SIM_2) | (1 << Prefs.PART_SIM_PAIR);
+        private static final Ownership NONE = new Ownership(0);
+
+        private Ownership(int mask) {
+            wifi = (mask & (1 << Prefs.PART_WIFI)) != 0;
+            mobile = (mask & SIGNAL) != 0;
+            type = (mask & (1 << Prefs.PART_TYPE)) != 0;
+            clock = (mask & (1 << Prefs.PART_CLOCK)) != 0;
+            value = (mask & (1 << Prefs.PART_VALUE)) != 0;
+            bolt = (mask & (1 << Prefs.PART_BOLT)) != 0;
+        }
+    }
+
+    static Ownership ownership(TrioState state, TrioAppearance a) {
+        if (state == null || !a.glyph || a.nativeHeader) return Ownership.NONE;
         boolean charging = state.charging || state.chargingPaused;
         int wifi = state.wifiPresent ? state.wifiLevel : -1;
-        String type = state.mobileService == DuoPolicy.Radio.REGISTERING ? "" : state.mobileType;
-        int[] parts;
-        int count;
-        if (appearance.capsule) {
-            parts = appearance.capsule(state.level, charging, wifi, type, state.sims, state.wifiPresent).parts;
-            count = parts.length;
-        } else if (appearance.ring) {
-            parts = appearance.ring(state.level, charging, wifi, type, state.sims, state.wifiPresent).parts;
-            count = 3;
+        String type = state.mobileService == DuoPolicy.Radio.REGISTERING ? ""
+                : a.visibleMobileType(state.mobileType, state.wifiPresent);
+        int mask;
+        if (a.capsule) {
+            TrioAppearance.Capsule frame = a.capsule(state.level, charging, wifi, type, state.sims, state.wifiPresent);
+            mask = TrioAppearance.drawnParts(frame.parts, frame.parts.length);
+            if (frame.bolt) mask |= 1 << Prefs.PART_BOLT;
+            if (frame.dots) mask |= 1 << Prefs.PART_MOBILE;
+        } else if (a.ring) {
+            TrioAppearance.Ring frame = a.ring(state.level, charging, wifi, type, state.sims, state.wifiPresent);
+            mask = TrioAppearance.drawnParts(frame.parts, 3);
+            if (frame.bolt) mask |= 1 << Prefs.PART_BOLT;
         } else {
-            return false;
+            TrioAppearance.Rect frame = a.rect(state.level, charging, wifi, type, state.sims);
+            mask = 0;
+            if (frame.bolt) mask |= 1 << Prefs.PART_BOLT;
+            if (frame.wifi) mask |= 1 << Prefs.PART_WIFI;
+            if (frame.dots) mask |= 1 << Prefs.PART_MOBILE;
+            if (frame.value) mask |= 1 << Prefs.PART_VALUE;
+            if (frame.type) mask |= 1 << Prefs.PART_TYPE;
         }
-        for (int z = 0; z < count; z++) if (parts[z] == Prefs.PART_CLOCK) return true;
-        return false;
+        // A deliberate hide (including color-only) remains in effect even without any glyph.
+        if (a.boltMode != Prefs.BOLT_NATIVE && !a.boltWanted && !a.integratedBolt())
+            mask |= 1 << Prefs.PART_BOLT;
+        if (wifi < 0) mask &= ~(1 << Prefs.PART_WIFI);
+        if (TrioState.sClockText == null || TrioState.sClockText.isEmpty())
+            mask &= ~(1 << Prefs.PART_CLOCK);
+        return new Ownership(mask);
+    }
+
+    static boolean drawsClock(TrioState state, TrioAppearance appearance) {
+        return ownership(state, appearance).clock;
     }
 
     public static int maxValueSize(TrioAppearance appearance) {
