@@ -1323,6 +1323,7 @@ final class ColorOsHooks {
                 TrioState.pollSimsNow();
             }
             state.slotLevels = TrioState.sSlotLevels.clone();
+            java.util.Arrays.fill(state.slotTypes, "");
             state.mobileLevel = -1;
             state.mobileType = "";
             typeDetails = "";
@@ -1353,13 +1354,18 @@ final class ColorOsHooks {
                 return;
             }
             int dataId = radio.dataId;
+            boolean perSlot = mobileAppearance.parallelSignal && mobileAppearance.combinedSignal();
+            boolean useData = mobileAppearance.ownsType() && TrioConfig.get().dataRadioType;
+            boolean debug = TrioConfig.debugLog();
             try {
                 List<SubscriptionInfo> subscriptions = radio.subscriptions;
+                int activeSlots = 0;
                 if (subscriptions != null) for (SubscriptionInfo subscription : subscriptions) {
                     if (subscription == null) continue;
                     int id = subscription.getSubscriptionId();
                     int slot = subscription.getSimSlotIndex();
                     if (slot < 0 || slot >= state.slotLevels.length) continue;
+                    activeSlots |= 1 << slot;
                     Mobile mobile = MOBILES.get(id);
                     Object signal = mobile == null ? null : mobile.signal();
                     if (signal != null && signal.getClass().getName().endsWith("$Cellular")) {
@@ -1377,23 +1383,34 @@ final class ColorOsHooks {
                         state.slotLevels[slot] = TrioState.measuredOrSystem(id, state.slotLevels[slot]);
                     }
                     if (DuoPolicy.hasNotice(radio.services[slot])) state.slotLevels[slot] = 0;
-                    if (id == dataId || (dataId < 0 && state.mobileLevel < 0)) {
-                        state.mobileLevel = state.slotLevels[slot];
-                        boolean useData = mobileAppearance.ownsType() && TrioConfig.get().dataRadioType;
-                        boolean debug = TrioConfig.debugLog();
+                    if (radio.services[slot] == DuoPolicy.Radio.REGISTERING) state.slotLevels[slot] = -1;
+                    boolean primary = dataId >= 0 ? id == dataId
+                            : radio.dataSlot >= 0 ? slot == radio.dataSlot : state.mobileLevel < 0;
+                    if ((primary || perSlot) && !DuoPolicy.hasNotice(radio.services[slot])
+                            && radio.services[slot] != DuoPolicy.Radio.REGISTERING) {
                         String data = useData ? radio.dataType(slot) : "";
                         String nativeType = mobile == null || (!data.isEmpty() && !debug) ? ""
                                 : mobile.networkType("", meter.getResources()::getResourceEntryName, debug);
-                        state.mobileType = data.isEmpty() ? nativeType : data;
-                        if (state.mobileType.isEmpty()) state.mobileType = ColorOsNetworkType.read(id);
-                        if (debug) typeDetails = " source=" + (!data.isEmpty() ? "data"
+                        String label = data.isEmpty() ? nativeType : data;
+                        state.slotTypes[slot] = label.isEmpty() ? ColorOsNetworkType.read(id) : label;
+                        if (debug && primary) typeDetails = " source=" + (!data.isEmpty() ? "data"
                                 : !nativeType.isEmpty() ? "system" : "telephony")
                                 + (mobile == null ? "" : mobile.typeDetails);
+                    }
+                    if (primary) {
+                        state.mobileLevel = state.slotLevels[slot];
+                        state.mobileType = state.slotTypes[slot];
                         if (state.dataSlot < 0) state.dataSlot = slot;
                         if (state.mobileService == DuoPolicy.Radio.UNKNOWN && mobile != null) {
                             Object service = value(mobile.inService);
                             if (Boolean.TRUE.equals(service)) state.mobileService = DuoPolicy.Radio.AVAILABLE;
                         }
+                    }
+                }
+                // The signal poll and subscription snapshot can straddle a SIM switch.
+                if (subscriptions != null) {
+                    for (int slot = 0; slot < state.slotLevels.length; slot++) {
+                        if ((activeSlots & (1 << slot)) == 0) state.slotLevels[slot] = -1;
                     }
                 }
             } catch (RuntimeException error) {
@@ -1403,6 +1420,7 @@ final class ColorOsHooks {
             if (DuoPolicy.hasNotice(state.mobileService) || state.mobileService == DuoPolicy.Radio.REGISTERING) {
                 state.mobileLevel = state.mobileService == DuoPolicy.Radio.REGISTERING ? -1 : 0;
                 state.mobileType = "";
+                java.util.Arrays.fill(state.slotTypes, "");
             }
             TrioState.setMobileType(state.mobileType);
             noteMobile(radio);
@@ -1416,6 +1434,7 @@ final class ColorOsHooks {
                         + " levels=" + java.util.Arrays.toString(state.slotLevels)
                         + " telephonyLevels=" + java.util.Arrays.toString(TrioState.sSlotLevels)
                         + " type=" + state.mobileType + typeDetails
+                        + " slotTypes=" + java.util.Arrays.toString(state.slotTypes)
                         + " service=" + state.mobileService + " reported=" + radio.reportedRadio
                         + " primarySlot=" + state.dataSlot
                         + " subscriptions=" + (radio.subscriptions == null ? -1 : radio.subscriptions.size());

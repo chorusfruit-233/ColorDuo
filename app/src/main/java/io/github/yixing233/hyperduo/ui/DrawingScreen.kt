@@ -753,6 +753,7 @@ private fun drawingPartLabel(part: TrioSettingsPart): Int = when (part) {
     TrioSettingsPart.Appearance -> R.string.drawing_part_appearance
     TrioSettingsPart.Readouts -> R.string.drawing_part_readouts
     TrioSettingsPart.Wifi -> R.string.show_wifi_title
+    TrioSettingsPart.Mobile -> R.string.show_mobile_title
     else -> part.part?.let(::occupantLabelRes) ?: part.labelRes
 }
 
@@ -872,11 +873,9 @@ private fun DrawingSettingsPreview(
     } else {
         DrawingSmallPreview(settings, scene, dark,
             Modifier.fillMaxWidth().height(92.dp).clip(shape),
-            outType = part == TrioSettingsPart.Type && a.typeOutOfRing,
-            // The cell follows what the signal actually is this frame: the stacked reading
-            // only exists out of ring with its switch on. In every other case the glyph
-            // itself is the right sample, so this stays false.
-            outSignal = part == TrioSettingsPart.Mobile && a.stackedOut(),
+            outType = part == TrioSettingsPart.Type && a.typeOutOfRing && !a.combinedSignal(),
+            outSignal = (part == TrioSettingsPart.Mobile && a.stackedOut()) ||
+                (part == TrioSettingsPart.Type && a.combinedSignal()),
         )
     }
 }
@@ -991,6 +990,8 @@ private fun DrawingOutsideParts(
     val order = settings.outOrder
     // Screen order: outermost (furthest from the battery) on the left, nearest on the right.
     val onScreen = order.reversedArray()
+    // Keep the type editor accessible and preserve its slot for when it is detached.
+    val movable = order.indices.filter { !a.combinedSignal() || order[it] != Prefs.OUT_SLOT_TYPE }
     Column(Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -1006,16 +1007,11 @@ private fun DrawingOutsideParts(
                     .background(MiuixTheme.colorScheme.surfaceContainerHigh)
                     .clickable(role = Role.Button) { onEdit(part) }.padding(6.dp),
                     horizontalAlignment = Alignment.CenterHorizontally) {
-                    val previewable = when (part) {
-                        // The type has exactly one reason to be unpaintable here: it is set to
-                        // draw inside the ring, so there is no out-of-ring label to show.
-                        TrioSettingsPart.Type -> a.typeOutOfRing
-                        // Both of these can always be drawn as a sample.
-                        else -> true
-                    }
-                    if (!previewable) {
+                    if (part == TrioSettingsPart.Type && (!a.typeOutOfRing || a.combinedSignal())) {
+                        val caption = if (a.combinedSignal()) R.string.drawing_type_on_signal
+                            else R.string.drawing_preview_hidden
                         Box(Modifier.fillMaxWidth().height(58.dp), contentAlignment = Alignment.Center) {
-                            Text(stringResource(R.string.drawing_preview_hidden), style = MiuixTheme.textStyles.footnote2,
+                            Text(stringResource(caption), style = MiuixTheme.textStyles.footnote2,
                                 textAlign = TextAlign.Center)
                         }
                     } else if (part == TrioSettingsPart.Readouts) {
@@ -1026,12 +1022,12 @@ private fun DrawingOutsideParts(
                     }
                     Text(stringResource(drawingPartLabel(part)), style = MiuixTheme.textStyles.footnote2,
                         textAlign = TextAlign.Center)
-                    OutOrderArrows(
-                        // Right = towards the battery, left = outwards, matching the tiles.
-                        canMoveRight = stored > 0,
-                        canMoveLeft = stored < order.size - 1,
-                        onMoveRight = { onReorder(swapped(order, stored, stored - 1)) },
-                        onMoveLeft = { onReorder(swapped(order, stored, stored + 1)) },
+                    val index = movable.indexOf(stored)
+                    if (index >= 0) OutOrderArrows(
+                        canMoveRight = index > 0,
+                        canMoveLeft = index < movable.lastIndex,
+                        onMoveRight = { onReorder(swapped(order, stored, movable[index - 1])) },
+                        onMoveLeft = { onReorder(swapped(order, stored, movable[index + 1])) },
                     )
                 }
             }

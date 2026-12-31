@@ -30,12 +30,6 @@ import top.yukonga.miuix.kmp.preference.SwitchPreference
  * placement comes first, because it answers the question the user opened the sheet with
  * ("where is this drawn?"). Size, weight and colour rows live in [geometrySliders] and
  * come after these, in their own groups.
- *
- * <p>Only one placement choice is left, and only one piece has it: the network type's
- * "show it beside the ring". Every other piece is placed or released - add it to a third
- * and it is drawn there, do not and MIUI keeps its own icon - so the old "signal in ring /
- * out of ring" switch, and the "stacked signal" style that went with it, were asking the
- * user to choose between states the layout already decides.
  */
 internal enum class ContentControl(val owner: TrioSettingsPart) {
     // --- placement: where the piece lives -------------------------------------
@@ -51,28 +45,12 @@ internal enum class ContentControl(val owner: TrioSettingsPart) {
     // --- per component: its own switch ----------------------------------------
     Wifi(TrioSettingsPart.Wifi),
     WifiStandard(TrioSettingsPart.Wifi),
-    /**
-     * The signal card: one switch for the aggregate meter, then one per card.
-     *
-     * <p>The two per-card rows are rows of THIS card rather than cards of their own.
-     * They were separate cards, and both sheets resolved to the same set of settings -
-     * two entries in the library that could only ever repeat each other. The ink is
-     * one kind of thing (a row of level dots); which reading it shows is a property of
-     * the row, not a second component.
-     */
+    /** One position selector for in-glyph, system, stacked and side-by-side readings. */
     Mobile(TrioSettingsPart.Mobile),
     SignalLayout(TrioSettingsPart.Mobile),
     SimPair(TrioSettingsPart.Mobile),
     PairSim1(TrioSettingsPart.Mobile),
     PairSim2(TrioSettingsPart.Mobile),
-    /**
-     * The out-of-ring rendering: the module's own stacked reading, or MIUI's icon.
-     *
-     * <p>Owned by the signal card rather than being a piece of its own, because it is a
-     * property of where the signal is drawn, not a third reading. It sits directly under
-     * the position row it depends on.
-     */
-    Stacked(TrioSettingsPart.Mobile),
     DataSim(TrioSettingsPart.Mobile),
     MeasuredSignal(TrioSettingsPart.Mobile),
     Sim1(TrioSettingsPart.Mobile),
@@ -86,16 +64,8 @@ internal enum class ContentControl(val owner: TrioSettingsPart) {
     ChargingShowsValue(TrioSettingsPart.Value),
     LowShowsValue(TrioSettingsPart.Value),
     Bolt(TrioSettingsPart.Bolt),
-    /**
-     * Network type, and the ONE piece that has a position choice of its own.
-     *
-     * <p>Every other piece is placed or released: add it to a third and it is drawn there,
-     * do not and MIUI keeps its own icon. There is no third option, which is why the old
-     * "signal in ring / out of ring" switch is gone. The type is different - it is text with
-     * no native counterpart to hand back - so "show it beside the ring" is a real choice
-     * rather than a way of expressing the same thing twice.
-     */
     Type(TrioSettingsPart.Type),
+    TypeOnSignal(TrioSettingsPart.Type),
     TypeSource(TrioSettingsPart.Type),
     /** Drops the label while the arcs are on; see Prefs.KEY_TYPE_HIDE_ON_WIFI. */
     TypeHideOnWifi(TrioSettingsPart.Type),
@@ -137,13 +107,13 @@ internal fun contentControlsFor(part: TrioSettingsPart, settings: TrioSettings):
             ContentControl.PairShape, ContentControl.PairMirror, ContentControl.PairReverse,
             ContentControl.PairSingle -> paired
             ContentControl.Sim1, ContentControl.Sim2 -> inside && !paired
-            ContentControl.Stacked -> a.signalOutOfRing
+            ContentControl.TypeOnSignal -> a.stackedOut() && a.typeOutOfRing
             ContentControl.DataSim -> if (a.duoMode) a.duoBars
-                else (a.signalOutOfRing && a.stackedSignal) || a.hasRingPart(Prefs.PART_MOBILE)
+                else a.stackedOut() || (inside && a.hasRingPart(Prefs.PART_MOBILE))
             else -> true
         }
     }.sortedBy { control ->
-        if(part!=TrioSettingsPart.Mobile) 0 else listOf(ContentControl.Mobile,ContentControl.Stacked,
+        if(part!=TrioSettingsPart.Mobile) 0 else listOf(ContentControl.Mobile,
             ContentControl.SignalLayout,ContentControl.SimPair,ContentControl.Sim1,ContentControl.Sim2,
             ContentControl.PairSim1,ContentControl.PairSim2,ContentControl.DataSim,
             ContentControl.PairShape,ContentControl.PairMirror,ContentControl.PairReverse,
@@ -186,14 +156,9 @@ internal fun ContentControlRow(
         RingPositionControl(positioned, ringSettings, update)
         if (control == ContentControl.Type || control == ContentControl.Clock) return
     }
-    // The signal's position applies to every arrangement, not just the ring. It used to be
-    // gated on `a.ring` along with the slot rows, which left the capsule and the rectangle
-    // with no way to move the signal out of the glyph at all - the switch simply was not
-    // drawn, so "outside" was unreachable in those two styles.
     if (control == ContentControl.Mobile) {
-        // The signal is the one piece with a two-way position of its own. Drawn above the
-        // switches, so "where does it go" is answered before "is it on".
         SignalPositionControl(settings, update)
+        return
     }
     // The per-card slot rows exist wherever the arrangement has bands to put a row in: the
     // ring's two openings and the capsule's. Both draw the row as beads/lines in a band, so
@@ -225,19 +190,7 @@ internal fun ContentControlRow(
             R.string.wifi_standard_title, R.string.wifi_standard_summary, master) { value ->
                 update { it.setShowWifiStandard(value) }
             }
-        // The aggregate meter's own switch is gone with the aggregate meter: the signal
-        // is now always the two cards' rows, so "show mobile dots" would be a second
-        // name for something the cards already decide.
         ContentControl.Mobile -> Unit
-        // Draw the module's own reading beside the battery instead of handing the icon
-        // back. Only meaningful out of ring, and gated on the position row rather than on
-        // its own value - a row that switches itself off could never be switched back on.
-        ContentControl.Stacked -> ContentToggle(
-            checked = a.stackedSignal,
-            title = R.string.stacked_signal_title,
-            summaryRes = R.string.stacked_signal_summary,
-            dependencies = master + (a.signalOutOfRing to R.string.ring_position_mobile),
-        ) { value -> update { it.setStackedSignal(value) } }
         ContentControl.Sim1, ContentControl.Sim2 -> Unit // Independent placement is the switch.
         ContentControl.PairSim1 -> ContentToggle(
             checked = a.showSim1,
@@ -281,9 +234,6 @@ internal fun ContentControlRow(
             R.string.charging_shows_value_summary, master) { value ->
                 update { it.setChargingShowsValue(value) }
             }
-        // The signal's position is no longer a switch: a card placed in a third is drawn
-        // there, and a card that is not placed hands the reading back to MIUI. There is no
-        // third state to choose between, so the old row is gone.
         ContentControl.MeasuredSignal -> ContentToggle(a.measuredSignal,
             R.string.measured_signal_title, R.string.measured_signal_summary, master) { value ->
                 update { it.setMeasuredSignal(value) }
@@ -312,6 +262,8 @@ internal fun ContentControlRow(
             null,
             listOf(R.string.mobile_type_off, R.string.mobile_type_inside, R.string.mobile_type_outside),
             master) { value -> update { it.setMobileTypeMode(value) } }
+        ContentControl.TypeOnSignal -> ContentToggle(a.typeOnSignal, R.string.type_on_signal_title,
+            R.string.type_on_signal_summary, master) { value -> update { it.setTypeOnSignal(value) } }
         ContentControl.TypeSource -> ContentChoice(if (settings.dataRadioType) 1 else 0,
             R.string.type_source_title, R.string.type_source_summary,
             listOf(R.string.type_source_system, R.string.type_source_radio), master) { value ->
@@ -378,29 +330,31 @@ private fun BoltPositionControl(
     ) { position -> update { it.setBoltPosition(position) } }
 }
 
-/**
- * The signal's own two-way position: in the ring, or back to the system.
- *
- * <p>This is the one position row that is not a slot list, because the signal is the one
- * piece drawn from per-card rows rather than from a single slot. "Outside the ring" here
- * means exactly what "return it to the system" means on every other row - the glyph draws
- * nothing and MIUI keeps its icon - so it is labelled 环外 to match where the reading then
- * appears.
- */
 @Composable
 private fun SignalPositionControl(
     settings: TrioSettings,
     update: ((SettingsRepository) -> Unit) -> Unit,
 ) {
-    val outside = settings.signalMode == Prefs.SIGNAL_OUT_RING
+    val selected = when {
+        settings.signalMode == Prefs.SIGNAL_PARALLEL -> 3
+        settings.signalMode == Prefs.SIGNAL_IN_RING -> 0
+        settings.stackedSignal -> 2
+        else -> 1
+    }
     ContentChoice(
-        selected = if (outside) 1 else 0,
+        selected = selected,
         title = R.string.ring_position_mobile,
-        summaryRes = null,
-        options = listOf(R.string.signal_mode_in_ring, R.string.signal_mode_out_ring),
+        summaryRes = if (selected == 3) R.string.parallel_signal_summary else null,
+        options = listOf(R.string.signal_mode_in_ring, R.string.signal_mode_out_ring,
+            R.string.stacked_signal_title, R.string.parallel_signal_title),
         dependencies = listOf(settings.enabled to R.string.master_title),
         onChange = { value ->
-            update { it.setSignalMode(if (value == 1) Prefs.SIGNAL_OUT_RING else Prefs.SIGNAL_IN_RING) }
+            val mode = when (value) {
+                0 -> Prefs.SIGNAL_IN_RING
+                3 -> Prefs.SIGNAL_PARALLEL
+                else -> Prefs.SIGNAL_OUT_RING
+            }
+            update { it.setSignalMode(mode, value == 2) }
         },
     )
 }

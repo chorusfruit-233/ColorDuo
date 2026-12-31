@@ -19,7 +19,8 @@ final class ColorOsReadings extends ViewGroup {
     private final Signal signal;
     private final TrioHooks.PerfLabel perf;
     private final TrioHooks.OutTypeLabel type;
-    private final int[] levels = new int[2];
+    private final TrioRenderer.OutsideSignal reading = new TrioRenderer.OutsideSignal();
+    private int signalFontGeneration;
     private TrioAppearance appearance;
     private int lastForeground;
     private boolean radioNotice;
@@ -53,15 +54,19 @@ final class ColorOsReadings extends ViewGroup {
     void update(TrioAppearance appearance) {
         boolean layoutChanged=this.appearance!=appearance;
         this.appearance = appearance;
-        int previousBars=levels[0],previousDots=levels[1];
-        // These are the same selection and drawing functions used by the upstream preview
-        // and hooks, including a SIM in slot 2 alone and the data-SIM-only option.
-        TrioRenderer.outSignalLevels(appearance.dataSimOnly, state.mobileLevel,
-                state.slotLevels, state.dataSlot, levels);
-        if (levels[0] < 0) levels[0] = 0;
+        int generation = TrioRenderer.fontGeneration();
+        boolean pair = reading.paired(), labelled = reading.labelled();
+        boolean signalChanged = reading.update(appearance, state.mobileLevel, state.slotLevels,
+                state.dataSlot, state.mobileType, state.slotTypes, state.wifiPresent);
+        layoutChanged |= pair != reading.paired() || labelled != reading.labelled();
         boolean registering = state.mobileService == DuoPolicy.Radio.REGISTERING;
-        signal.setVisibility(appearance.stackedOut() && !registering ? VISIBLE : GONE);
-        if(layoutChanged||previousBars!=levels[0]||previousDots!=levels[1]||lastForeground!=state.foreground())signal.invalidate();
+        // Leave unknown service to the system. Warnings use the separate priority text below.
+        boolean showSignal = appearance.stackedOut() && state.mobileService == DuoPolicy.Radio.AVAILABLE
+                && state.sims > 0;
+        signal.setVisibility(showSignal ? VISIBLE : GONE);
+        if (layoutChanged || signalChanged || lastForeground != state.foreground()
+                || signalFontGeneration != generation) signal.invalidate();
+        signalFontGeneration = generation;
 
         perf.syncOffset();type.syncOffset();
         String performance = TrioHooks.perfText(appearance);
@@ -70,7 +75,6 @@ final class ColorOsReadings extends ViewGroup {
         float density = getResources().getDisplayMetrics().density;
         float size = TrioHooks.colorOsPerfSize(performance, appearance, density);
         if (perf.getTextSize() != size) perf.setTextSize(TypedValue.COMPLEX_UNIT_PX, size);
-        int generation = TrioRenderer.fontGeneration();
         if (perf.weight != appearance.perfTypeWeight() || perf.fontGeneration != generation) {
             TrioRenderer.styleTextView(perf, appearance.perfTypeWeight());
             perf.weight = appearance.perfTypeWeight();
@@ -81,7 +85,8 @@ final class ColorOsReadings extends ViewGroup {
         if(perf.getLineSpacingMultiplier()!=spacing)perf.setLineSpacing(0f,spacing);
 
         radioNotice = appearance.foldsMobile() && DuoPolicy.hasNotice(state.mobileService);
-        String network = registering ? "" : radioNotice ? ColorOsLabels.radioNotice(getContext(), state.mobileService)
+        String network = radioNotice ? ColorOsLabels.radioNotice(getContext(), state.mobileService)
+                : registering || appearance.combinedSignal() ? ""
                 : appearance.visibleMobileType(state.mobileType, state.wifiPresent);
         if (!network.contentEquals(type.getText()) || type.suffixScale != appearance.typeSuffixScale) {
             TrioHooks.applyOutTypeText(type, network, appearance.typeSuffixScale);
@@ -159,8 +164,9 @@ final class ColorOsReadings extends ViewGroup {
             return;
         }
         float density = getResources().getDisplayMetrics().density;
-        int signalHeight = TrioRenderer.outSignalHeight(appearance.outSignalSize, density,appearance);
-        signal.measure(MeasureSpec.makeMeasureSpec(TrioRenderer.outSignalWidth(signalHeight,appearance), MeasureSpec.EXACTLY),
+        int baseHeight = TrioRenderer.outSignalHeight(appearance.outSignalSize, density, appearance);
+        int signalHeight = reading.height(baseHeight);
+        signal.measure(MeasureSpec.makeMeasureSpec(reading.width(baseHeight, appearance), MeasureSpec.EXACTLY),
                 MeasureSpec.makeMeasureSpec(signalHeight, MeasureSpec.EXACTLY));
         int unspecified = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED);
         perf.measure(unspecified, unspecified);
@@ -209,8 +215,7 @@ final class ColorOsReadings extends ViewGroup {
         Signal(Context context) { super(context); }
 
         @Override protected void onDraw(Canvas canvas) {
-            TrioRenderer.drawOutSignal(canvas, getWidth(), getHeight(), levels[0], levels[1],
-                    state.foreground(), appearance);
+            reading.draw(canvas, getWidth(), getHeight(), state.foreground(), appearance);
         }
     }
 }

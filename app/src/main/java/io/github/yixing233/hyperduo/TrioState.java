@@ -271,6 +271,8 @@ final class TrioState {
     String mobileType = "";
     /** Per-SIM levels by slot; a fresh array each refresh, never mutated in place. */
     int[] slotLevels = { -1, -1 };
+    /** Network type by physical SIM slot. Empty means unavailable for that line. */
+    final String[] slotTypes = { "", "" };
     /** How many of {@link #slotLevels} carry a reading. */
     int sims;
 

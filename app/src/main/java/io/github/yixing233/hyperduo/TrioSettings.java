@@ -280,6 +280,7 @@ public final class TrioSettings {
     public int wifiStandardDy;
     /** Drop the network type while Wi-Fi is up; see {@link Prefs#KEY_TYPE_HIDE_ON_WIFI}. */
     public boolean typeHideOnWifi;
+    public boolean typeOnSignal;
     /** While charging the ring centre shows the percentage; see {@link Prefs#KEY_CHARGING_SHOWS_VALUE}. */
     public boolean chargingShowsValue;
     public boolean lowShowsValue;
@@ -519,6 +520,7 @@ public final class TrioSettings {
         s.perfDy = Prefs.DEF_WIFI_STANDARD_OFFSET;
         s.wifiStandardDy = Prefs.DEF_WIFI_STANDARD_OFFSET;
         s.typeHideOnWifi = Prefs.DEF_TYPE_HIDE_ON_WIFI;
+        s.typeOnSignal = Prefs.DEF_TYPE_ON_SIGNAL;
         s.chargingShowsValue = Prefs.DEF_CHARGING_SHOWS_VALUE;
         s.lowShowsValue = Prefs.DEF_LOW_SHOWS_VALUE;
         s.pausedGrayAll = Prefs.DEF_PAUSED_GRAY_ALL;
@@ -796,6 +798,7 @@ public final class TrioSettings {
         s.wifiStandardDy = Prefs.clamp(p.getInt(Prefs.KEY_WIFI_STANDARD_DY, Prefs.DEF_WIFI_STANDARD_OFFSET), Prefs.MIN_WIFI_STANDARD_OFFSET, Prefs.MAX_WIFI_STANDARD_OFFSET);
         s.typeHideOnWifi = p.getBoolean(Prefs.KEY_TYPE_HIDE_ON_WIFI,
                 Prefs.DEF_TYPE_HIDE_ON_WIFI);
+        s.typeOnSignal = p.getBoolean(Prefs.KEY_TYPE_ON_SIGNAL, Prefs.DEF_TYPE_ON_SIGNAL);
         s.pausedGrayAll = p.getBoolean(Prefs.KEY_PAUSED_GRAY_ALL, Prefs.DEF_PAUSED_GRAY_ALL);
         s.chargeFlow = p.getBoolean(Prefs.KEY_CHARGE_FLOW, Prefs.DEF_CHARGE_FLOW);
         s.chargeFlowDirection = Prefs.clamp(p.getInt(Prefs.KEY_CHARGE_FLOW_DIRECTION, 0), 0, 1);
@@ -1060,6 +1063,7 @@ public final class TrioSettings {
         s.dualSim = other.dualSim;
         s.signalMode = other.signalMode;
         s.stackedSignal = other.stackedSignal;
+        s.typeOnSignal = other.typeOnSignal;
         s.ringZones = copyZones(other.ringZones);
         return s;
     }
@@ -1223,6 +1227,7 @@ public final class TrioSettings {
         s.perfDy = perfDy;
         s.wifiStandardDy = wifiStandardDy;
         s.typeHideOnWifi = typeHideOnWifi;
+        s.typeOnSignal = typeOnSignal;
         s.chargingShowsValue = chargingShowsValue;
         s.lowShowsValue = lowShowsValue;
         s.pausedGrayAll = pausedGrayAll;
@@ -1399,6 +1404,7 @@ public final class TrioSettings {
             case Prefs.KEY_PERF_DY: perfDy = src.perfDy; return true;
             case Prefs.KEY_WIFI_STANDARD_DY: wifiStandardDy = src.wifiStandardDy; return true;
             case Prefs.KEY_TYPE_HIDE_ON_WIFI: typeHideOnWifi = src.typeHideOnWifi; return true;
+            case Prefs.KEY_TYPE_ON_SIGNAL: typeOnSignal = src.typeOnSignal; return true;
             case Prefs.KEY_PAUSED_GRAY_ALL: pausedGrayAll = src.pausedGrayAll; return true;
             case Prefs.KEY_CHARGE_FLOW: chargeFlow = src.chargeFlow; return true;
             case Prefs.KEY_CHARGE_FLOW_DIRECTION: chargeFlowDirection = src.chargeFlowDirection; return true;
@@ -1638,6 +1644,7 @@ public final class TrioSettings {
         s.wifiStandardDy = Prefs.clamp(bundle.getInt(Prefs.KEY_WIFI_STANDARD_DY, Prefs.DEF_WIFI_STANDARD_OFFSET), Prefs.MIN_WIFI_STANDARD_OFFSET, Prefs.MAX_WIFI_STANDARD_OFFSET);
         s.typeHideOnWifi = bundle.getBoolean(Prefs.KEY_TYPE_HIDE_ON_WIFI,
                 Prefs.DEF_TYPE_HIDE_ON_WIFI);
+        s.typeOnSignal = bundle.getBoolean(Prefs.KEY_TYPE_ON_SIGNAL, Prefs.DEF_TYPE_ON_SIGNAL);
         s.pausedGrayAll = bundle.getBoolean(Prefs.KEY_PAUSED_GRAY_ALL, Prefs.DEF_PAUSED_GRAY_ALL);
         s.chargeFlow = bundle.getBoolean(Prefs.KEY_CHARGE_FLOW, Prefs.DEF_CHARGE_FLOW);
         s.chargeFlowDirection = Prefs.clamp(bundle.getInt(Prefs.KEY_CHARGE_FLOW_DIRECTION, 0), 0, 1);
@@ -1835,6 +1842,7 @@ public final class TrioSettings {
         b.putInt(Prefs.KEY_PERF_DY, perfDy);
         b.putInt(Prefs.KEY_WIFI_STANDARD_DY, wifiStandardDy);
         b.putBoolean(Prefs.KEY_TYPE_HIDE_ON_WIFI, typeHideOnWifi);
+        b.putBoolean(Prefs.KEY_TYPE_ON_SIGNAL, typeOnSignal);
         b.putBoolean(Prefs.KEY_CHARGING_SHOWS_VALUE, chargingShowsValue);
         b.putBoolean(Prefs.KEY_LOW_SHOWS_VALUE, lowShowsValue);
         b.putBoolean(Prefs.KEY_PAUSED_GRAY_ALL, pausedGrayAll);
@@ -2040,6 +2048,7 @@ public final class TrioSettings {
                 && perfDy == s.perfDy
                 && wifiStandardDy == s.wifiStandardDy
                 && typeHideOnWifi == s.typeHideOnWifi
+                && typeOnSignal == s.typeOnSignal
                 && chargingShowsValue == s.chargingShowsValue
                 && lowShowsValue == s.lowShowsValue
                 && pausedGrayAll == s.pausedGrayAll

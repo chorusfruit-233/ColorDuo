@@ -80,6 +80,8 @@ public final class TrioPreviewView extends View {
     /** Per-SIM levels for the dual reading, or null for the single row. */
     private int[] slotLevels;
     private String mobileType = "";
+    private final TrioRenderer.OutsideSignal outsideSignal = new TrioRenderer.OutsideSignal();
+    private final String[] previewTypes = {"", "4G"};
     private int foreground = 0xFFFFFFFF;
     private int backgroundColor = 0xFF1C1B1F;
 
@@ -603,23 +605,7 @@ public final class TrioPreviewView extends View {
         labelPaint.setTextAlign(Paint.Align.CENTER);
     }
 
-    /**
-     * Draws the out-of-ring signal reading on its own, centred in the glyph box.
-     *
-     * <p>The status bar does not draw this in the glyph either: it folds the
-     * mobile slot away and gives the reading a view of its own, as tall as the
-     * icon box and as wide as that height's reference aspect. So the reading is
-     * first laid out at that on-screen size, exactly as the status bar measures
-     * it, and only then scaled to this preview's box - the same host-height
-     * ratio {@link #drawOutTypeLabel} uses, so both cells of the out-of-ring
-     * pair are shown at one scale.
-     *
-     * <p>The data slot is left unknown ({@code -1}) on purpose: which SIM is the
-     * data SIM is runtime state the settings app has not sampled, and guessing
-     * one would show the switch's effect on the wrong card. With the switch on
-     * the reading falls back to the first answered card, which is still the
-     * point of the cell - one row instead of two.
-     */
+    /** Use the status bar layout with SIM 1 as the sample data line and SIM 2 on 4G. */
     private void drawOutSignal(Canvas canvas, int innerW, int innerH) {
         final float density = getResources().getDisplayMetrics().density;
         if (density <= 0f) {
@@ -627,18 +613,11 @@ public final class TrioPreviewView extends View {
         }
 
         final TrioAppearance a = TrioAppearance.of(settings);
-        final int[] reading = new int[2];
-        TrioRenderer.outSignalLevels(a.dataSimOnly, mobileLevel, slotLevels, -1, reading);
-        if (reading[0] < 0) {
-            reading[0] = 0;
-        }
-
-        // Same two steps the status bar takes: the setting, in dp, resolved
-        // against the density, then the reference aspect. The setting is not a
-        // ratio of the icon box here any more than it is on the status bar, so
-        // a smaller reading really does show up smaller in this cell.
-        final int hostHeight = TrioRenderer.outSignalHeight(a.outSignalSize, density,a);
-        final int hostWidth = TrioRenderer.outSignalWidth(hostHeight,a);
+        previewTypes[0] = mobileType;
+        outsideSignal.update(a, mobileLevel, slotLevels, 0, mobileType, previewTypes, wifiLevel >= 0);
+        final int baseHeight = TrioRenderer.outSignalHeight(a.outSignalSize, density, a);
+        final int hostHeight = outsideSignal.height(baseHeight);
+        final int hostWidth = outsideSignal.width(baseHeight, a);
         if (hostWidth <= 0) {
             return;
         }
@@ -660,7 +639,7 @@ public final class TrioPreviewView extends View {
 
         final int save = canvas.save();
         canvas.translate(left, top);
-        TrioRenderer.drawOutSignal(canvas, drawW, drawH, reading[0], reading[1], foreground, a);
+        outsideSignal.draw(canvas, drawW, drawH, foreground, a);
         canvas.restoreToCount(save);
     }
 }

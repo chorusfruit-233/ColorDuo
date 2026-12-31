@@ -271,14 +271,19 @@ class SettingsRepository(context: Context) {
         }
     }
 
-    /** 0 = the signal readings stay inside the ring, 1 = they go back to the system (环外). */
-    fun setSignalMode(value: Int) = writeStyled(style(), Prefs.KEY_SIGNAL_MODE) { e, k ->
-        e.putInt(k, value.coerceIn(Prefs.MIN_SIGNAL_MODE, Prefs.MAX_SIGNAL_MODE)) }
+    // Keep the existing mode and stacked keys in one edit for both framework variants.
+    fun setSignalMode(mode: Int, stacked: Boolean) {
+        val style = style()
+        val write: (SharedPreferences.Editor) -> Unit = { editor ->
+            editor.putInt(Prefs.styledKey(Prefs.KEY_SIGNAL_MODE, style), mode.coerceIn(Prefs.MIN_SIGNAL_MODE, Prefs.MAX_SIGNAL_MODE))
+            editor.putBoolean(Prefs.styledKey(Prefs.KEY_STACKED_SIGNAL, style), stacked)
+        }
+        preferences().edit(commit = true) { write(this) }
+        push(write)
+        notifyModule()
+    }
 
-    /** Out of ring, draw the module's own reading rather than handing the icon back. */
-    fun setStackedSignal(value: Boolean) = writeStyled(style(), Prefs.KEY_STACKED_SIGNAL) { e, k ->
-        e.putBoolean(k, value) }
-
+    fun setTypeOnSignal(value: Boolean) = writeBoolean(Prefs.KEY_TYPE_ON_SIGNAL, value)
     fun setDataSimOnly(value: Boolean) = writeBoolean(Prefs.KEY_DATA_SIM_ONLY, value)
     fun setMeasuredSignal(value: Boolean) = writeBoolean(Prefs.KEY_MEASURED_SIGNAL, value)
     fun setDataRadioType(value: Boolean) = writeBoolean(Prefs.KEY_DATA_RADIO_TYPE, value)

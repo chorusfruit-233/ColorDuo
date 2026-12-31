@@ -94,23 +94,12 @@ public final class TrioAppearance {
     public final boolean wifi;
     /** The mobile level dots are drawn. */
     public final boolean mobile;
-    /**
-     * The signal is drawn beside the ring, i.e. handed back to MIUI.
-     *
-     * <p>The settings screen labels this 环外. While it is set, the glyph draws no level
-     * dots whatsoever - not the aggregate meter and not either card's row - and
-     * {@link #foldsMobile()} is false so MIUI keeps its own icon. Which third a card
-     * would sit in is still stored in the layout; it is simply not consulted.
-     */
+    /** Outside the glyph, either as a system icon or as a module reading. */
     public final boolean signalOutOfRing;
-    /**
-     * While out of ring, the module draws its own stacked reading instead of handing the
-     * signal back.
-     *
-     * <p>Only meaningful with {@link #signalOutOfRing}; see {@link #stackedOut()}, which is
-     * the predicate everything should ask.
-     */
+    /** The module draws the outside signal. See {@link #stackedOut()}. */
     public final boolean stackedSignal;
+    public final boolean parallelSignal;
+    public final boolean typeOnSignal;
     /**
      * The user wants a <em>second</em> row of level dots while the glyph has
      * neither Wi-Fi ink nor a charger to report - see {@link #dualReading}.
@@ -448,8 +437,10 @@ public final class TrioAppearance {
         glyph = c.enabled;
         wifi = duoMode || c.showWifi;
         mobile = duoMode || c.showMobile;
-        signalOutOfRing = !duoMode && c.signalMode == Prefs.SIGNAL_OUT_RING;
-        stackedSignal = c.stackedSignal;
+        parallelSignal = !duoMode && c.signalMode == Prefs.SIGNAL_PARALLEL;
+        signalOutOfRing = !duoMode && (c.signalMode == Prefs.SIGNAL_OUT_RING || parallelSignal);
+        stackedSignal = c.stackedSignal || parallelSignal;
+        typeOnSignal = c.typeOnSignal;
         dualSim = c.dualSim;
         boolean editedTop = duoMode && c.duoTop != null;
         boolean topPair = editedTop && hasRingPart(Prefs.PART_SIM_PAIR) && duoDots != Prefs.PART_SIM_PAIR;
@@ -815,16 +806,12 @@ public final class TrioAppearance {
         return drawsSim1() || drawsSim2() || drawsSimPair();
     }
 
-    /**
-     * Whether the module is drawing the signal OUTSIDE the glyph as its own stacked
-     * reading, rather than leaving MIUI's icon alone.
-     *
-     * <p>This is the one predicate the hooks should ask before mounting the out-of-ring
-     * view: the reading exists exactly while the signal is out of ring AND the user asked
-     * for the stacked rendering. Out of ring with it off means "hand it back", and inside
-     * the ring the glyph's own rows are the signal - in both cases drawing the stacked view
-     * would show the same reading twice.
-     */
+    /** The network type shares the outside signal view and its position. */
+    public boolean combinedSignal() {
+        return typeOnSignal && typeOutOfRing && stackedOut();
+    }
+
+    /** Both outside layouts take ownership of the native signal slot. */
     public boolean stackedOut() {
         return signalOutOfRing && stackedSignal;
     }

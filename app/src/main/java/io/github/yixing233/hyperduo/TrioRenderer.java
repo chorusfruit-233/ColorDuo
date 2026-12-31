@@ -2492,36 +2492,99 @@ public final class TrioRenderer {
      *            means "no second row", and a bar level of {@code -1} means
      *            "nothing to read"
      */
-    static void outSignalLevels(boolean dataSimOnly, int mobileLevel, int[] slotLevels,
+    static int outSignalLevels(boolean dataSimOnly, int mobileLevel, int[] slotLevels,
                                int dataSlot, int[] out) {
-        int slot0 = -1;
-        int slot1 = -1;
-        if (slotLevels != null && slotLevels.length >= TrioState.SIM_SLOTS) {
-            slot0 = slotLevels[0];
-            slot1 = slotLevels[1];
-        }
-        final int firstAnswered = slot0 >= 0 ? slot0 : slot1;
-        int bars;
-        int dots = -1;
-        if (dataSimOnly) {
-            bars = firstAnswered;
-            if (dataSlot == 0 && slot0 >= 0) {
-                bars = slot0;
-            } else if (dataSlot == 1 && slot1 >= 0) {
-                bars = slot1;
+        int slot = DuoPolicy.primarySlot(dataSlot, slotLevels);
+        out[0] = slot < 0 ? mobileLevel : slotLevels[slot];
+        out[1] = !dataSimOnly && slot >= 0 ? slotLevels[1 - slot] : -1;
+        return slot;
+    }
+
+    /** One measured unit for the outside strip, shared by SystemUI and the editor. */
+    static final class OutsideSignal {
+        private static final float PAIR_WIDTH = 2.2f;
+        private static final float HEADROOM = 1f / 6f;
+        private final int[] levels = {-1, -1};
+        private String first = "", second = "";
+        private boolean pair;
+
+        boolean update(TrioAppearance a, int mobile, int[] slots, int dataSlot,
+                       String primaryType, String[] slotTypes, boolean wifi) {
+            int oldFirst = levels[0], oldSecond = levels[1];
+            boolean oldPair = pair;
+            // Side by side uses physical slot order even when SIM 2 carries data.
+            // Stacked bars and the single-data-line option put the data SIM first.
+            int preferred = a.parallelSignal && !a.dataSimOnly ? 0 : dataSlot;
+            int slot = outSignalLevels(a.dataSimOnly, mobile, slots, preferred, levels);
+            pair = a.parallelSignal && levels[1] >= 0;
+            String left = "", right = "";
+            if (a.combinedSignal() && levels[0] >= 0) {
+                left = a.visibleMobileType(a.parallelSignal && slot >= 0
+                        ? slotTypes[slot] : primaryType, wifi);
+                if (pair) right = a.visibleMobileType(slotTypes[1 - slot], wifi);
             }
-        } else if (slot0 >= 0 && slot1 >= 0) {
-            boolean secondIsData = DuoPolicy.primarySlot(dataSlot, slotLevels) == 1;
-            bars = secondIsData ? slot1 : slot0;
-            dots = secondIsData ? slot0 : slot1;
-        } else {
-            bars = firstAnswered;
+            boolean changed = oldFirst != levels[0] || oldSecond != levels[1] || oldPair != pair
+                    || !first.equals(left) || !second.equals(right);
+            first = left;
+            second = right;
+            return changed;
         }
-        if (bars < 0) {
-            bars = mobileLevel;
+
+        boolean paired() { return pair; }
+        boolean labelled() { return !first.isEmpty() || !second.isEmpty(); }
+
+        int width(int baseHeight, TrioAppearance a) {
+            int column = outSignalWidth(baseHeight, a);
+            return pair ? Math.round(column * PAIR_WIDTH) : column;
         }
-        out[0] = bars;
-        out[1] = dots;
+
+        int height(int baseHeight) {
+            return labelled() ? baseHeight + Math.round(baseHeight * HEADROOM) : baseHeight;
+        }
+
+        void draw(Canvas c, int width, int height, int fg, TrioAppearance a) {
+            int column = pair ? Math.round(width / PAIR_WIDTH) : width;
+            // Use one inset even if only one SIM has reported a network type.
+            int inset = labelled() ? height - Math.round(height / (1f + HEADROOM)) : 0;
+            drawColumn(c, column, height, inset, levels[0], pair ? -1 : levels[1], fg, first, a);
+            if (pair) {
+                int save = c.save();
+                c.translate(width - column, 0);
+                drawColumn(c, column, height, inset, levels[1], -1, fg, second, a);
+                c.restoreToCount(save);
+            }
+        }
+
+        private static void drawColumn(Canvas c, int width, int height, int inset, int bars,
+                                       int dots, int fg, String type, TrioAppearance a) {
+            int signalHeight = height - inset;
+            if (!type.isEmpty()) {
+                float scale = signalScale(width, signalHeight, a.mobileDx, a.mobileDy);
+                float left = signalLeft(width, scale, a.mobileDx);
+                float baseline = signalBaseline(signalHeight, dots >= 0, scale, a.mobileDy);
+                float gap = Math.max(1f, TrioGeometry.STACK_BAR_W * scale * .24f);
+                // Fit above the second bar and stop before the third, including font overhang.
+                float room = 2f * TrioGeometry.STACK_PITCH * scale - gap;
+                float bottom = inset + baseline - TrioGeometry.STACK_BAR_H[1] * scale - gap;
+                if (room > 0 && bottom > 0) {
+                    applyWeight(a.typeWeight);
+                    float requested = TrioGeometry.STACK_INK_H * scale * a.outTypeSize / a.outSignalSize;
+                    float size = fitSize(type, requested, room, a.typeSuffixScale);
+                    float reach = centredTextReach(type, size, a.typeSuffixScale);
+                    if (2f * reach > room) size *= room / (2f * reach);
+                    float ink = textInkHeight(type, size);
+                    if (ink > bottom) {
+                        size *= bottom / ink;
+                        textInkHeight(type, size);
+                    }
+                    drawType(c, type, left + room * .5f, bottom - Math.max(0, TEXT_INK.bottom), size, fg, a);
+                }
+            }
+            int save = c.save();
+            c.translate(0f, inset);
+            drawOutSignal(c, width, signalHeight, bars, dots, fg, a);
+            c.restoreToCount(save);
+        }
     }
 
     /**
@@ -2605,29 +2668,33 @@ public final class TrioRenderer {
         return drawStack(c, width, height, bars, dots, fg, a, a.mobileDx, a.mobileDy);
     }
 
+    private static float signalScale(float width, float height, float dx, float dy) {
+        return Math.min(width / (TrioGeometry.STACK_INK_W + 2f * Math.abs(dx)),
+                height / (TrioGeometry.STACK_INK_H + 2f * Math.abs(dy)));
+    }
+
+    private static float signalLeft(float width, float scale, float dx) {
+        return (width - TrioGeometry.STACK_INK_W * scale) / 2f + dx * scale;
+    }
+
+    private static float signalBaseline(float height, boolean dots, float scale, float dy) {
+        return (height - outSignalInkH(dots) * scale) / 2f
+                + (TrioGeometry.STACK_BAR_H[TrioGeometry.STACK_COLUMNS - 1] + dy) * scale;
+    }
+
     private static boolean drawStack(Canvas c, float width, float height, int bars, int dots,
                                      int fg, TrioAppearance a, float dx, float dy) {
         if (bars < 0 || width <= 0 || height <= 0) {
             return false;
         }
         final boolean dotRow = dots >= 0;
-        final float inkW = TrioGeometry.STACK_INK_W;
-        // The scale is always taken from the full reference box, never from the
-        // shorter ink a reading without a dot row actually fills: that shorter
-        // box is only what centres the drawing here, and dividing the pixels by
-        // it would make the same bars a third taller whenever the dot row is
-        // absent.
-        final float inkH = outSignalInkH(dotRow);
-        final float scale = Math.min(width / (inkW+2f*Math.abs(dx)), height / (TrioGeometry.STACK_INK_H+2f*Math.abs(dy)));
+        final float scale = signalScale(width, height, dx, dy);
         if (scale <= 0f) {
             return false;
         }
         final int columns = TrioGeometry.STACK_COLUMNS;
-        final float x0 = (width - inkW * scale) / 2f+dx*scale;
-        // One baseline for all four bars: the steps are in the tops, which is
-        // what makes the row read as a level rather than as four separate bars.
-        final float baseline = (height - inkH * scale) / 2f
-                + TrioGeometry.STACK_BAR_H[columns - 1] * scale+dy*scale;
+        final float x0 = signalLeft(width, scale, dx);
+        final float baseline = signalBaseline(height, dotRow, scale, dy);
         final float barW = TrioGeometry.STACK_BAR_W * scale;
         final float radius = barW / 2f;
         final float dotR = TrioGeometry.STACK_DOT_D * scale / 2f;

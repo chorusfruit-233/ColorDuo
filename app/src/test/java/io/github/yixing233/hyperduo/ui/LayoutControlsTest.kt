@@ -151,7 +151,7 @@ class LayoutControlsTest {
         assertEquals(1, rows.count { it == ContentControl.SignalLayout })
         assertTrue(rows.containsAll(listOf(ContentControl.Sim1, ContentControl.Sim2)))
         assertFalse(rows.any { it in listOf(ContentControl.SimPair, ContentControl.PairSim1,
-            ContentControl.PairSim2, ContentControl.PairMirror, ContentControl.Stacked) })
+            ContentControl.PairSim2, ContentControl.PairMirror) })
         assertFalse(slidersForEditor(TrioSettingsPart.Mobile, TrioAppearance.of(s))
             .any { it.scope == SliderScope.PairedSignal })
     }
@@ -165,7 +165,7 @@ class LayoutControlsTest {
             assertTrue(rows.indexOf(ContentControl.SimPair) < rows.indexOf(ContentControl.PairMirror))
             assertTrue(rows.containsAll(listOf(ContentControl.PairSim1, ContentControl.PairSim2,
                 ContentControl.PairMirror)))
-            assertFalse(rows.any { it == ContentControl.Sim1 || it == ContentControl.Sim2 || it == ContentControl.Stacked })
+            assertFalse(rows.any { it == ContentControl.Sim1 || it == ContentControl.Sim2 })
             assertEquals(5, slidersForEditor(TrioSettingsPart.Mobile, TrioAppearance.of(s))
                 .count { it.scope == SliderScope.PairedSignal })
         }
@@ -182,13 +182,40 @@ class LayoutControlsTest {
         assertFalse(unchanged.showSim1 || unchanged.showSim2)
     }
 
-    @Test fun outsideSignalUsesOnlyItsOwnControls() {
-        val s = TrioZones.withSignalArrangement(settings(), true)
-        s.signalMode = Prefs.SIGNAL_OUT_RING
-        s.stackedSignal = true
-        val rows = contentControlsFor(TrioSettingsPart.Mobile, s)
-        assertTrue(rows.containsAll(listOf(ContentControl.Stacked, ContentControl.DataSim)))
-        assertFalse(rows.any { it == ContentControl.SignalLayout || it == ContentControl.SimPair || it == ContentControl.Sim1 })
+    @Test fun outsideSignalUsesOneSelectorAndOnlyOffersLabelsOnModuleBars() {
+        for (style in listOf(Prefs.STYLE_RING, Prefs.STYLE_CAPSULE)) {
+            val s = TrioZones.withSignalArrangement(settings(style), true)
+            s.mobileTypeMode = Prefs.MOBILE_TYPE_OUT_RING
+            s.typeOnSignal = true
+            fun labelSwitch() = ContentControl.TypeOnSignal in contentControlsFor(TrioSettingsPart.Type, s)
+            assertFalse(labelSwitch())
+            s.signalMode = Prefs.SIGNAL_OUT_RING
+            s.stackedSignal = false
+            assertFalse(labelSwitch())
+            assertFalse(ContentControl.DataSim in contentControlsFor(TrioSettingsPart.Mobile, s))
+            for (mode in listOf(Prefs.SIGNAL_OUT_RING, Prefs.SIGNAL_PARALLEL)) {
+                s.signalMode = mode
+                s.stackedSignal = mode == Prefs.SIGNAL_OUT_RING
+                val rows = contentControlsFor(TrioSettingsPart.Mobile, s)
+                assertEquals(1, rows.count { it == ContentControl.Mobile })
+                assertTrue(ContentControl.DataSim in rows)
+                assertFalse(rows.any { it == ContentControl.SignalLayout || it == ContentControl.SimPair ||
+                    it == ContentControl.Sim1 || it == ContentControl.Sim2 })
+                assertTrue(labelSwitch())
+                val a = TrioAppearance.of(s)
+                val fields = slidersForEditor(TrioSettingsPart.Type, a).map { it.titleRes(a) }
+                assertTrue(R.string.out_type_size_title in fields && R.string.type_weight_title in fields)
+                assertFalse(fields.any { it in listOf(R.string.type_dx_title, R.string.type_dy_title,
+                    R.string.out_type_margin_left_title, R.string.out_type_margin_right_title) })
+            }
+            s.mobileTypeMode = Prefs.MOBILE_TYPE_IN_RING
+            assertFalse(labelSwitch())
+            s.mobileTypeMode = Prefs.MOBILE_TYPE_OUT_RING
+            if (style == Prefs.STYLE_RING) {
+                s.duoMode = true
+                assertFalse(labelSwitch())
+            }
+        }
     }
 
     @Test fun signalOpacityHasOneIndependentControlForEverySignalArrangement() {

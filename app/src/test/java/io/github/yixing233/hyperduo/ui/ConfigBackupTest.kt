@@ -34,7 +34,8 @@ class ConfigBackupTest {
             assertEquals(JsonPrimitive(false), upgraded[Prefs.KEY_LOW_SHOWS_VALUE])
             assertEquals(JsonPrimitive(false), upgraded[Prefs.KEY_CAPSULE_CENTERED])
             assertEquals(JsonPrimitive(2), upgraded[Prefs.KEY_PERF_MARGIN])
-            assertEquals(upgraded, backup.copy(version = 3).upgraded(upgraded))
+            assertEquals(JsonPrimitive(false), upgraded[Prefs.KEY_TYPE_ON_SIGNAL])
+            assertEquals(upgraded, backup.copy(version = 4).upgraded(upgraded))
             assertThrows(IllegalArgumentException::class.java) { backup.upgraded(upgraded) }
         }
     }
@@ -46,7 +47,8 @@ class ConfigBackupTest {
         )
         val v2 = backup.copy(version = 2)
         for (enabled in listOf(true, false)) {
-            assertEquals(colors, v2.upgraded(colors + ("protocol_first" to JsonPrimitive(enabled))))
+            assertEquals(colors + (Prefs.KEY_TYPE_ON_SIGNAL to JsonPrimitive(false)),
+                v2.upgraded(colors + ("protocol_first" to JsonPrimitive(enabled))))
         }
         assertThrows(IllegalArgumentException::class.java) { v2.upgraded(colors) }
         assertThrows(IllegalArgumentException::class.java) {
@@ -54,9 +56,20 @@ class ConfigBackupTest {
         }
     }
 
+    @Test fun olderOutsideReadingsKeepSeparateNetworkLabels() {
+        val v3 = backup.copy(version = 3)
+        for (stacked in listOf(true, false)) {
+            val old = mapOf(Prefs.KEY_SIGNAL_MODE to JsonPrimitive(Prefs.SIGNAL_OUT_RING),
+                Prefs.KEY_STACKED_SIGNAL to JsonPrimitive(stacked))
+            val next = old + (Prefs.KEY_TYPE_ON_SIGNAL to JsonPrimitive(false))
+            assertEquals(next, v3.upgraded(old))
+            assertThrows(IllegalArgumentException::class.java) { v3.upgraded(next) }
+        }
+    }
+
     @Test fun rejectInvalidDocuments() {
         for (text in listOf("", "{}", backup.encode().dropLast(1),
-            backup.copy(format = "other").encode(), backup.copy(version = 4).encode(),
+            backup.copy(format = "other").encode(), backup.copy(version = 5).encode(),
             backup.copy(active = -1).encode(), backup.encode() + " ".repeat(131072))) {
             assertThrows(IllegalArgumentException::class.java) { ConfigBackup.read(text.byteInputStream()) }
         }

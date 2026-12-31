@@ -23,7 +23,7 @@
     <string name="tab_home">Layout</string>
 
     <string name="drawing_priority_empty_summary">Nothing placed here yet. Use "Add component" below.</string>
-    <string name="drawing_signal_out_of_ring_notice">The mobile signal is set to "outside the ring", so its dots are not drawn inside it.</string>
+    <string name="drawing_signal_out_of_ring_notice">Mobile signal is displayed outside the ring.</string>
     <string name="drawing_priority_first">#%1$d · shown first</string>
     <string name="drawing_priority_fallback">#%1$d · takes over if above cannot draw</string>
     <string name="drawing_priority_move_up">Move up</string>
@@ -108,7 +108,7 @@
     <string name="show_wifi_title">Wi-Fi and network type</string>
     <string name="show_wifi_summary">Shows Wi-Fi strength as arcs in the selected slot while connected.</string>
 
-    <string name="show_mobile_title">Show mobile dots</string>
+    <string name="show_mobile_title">Mobile signal</string>
     <string name="show_mobile_summary">Shows the data SIM signal strength as four dots in the selected slot.</string>
 
 
@@ -134,7 +134,7 @@
     <string name="dot_scale_summary">Default %1$d%%, range %2$d–%3$d%%. Adjusts dot thickness; use signal icon size for overall scaling.</string>
 
     <string name="type_hide_on_wifi_title">Follow the active Internet connection</string>
-    <string name="type_hide_on_wifi_summary">Follow the active Internet route. Automatically replace an inner network type with Wi-Fi arcs in the same position, without placing Wi-Fi separately.</string>
+    <string name="type_hide_on_wifi_summary">When Wi-Fi carries your traffic, Wi-Fi arcs replace the network type inside the ring. Outside the ring, network labels are hidden.</string>
     <string name="type_source_title">Network type source</string>
     <string name="type_source_summary">Show 4G for LTE and 5G for NR, including LTE with a connected NR secondary cell. Follow the system when the data network is unavailable.</string>
     <string name="type_source_system">Follow status bar</string>
@@ -309,12 +309,16 @@
     <string name="ring_position_wifi">Wi-Fi arcs position</string>
     <string name="ring_position_mobile">Mobile signal position</string>
     <string name="signal_mode_in_ring">In the ring</string>
-    <string name="signal_mode_out_ring">Outside the ring</string>
-    <string name="stacked_signal_title">Draw the outside signal in the module</string>
-    <string name="stacked_signal_summary">Outside the ring, draw the module\'s own signal reading beside the battery instead of handing the icon back.</string>
-    <string name="out_signal_size_title">Stacked signal size</string>
+    <string name="signal_mode_out_ring">System icon</string>
+    <string name="stacked_signal_title">Stacked bars and dots</string>
+    <string name="parallel_signal_title">Side by side</string>
+    <string name="parallel_signal_summary">SIM 1 on the left and SIM 2 on the right. A single SIM shows one set of bars. Set labels above the bars under Wi-Fi and network type.</string>
+    <string name="type_on_signal_title">Show network type above signal bars</string>
+    <string name="type_on_signal_summary">Show each SIM’s network type for side-by-side bars, or only the data SIM’s type for stacked bars and dots.</string>
+    <string name="drawing_type_on_signal">Above signal bars</string>
+    <string name="out_signal_size_title">Outside signal size</string>
     <string name="out_signal_size_summary">Default %1$ddp, range %2$d–%3$ddp.</string>
-    <string name="out_signal_margin_title">Stacked signal spacing</string>
+    <string name="out_signal_margin_title">Outside signal spacing</string>
     <string name="out_signal_margin_summary">Default %1$ddp, range %2$d–%3$ddp.</string>
     <string name="ring_position_sim_1">SIM 1 dots position</string>
     <string name="ring_position_sim_2">SIM 2 dots position</string>

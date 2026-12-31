@@ -859,14 +859,11 @@ private fun buildGeometrySliders(): List<SliderSpec> {
             write = { r, v -> r.setOutSignalSize(v) },
             titleRes = { R.string.out_signal_size_title },
             summaryRes = { R.string.out_signal_size_summary },
-            // The size of the out-of-ring reading only exists while that reading does, so
-            // both halves of the choice gate the row: the position and the stacked switch.
             enabled = { it.glyph && it.stackedOut() },
             hints = { a ->
                 listOf(
                     a.glyph to R.string.master_title,
-                    a.signalOutOfRing to R.string.ring_position_mobile,
-                    a.stackedSignal to R.string.stacked_signal_title,
+                    a.stackedOut() to R.string.ring_position_mobile,
                 )
             },
             suffix = "dp",
@@ -884,8 +881,7 @@ private fun buildGeometrySliders(): List<SliderSpec> {
             hints = { a ->
                 listOf(
                     a.glyph to R.string.master_title,
-                    a.signalOutOfRing to R.string.ring_position_mobile,
-                    a.stackedSignal to R.string.stacked_signal_title,
+                    a.stackedOut() to R.string.ring_position_mobile,
                 )
             },
             suffix = "dp",
@@ -974,6 +970,11 @@ internal fun visibleParameter(spec: SliderSpec,a: TrioAppearance): Boolean {
     if (spec.part == TrioZones.Part.VALUE) return when (spec.titleRes(a)) {
         R.string.value_end_size_title -> a.ring
         R.string.value_centre_size_title -> !a.duoMode
+        else -> true
+    }
+    if (spec.part == TrioZones.Part.TYPE && a.combinedSignal()) return when (spec.titleRes(a)) {
+        R.string.type_dx_title, R.string.type_dy_title, R.string.type_size_title,
+        R.string.out_type_margin_left_title, R.string.out_type_margin_right_title -> false
         else -> true
     }
     if(spec.part!=TrioZones.Part.MOBILE)return true

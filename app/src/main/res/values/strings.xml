@@ -23,7 +23,7 @@
     <string name="drawing_order_title">组件排序</string>
 
     <string name="drawing_priority_empty_summary">这一处还没有组件，点下面的「添加组件」</string>
-    <string name="drawing_signal_out_of_ring_notice">移动信号已设为「环外」，信号点不会画在环内。</string>
+    <string name="drawing_signal_out_of_ring_notice">移动信号已设为在环外显示。</string>
     <string name="drawing_priority_first">第 %1$d 位 · 优先显示</string>
     <string name="drawing_priority_fallback">第 %1$d 位 · 上面画不出来时顶上</string>
     <string name="drawing_priority_move_up">上移</string>
@@ -52,12 +52,16 @@
     <string name="ring_position_wifi">Wi-Fi 弧形的位置</string>
     <string name="ring_position_mobile">移动信号的位置</string>
     <string name="signal_mode_in_ring">环内</string>
-    <string name="signal_mode_out_ring">环外</string>
-    <string name="stacked_signal_title">环外信号使用模块绘制</string>
-    <string name="stacked_signal_summary">环外时由模块在电池旁自己画一组信号读数，不再交回系统图标。</string>
-    <string name="out_signal_size_title">堆叠信号大小</string>
+    <string name="signal_mode_out_ring">系统图标</string>
+    <string name="stacked_signal_title">堆叠信号</string>
+    <string name="parallel_signal_title">双卡并排</string>
+    <string name="parallel_signal_summary">左侧卡一，右侧卡二。单卡只显示一组。可在「Wi-Fi 与网络类型」中开启上方标签。</string>
+    <string name="type_on_signal_title">网络类型显示在信号上方</string>
+    <string name="type_on_signal_summary">双卡并排时分别显示每张卡的网络类型，堆叠时只显示数据卡的网络类型。</string>
+    <string name="drawing_type_on_signal">随信号显示</string>
+    <string name="out_signal_size_title">环外信号大小</string>
     <string name="out_signal_size_summary">默认 %1$ddp，可调 %2$d–%3$ddp。</string>
-    <string name="out_signal_margin_title">堆叠信号间距</string>
+    <string name="out_signal_margin_title">环外信号间距</string>
     <string name="out_signal_margin_summary">默认 %1$ddp，可调 %2$d–%3$ddp。</string>
     <string name="ring_position_sim_1">卡一信号点的位置</string>
     <string name="ring_position_sim_2">卡二信号点的位置</string>
@@ -131,7 +135,7 @@
     <string name="show_wifi_title">Wi-Fi 与网络类型</string>
     <string name="show_wifi_summary">连接 Wi-Fi 时，在所选区域用弧线显示信号强度。</string>
 
-    <string name="show_mobile_title">显示移动信号点</string>
+    <string name="show_mobile_title">移动信号</string>
     <string name="show_mobile_summary">在所选区域用四个点显示当前数据卡的信号强度。</string>
 
 
@@ -152,7 +156,7 @@
     <string name="dot_scale_summary">默认 %1$d%%，可调 %2$d–%3$d%%。调整圆点粗细；整体尺寸请使用“信号图标大小”。</string>
 
     <string name="type_hide_on_wifi_title">跟随实际上网网络</string>
-    <string name="type_hide_on_wifi_summary">按实际上网网络，在环内网络类型的位置自动显示 Wi-Fi 弧或移动网络类型，无需单独放置 Wi-Fi。</string>
+    <string name="type_hide_on_wifi_summary">使用 Wi-Fi 上网时，环内网络类型换成 Wi-Fi 弧，环外网络类型隐藏。</string>
     <string name="type_source_title">网络类型来源</string>
     <string name="type_source_summary">按数据连接判断时，LTE 显示 4G，NR 或已连接 NR 的双连接显示 5G。无法读取数据制式时跟随系统。</string>
     <string name="type_source_system">跟随系统状态栏</string>

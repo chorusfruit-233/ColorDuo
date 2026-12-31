@@ -46,9 +46,13 @@ public final class StyleProfilesTest {
                 .putBoolean(Prefs.KEY_CHARGE_FLOW, true).putBoolean(Prefs.KEY_PERF_POWER, true)
                 .putInt(Prefs.KEY_WIFI_DX, -7).putInt(Prefs.KEY_VALUE_SIZE, 42)
                 .putBoolean(Prefs.styledKey(Prefs.KEY_SHOW_WIFI, first), true)
+                .putInt(Prefs.styledKey(Prefs.KEY_SIGNAL_MODE, first), Prefs.SIGNAL_PARALLEL)
+                .putBoolean(Prefs.KEY_TYPE_ON_SIGNAL, true)
                 .putString(Prefs.styledKey(Prefs.KEY_RING_LAYOUT, first), Prefs.EMPTY_LAYOUT)
                 .putInt(Prefs.KEY_COLOR_CHARGING_ON_DARK, 0xffaaff66).commit();
         TrioSettings edited = TrioSettings.from(prefs, 3f);
+        check(edited.signalMode == Prefs.SIGNAL_PARALLEL && edited.typeOnSignal && !inherited.typeOnSignal,
+                "outside labels belong to one profile");
         before = prefs.commits;
         check(inherited.equals(StyleProfiles.read(prefs, 3f, other)), "inactive tile preserves full inherited state");
         check(before == prefs.commits, "preview cannot publish changes");

@@ -688,48 +688,11 @@ public final class Prefs {
     public static final String KEY_SHOW_SIM_1 = "show_sim_1";
     /** Draws SIM 2's own row of four dots; see {@link #KEY_SHOW_SIM_1}. */
     public static final String KEY_SHOW_SIM_2 = "show_sim_2";
-    /**
-     * Where the mobile signal reading goes: the glyph's own thirds, or back to MIUI.
-     *
-     * <p>An {@code int} holding one of the {@code SIGNAL_*} constants below. Out of
-     * the ring the module stops drawing the level dots entirely and leaves the native
-     * icon in place - there is no second stacked rendering any more, because the
-     * status-bar view it used to drive is gone.
-     *
-     * <p>Which <em>third</em> each card sits in is a separate fact, stored in the ring
-     * layout as {@link #PART_SIM_1} / {@link #PART_SIM_2}. This key only decides whether
-     * those thirds are consulted at all.
-     *
-     * <p>A brand-new key with a brand-new name: the framework does no type
-     * conversion, so a key may only ever be read back with the type it was
-     * written with - see the note on {@link #KEY_MOBILE_TYPE_MODE}.
-     */
+    /** Placement is independent of the saved in-glyph positions for the two SIMs. */
     public static final String KEY_SIGNAL_MODE = "signal_mode";
-    /**
-     * Draws the out-of-ring signal as four ascending capsule bars for one SIM
-     * over four dots for the other, instead of leaving the native icon in place.
-     *
-     * <p>Only ever honoured while {@link #KEY_SIGNAL_MODE} is
-     * {@link #SIGNAL_OUT_RING}: inside the glyph the rings' own level dots are the
-     * signal, and there is nothing here for this switch to change. Turning it off
-     * outside the glyph is not "draw the default dots" but "let MIUI draw its own
-     * signal icon", which is what makes it a meaningful choice rather than a
-     * second way of saying the same thing.
-     *
-     * <p>A brand-new key with a brand-new name.
-     */
+    /** Distinguishes the stacked reading from the system icon in existing outside profiles. */
     public static final String KEY_STACKED_SIGNAL = "stacked_signal";
-    /**
-     * Draws only the current data SIM's out-of-ring signal row, leaving the other
-     * SIM out entirely.
-     *
-     * <p>Gated on {@link #KEY_STACKED_SIGNAL} rather than on anything of its own:
-     * while the native icon is in place the module draws no signal at all, so
-     * there would be nothing for this to narrow. Being switched off by
-     * <em>another</em> row is fine; a row that switches itself off is not.
-     *
-     * <p>A brand-new key with a brand-new name.
-     */
+    /** Limit module-drawn outside readings to the current data line. */
     public static final String KEY_DATA_SIM_ONLY = "data_sim_only";
     public static final String KEY_MEASURED_SIGNAL = "measured_signal";
     public static final String KEY_DATA_RADIO_TYPE = "data_radio_type";
@@ -1188,6 +1151,8 @@ public final class Prefs {
      * and an install that never touches this key must keep drawing what it drew.
      */
     public static final String KEY_TYPE_HIDE_ON_WIFI = "type_hide_on_wifi";
+    public static final String KEY_TYPE_ON_SIGNAL = "type_on_signal";
+    public static final boolean DEF_TYPE_ON_SIGNAL = false;
 
     /**
      * While charging, the ring's centre shows the percentage whatever the layout put there,
@@ -1441,15 +1406,10 @@ public final class Prefs {
 
     /** The signal rows are drawn inside the glyph, in the thirds the user picked. */
     public static final int SIGNAL_IN_RING = 0;
-    /**
-     * The signal is handed back to MIUI: the native icon keeps its place and the
-     * glyph draws no level dots at all.
-     *
-     * <p>This is the same option as "return it to the system" in the other pieces'
-     * position rows, and it is what the settings screen labels 环外 - the signal
-     * itself is then drawn by the system, outside this module's glyph.
-     */
+    /** Outside the glyph. KEY_STACKED_SIGNAL selects the module or system rendering. */
     public static final int SIGNAL_OUT_RING = 1;
+    /** Two outside columns, ordered by SIM slot. */
+    public static final int SIGNAL_PARALLEL = 2;
     /**
      * Inside the glyph, for every install that has never chosen: the shipped look
      * keeps the level dots in the ring's lower opening.
@@ -1946,7 +1906,7 @@ public final class Prefs {
     public static final int MAX_TRIO_STYLE = STYLE_CAPSULE;
 
     public static final int MIN_SIGNAL_MODE = SIGNAL_IN_RING;
-    public static final int MAX_SIGNAL_MODE = SIGNAL_OUT_RING;
+    public static final int MAX_SIGNAL_MODE = SIGNAL_PARALLEL;
 
     static int clamp(int value, int min, int max) {
         return value < min ? min : (value > max ? max : value);

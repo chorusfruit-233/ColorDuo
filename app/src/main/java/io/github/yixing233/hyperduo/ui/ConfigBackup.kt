@@ -33,15 +33,16 @@ internal data class ConfigBackup(
             else ImportedProfiles(second, first)
     }
 
-    // Test1/2 (v1) and test3 (v2) both saved a per-style protocol switch.
-    // Discard only that boolean, then validate all other keys, including the palettes.
+    // Each schema must contain exactly its own keys. Migrate both styles independently.
     internal fun upgraded(profile: Map<String, JsonPrimitive>): Map<String, JsonPrimitive> {
         if (version == VERSION) return profile
-        require(version == 1 || version == 2)
+        require(version in 1 until VERSION && Prefs.KEY_TYPE_ON_SIGNAL !in profile)
+        val migrated = profile + (Prefs.KEY_TYPE_ON_SIGNAL to JsonPrimitive(Prefs.DEF_TYPE_ON_SIGNAL))
+        if (version == 3) return migrated
         val oldSwitch = profile["protocol_first"]
         require(oldSwitch == JsonPrimitive(true) || oldSwitch == JsonPrimitive(false))
-        val migrated = profile - "protocol_first"
-        if (version == 2) return migrated
+        val withoutProtocol = migrated - "protocol_first"
+        if (version == 2) return withoutProtocol
         val added = mapOf(
             Prefs.KEY_VALUE_END_SIZE to requireNotNull(profile[Prefs.KEY_VALUE_SIZE]),
             Prefs.KEY_LOW_SHOWS_VALUE to JsonPrimitive(Prefs.DEF_LOW_SHOWS_VALUE),
@@ -49,12 +50,12 @@ internal data class ConfigBackup(
             Prefs.KEY_PERF_MARGIN to JsonPrimitive(Prefs.DEF_PERF_MARGIN),
         )
         require(added.keys.none { it in profile })
-        return migrated + added
+        return withoutProtocol + added
     }
 
     companion object {
         private const val FORMAT = "ColorDuo"
-        private const val VERSION = 3
+        private const val VERSION = 4
         private const val LIMIT = 128 * 1024
 
         fun capture(active: Int, ring: TrioSettings, capsule: TrioSettings) =
