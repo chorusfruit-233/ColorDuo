@@ -57,6 +57,7 @@ internal enum class TrioSettingsPart(val part: TrioZones.Part?, val labelRes: In
     Appearance(null, R.string.drawing_part_appearance),
     Battery(null, R.string.drawing_part_battery),
     Readouts(null, R.string.perf_pair_title),
+    Shade(null, R.string.group_shade),
     Wifi(TrioZones.Part.WIFI, R.string.show_wifi_title),
     /**
      * The signal card, and the one place a per-card row is chosen.
@@ -1161,7 +1162,8 @@ internal fun PartSettingsSheet(
                     if (controls.isNotEmpty()) Text(stringResource(R.string.edit_display))
                     controls.filter { advancedGroup(it) == null && it != ContentControl.PairShape }
                         .forEach { control -> ContentControlRow(control, settings, update, ringSettings) }
-                    if(part!=TrioSettingsPart.Wifi) Text(stringResource(R.string.edit_appearance))
+                    if (part != TrioSettingsPart.Wifi && part != TrioSettingsPart.Shade)
+                        Text(stringResource(R.string.edit_appearance))
                 if (rows.isEmpty() && colors.isEmpty() && controls.isEmpty() && part != TrioSettingsPart.Appearance) {
                     Text(
                         text = stringResource(R.string.drawing_settings_none),

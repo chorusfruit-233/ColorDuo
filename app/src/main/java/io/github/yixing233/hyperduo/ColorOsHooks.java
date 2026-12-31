@@ -97,7 +97,8 @@ final class ColorOsHooks {
         // their emissions do not notify us. Preserve the one-second fallback for
         // owned mobile readings; other layouts only need the slow host recovery.
         TrioAppearance appearance = TrioConfig.appearance();
-        long interval = appearance.foldsMobile() || appearance.ownsType() ? 1000L : 10000L;
+        long interval = appearance.foldsMobile() || appearance.ownsType()
+                || (appearance.controlCenter.nativeHeader && controlCenterVisible()) ? 1000L : 10000L;
         if (!hostWatchdogQueued || hostWatchdogInterval != interval) {
             MAIN.removeCallbacks(HOST_WATCHDOG);
             hostWatchdogQueued = true;
@@ -470,6 +471,14 @@ final class ColorOsHooks {
             }
         }
 
+        // ColorOS 15–17 pass the local fraction to each header, including a second
+        // instance in the notification panel. Never use one process-wide fraction.
+        Class<?> headerClass = Refl.cls("com.oplus.systemui.qs.OplusQuickStatusBarHeader", loader);
+        count += after(module, Refl.method(headerClass, "setExpansion", float.class),
+                call -> expansionChanged((View) call.receiver, (Float) call.args[0]));
+        count += around(module, Refl.method(meterClass, "dispatchDraw", Canvas.class),
+                ColorOsHooks::beforeShadeDraw, ColorOsHooks::afterShadeDraw);
+
         for (Method method : meterClass.getDeclaredMethods()) {
             String name = method.getName();
             if (name.equals("onFinishInflate") || name.equals("onAttachedToWindow")
@@ -689,13 +698,58 @@ final class ColorOsHooks {
         if (state.trace) ColorOsDiagnostics.leaveMirror(state.previous);
     }
 
+    static boolean controlCenterVisible() {
+        for (WeakReference<Host> ref : HOSTS.values()) {
+            Host host = ref.get();
+            if (host != null && host.active && host.controlHeader != null
+                    && host.meter.isAttachedToWindow() && host.meter.getWindowVisibility() == View.VISIBLE
+                    && (Float.isNaN(host.expansion) ? host.meter.isShown() : host.expansion > 0f)) return true;
+        }
+        return false;
+    }
+
+    private static void expansionChanged(View header, float fraction) {
+        if (!Float.isFinite(fraction) || !TrioConfig.get().enabled) return;
+        float next = Math.max(0f, Math.min(1f, fraction));
+        for (WeakReference<Host> ref : HOSTS.values()) {
+            Host host = ref.get();
+            if (host == null || host.controlHeader != header || !host.active || next == host.expansion) continue;
+            float previous = host.expansion;
+            host.expansion = next;
+            if (host.nativeHeader) host.meter.invalidate();
+            // Crossing the closed endpoint changes sampling demand. Intermediate frames do no IPC.
+            if (Float.isNaN(previous) || (previous > 0f) != (next > 0f)) {
+                if (host.nativeHeader) invalidateHosts();
+                else if (TrioConfig.get().shadeDetails) MAIN.post(BatteryPresence::refreshNow);
+            }
+        }
+    }
+
+    private static void beforeShadeDraw(HookRuntime.Call call) {
+        if (!TrioConfig.get().shadeNative) return;
+        WeakReference<Host> ref = HOSTS.get(call.receiver);
+        Host host = ref == null ? null : ref.get();
+        if (host == null || !host.active || !host.nativeHeader || !ShadeGeometry.transitioning(host.expansion)
+                || doze == null || !doze.allowsAnimation(host.meter) || !android.animation.ValueAnimator.areAnimatorsEnabled())
+            return;
+        if (host.transition == null) host.transition = new ColorOsShade(host.state);
+        if (host.transition.begin((Canvas) call.args[0], host.meter, host.extra, host.image,
+                host.find("battery_content"), host.expansion)) call.data = host.transition;
+    }
+
+    private static void afterShadeDraw(HookRuntime.Call call) {
+        // A nested binder can detach the host during dispatchDraw. Always unwind the original layer.
+        if (call.data instanceof ColorOsShade)
+            ((ColorOsShade) call.data).finish((Canvas) call.args[0], TrioConfig.get(), call.throwable == null);
+    }
+
     private static void writeDrawable(HookRuntime.Call call) {
         Host owner = childOwner((View) call.receiver);
         if (owner == null || owner.image != call.receiver || owner.moduleWriting) return;
         Drawable drawable = (Drawable) call.args[0];
         if (drawable == owner.glyph) return;
         owner.nativeDrawable = drawable;
-        if (!owner.active) return;
+        if (!owner.active || owner.nativeHeader) return;
         ViewGroup.LayoutParams current = owner.image.getLayoutParams();
         if (current instanceof LinearLayout.LayoutParams
                 && (current.width != owner.ownedWidth || current.height != owner.ownedHeight)) {
@@ -713,7 +767,7 @@ final class ColorOsHooks {
         Host owner = childOwner((View) call.receiver);
         if (owner == null || owner.image != call.receiver || owner.moduleWriting) return;
         owner.nativeScaleType = (ImageView.ScaleType) call.args[0];
-        if (owner.active) call.args[0] = ImageView.ScaleType.FIT_XY;
+        if (owner.active && !owner.nativeHeader) call.args[0] = ImageView.ScaleType.FIT_XY;
     }
 
     private static void writeVisibility(HookRuntime.Call call) {
@@ -728,13 +782,13 @@ final class ColorOsHooks {
     /** Vendor binders may cast the native drawable; virtualize reads without displaying it. */
     private static void readDrawable(HookRuntime.Call call) {
         Host owner = childOwner((View) call.receiver);
-        if (owner != null && owner.image == call.receiver && owner.active
+        if (owner != null && owner.image == call.receiver && owner.active && !owner.nativeHeader
                 && !owner.moduleWriting && owner.nativeDepth > 0) call.returnValue(owner.nativeDrawable);
     }
 
     private static void readLayoutParams(HookRuntime.Call call) {
         Host owner = childOwner((View) call.receiver);
-        if (owner != null && owner.image == call.receiver && owner.active
+        if (owner != null && owner.image == call.receiver && owner.active && !owner.nativeHeader
                 && !owner.moduleWriting && owner.nativeDepth > 0 && owner.nativeParams != null)
             call.returnValue(new LinearLayout.LayoutParams(owner.nativeParams));
     }
@@ -750,6 +804,7 @@ final class ColorOsHooks {
                 || !(call.args[0] instanceof LinearLayout.LayoutParams)) return;
         LinearLayout.LayoutParams requested = (LinearLayout.LayoutParams) call.args[0];
         owner.nativeParams = new LinearLayout.LayoutParams(requested);
+        if (owner.nativeHeader) return;
         LinearLayout.LayoutParams visible = new LinearLayout.LayoutParams(requested);
         visible.width = owner.ownedWidth; visible.height = owner.ownedHeight;
         visible.gravity = android.view.Gravity.CENTER_VERTICAL;
@@ -838,7 +893,7 @@ final class ColorOsHooks {
                 try {
                     if(!TrioConfig.get().enabled || !host.meter.isAttachedToWindow()
                             || host.meter.getVisibility()!=View.VISIBLE) host.apply();
-                    else host.resize(TrioConfig.appearance());
+                    else if (!host.nativeHeader) host.resize(TrioConfig.appearance());
                 } catch(Throwable error) { host.fail(error); }
             }
         } finally { refreshingMirrors=false; }
@@ -862,9 +917,11 @@ final class ColorOsHooks {
     private static void refreshHosts() {
         if (ColorOsReload.retiring) return;
         TrioAppearance appearance = TrioConfig.appearance();
-        if (!TrioConfig.get().enabled || (!appearance.foldsMobile() && !appearance.ownsType())) {
+        if (!TrioConfig.get().enabled || (!appearance.foldsMobile() && !appearance.ownsType()
+                && (!appearance.controlCenter.nativeHeader || !controlCenterVisible()))) {
             SIGNAL_FLOWS.sync(Collections.emptyList());
         }
+        syncHostWatchdog();
         // Minute-boundary ClockTicker handles time; full-host updates must not reformat it each second.
         ClockTicker.refreshNow();
         MemoryTicker.refreshNow();
@@ -995,6 +1052,10 @@ final class ColorOsHooks {
         ImageView.ScaleType nativeScaleType;
         int nativeDepth;
         boolean active;
+        boolean nativeHeader;
+        View controlHeader;
+        float expansion = Float.NaN;
+        ColorOsShade transition;
         boolean failed;
         boolean logged;
         boolean moduleWriting;
@@ -1115,9 +1176,28 @@ final class ColorOsHooks {
                 restore();
                 return;
             }
+            TrioAppearance base = TrioConfig.appearance();
+            View header = base.controlCenter != base ? ColorOsLayout.controlHeaderFor(meter, VIEW_TREE) : null;
+            TrioAppearance appearance = header == null ? base : base.controlCenter;
+            if (active && nativeHeader != appearance.nativeHeader) {
+                restoreBatteryInternal();
+                lastPaint = null;
+                glyph.motion.reset();
+            }
+            if (header != controlHeader) {
+                controlHeader = header;
+                expansion = Float.NaN;
+                MAIN.post(BatteryPresence::refreshNow);
+            }
             if (!active) capture();
             active = true;
-            TrioAppearance appearance = TrioConfig.appearance();
+            nativeHeader = appearance.nativeHeader;
+            if (nativeHeader) {
+                // Keep all OEM battery children and the real drawable under the binder's control.
+                syncExtra(appearance);
+                syncSlots(appearance);
+                return;
+            }
             resize(appearance);
             image.setScaleType(ImageView.ScaleType.FIT_XY);
             if (image.getDrawable() != glyph) image.setImageDrawable(glyph);
@@ -1234,18 +1314,28 @@ final class ColorOsHooks {
         void restoreBatteryInternal() {
             sizing.release();
             if (active && image != null) {
-                image.setImageDrawable(nativeDrawable);
-                image.setScaleType(nativeScaleType);
-                if (nativeParams != null) image.setLayoutParams(new LinearLayout.LayoutParams(nativeParams));
+                if (!nativeHeader) {
+                    image.setImageDrawable(nativeDrawable);
+                    image.setScaleType(nativeScaleType);
+                    if (nativeParams != null) image.setLayoutParams(new LinearLayout.LayoutParams(nativeParams));
+                }
                 for (Map.Entry<View, Integer> entry : nativeVisibility.entrySet()) {
                     entry.getKey().setVisibility(entry.getValue());
                 }
             }
             active = false;
+            nativeHeader = false;
+            visibilityOverrides.clear();
             if (extra != null) extra.setVisibility(View.GONE);
         }
 
         void restore() {
+            if (controlHeader != null) {
+                controlHeader = null;
+                expansion = Float.NaN;
+                transition = null;
+                if (!ColorOsReload.retiring) MAIN.post(BatteryPresence::refreshNow);
+            }
             lastPaint=null;
             glyph.motion.reset();
             restoreBattery();
@@ -1335,13 +1425,19 @@ final class ColorOsHooks {
             // OS15/16 also need the icon-group flow live for their network type label.
             // Collect only active SIMs and only the data the current layout owns.
             TrioAppearance mobileAppearance = TrioConfig.appearance();
+            // All hosts share the same subscriptions. A main-row refresh must keep the
+            // flows needed only by the native-battery header alive, and vice versa.
+            TrioAppearance panel = mobileAppearance.controlCenter.nativeHeader && controlCenterVisible()
+                    ? mobileAppearance.controlCenter : mobileAppearance;
+            boolean bars = mobileAppearance.foldsMobile() || panel.foldsMobile();
+            boolean labels = mobileAppearance.ownsType() || panel.ownsType();
             List<Object> signalFlows = new ArrayList<>();
-            if ((mobileAppearance.foldsMobile() || mobileAppearance.ownsType()) && radio.subscriptions != null) {
+            if ((bars || labels) && radio.subscriptions != null) {
                 for (SubscriptionInfo subscription : radio.subscriptions) {
                     if (subscription == null) continue;
                     Mobile mobile = MOBILES.get(subscription.getSubscriptionId());
                     if (mobile != null) {
-                        mobile.addFlows(signalFlows, mobileAppearance.foldsMobile(), mobileAppearance.ownsType());
+                        mobile.addFlows(signalFlows, bars, labels);
                     }
                 }
             }
@@ -1356,8 +1452,9 @@ final class ColorOsHooks {
                 return;
             }
             int dataId = radio.dataId;
-            boolean perSlot = mobileAppearance.parallelSignal && mobileAppearance.combinedSignal();
-            boolean useData = mobileAppearance.ownsType() && TrioConfig.get().dataRadioType;
+            boolean perSlot = (mobileAppearance.parallelSignal && mobileAppearance.combinedSignal())
+                    || (panel.parallelSignal && panel.combinedSignal());
+            boolean useData = labels && TrioConfig.get().dataRadioType;
             boolean debug = TrioConfig.debugLog();
             try {
                 List<SubscriptionInfo> subscriptions = radio.subscriptions;

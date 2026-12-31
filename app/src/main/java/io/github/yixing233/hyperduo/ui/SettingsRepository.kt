@@ -299,6 +299,31 @@ class SettingsRepository(context: Context) {
 
     // ------------------------------------------------------- performance readouts
 
+    fun setShadeNative(value: Boolean) = writeBoolean(Prefs.KEY_SHADE_NATIVE, value)
+    fun setShadeSignal(value: Int) = writeInt(Prefs.KEY_SHADE_SIGNAL, value)
+    fun setShadeType(value: Int) = writeInt(Prefs.KEY_SHADE_TYPE, value)
+
+    fun setShadeDetails(value: Boolean) {
+        val s = read()
+        // Freeze the current status-bar pair only on first use. A saved empty row stays empty.
+        if (value) writeShadeReadings(s.shadeReading(true) to s.shadeReading(false), enable = true)
+        else writeBoolean(Prefs.KEY_SHADE_DETAILS, false)
+    }
+
+    fun setShadeReading(top: Boolean, value: Int) =
+        writeShadeReadings(shadeReadingsAfter(read(), top, value))
+
+    private fun writeShadeReadings(pair: Pair<Int, Int>, enable: Boolean = false) {
+        val write: (SharedPreferences.Editor) -> Unit = { e ->
+            e.putInt(Prefs.KEY_SHADE_TOP, pair.first)
+            e.putInt(Prefs.KEY_SHADE_BOTTOM, pair.second)
+            if (enable) e.putBoolean(Prefs.KEY_SHADE_DETAILS, true)
+        }
+        preferences().edit(commit = true) { write(this) }
+        push(write)
+        notifyModule()
+    }
+
     /** Charging power in the out-of-ring strip - see [Prefs.KEY_PERF_POWER]. */
     fun setPerfPower(value: Boolean) = writeBoolean(Prefs.KEY_PERF_POWER, value)
     /** Battery temperature in the out-of-ring strip - see [Prefs.KEY_PERF_TEMP]. */
@@ -613,4 +638,12 @@ class SettingsRepository(context: Context) {
     private companion object {
         const val TAG = "HyperDuo"
     }
+}
+
+/** Picking the occupied line exchanges both values in one preference transaction. */
+internal fun shadeReadingsAfter(s: TrioSettings, top: Boolean, value: Int): Pair<Int, Int> {
+    val first = s.shadeReading(true)
+    val second = s.shadeReading(false)
+    if (value != Prefs.READING_NONE && value == (if (top) second else first)) return second to first
+    return if (top) value to second else first to value
 }

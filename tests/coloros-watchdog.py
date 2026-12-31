@@ -21,7 +21,11 @@ class ColorOsHooks {
     static void refreshHosts() { renderedLevel = nativeLevel; refreshes++; }
     static class ColorOsReload { static boolean retiring; }
     static class PowerSampling { static boolean active = true; static boolean active(Object c) { return active; } }
+    static boolean panelVisible;
+    static boolean controlCenterVisible() { return panelVisible; }
     static class TrioAppearance {
+        TrioAppearance controlCenter=this;
+        boolean nativeHeader;
         boolean mobile, type;
         boolean foldsMobile() { return mobile; }
         boolean ownsType() { return type; }
@@ -68,6 +72,11 @@ class ColorOsHooks {
         check(renderedLevel == 2, "type-only native flow retains its fallback cadence");
 
         TrioConfig.config.type = false;
+        TrioConfig.config.nativeHeader = true;
+        panelVisible = true;
+        syncHostWatchdog(); nativeLevel = 4; MAIN.advance(1000);
+        check(renderedLevel == 4, "visible native-battery panel polls its signal");
+        panelVisible = false;
         syncHostWatchdog(); int before = refreshes;
         MAIN.advance(9999);
         check(refreshes == before, "native-owned mobile layouts use the ten-second watchdog");

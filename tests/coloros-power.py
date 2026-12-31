@@ -24,7 +24,8 @@ separator = re.search(r"static final char PERF_BREAK = ('[^']+');", hooks)
 if not separator:
     raise RuntimeError("Production separator missing")
 methods = "\n".join((method(battery, "wattsOf"), method(battery, "publish"),
-                     method(hooks, "powerText"), method(hooks, "perfText"),
+                     method(hooks, "powerText"), method(hooks, "shadeReading"), method(hooks, "perfText"),
+                     method(battery, "wantsPower"),
                      method(hooks, "perfLines"), method(hooks, "colorOsPerfRoom"),
                      method(hooks, "colorOsPerfSize"), method(hooks, "perfLineSpacing")))
 limits = "\n".join(re.findall(r"private static final float PERF_MIN_\w+ = [^;]+;", hooks))
@@ -55,7 +56,12 @@ public final class ColorOsPowerTest {
         }
     }
 
+    static boolean shadeVisible;
+    static class Prefs {
+        static final int READING_POWER=1, READING_TEMP=2, READING_CURRENT=3, READING_VOLTAGE=4;
+    }
     static class TrioState {
+        static int sCentiAmps=-1, sCentiVolts=-1;
         static final int TEMP_UNKNOWN = Integer.MIN_VALUE;
         static final float POWER_UNKNOWN = Float.NaN;
         static boolean sChargingAttached;
@@ -63,6 +69,9 @@ public final class ColorOsPowerTest {
         static int sBatteryTempC = TEMP_UNKNOWN;
     }
     static class TrioAppearance {
+        TrioAppearance controlCenter=this;
+        boolean independentReadings;
+        int readoutTop,readoutBottom;
         boolean capsule;
         int outTypeSize=14;
         float glyph=1f, readout=1f;
@@ -396,20 +405,39 @@ public final class ColorOsPowerTest {
         TrioState.sChargePowerW = 0;
         TrioState.sBatteryTempC = 0;
         ColorOsHooks.worker = true;
-        publish(true, 5.9f, 32, 0, 0);
+        publish(true, 5.9f, 32, 0, 0, -1, -1);
         check(!TrioState.sChargingAttached && TrioState.sChargePowerW == 0 && TrioState.sBatteryTempC == 0,
                 "background sampling queues the entire UI snapshot without partially publishing it");
         ColorOsHooks.worker = false;
         ColorOsHooks.publish.run();
         check(TrioState.sChargingAttached && TrioState.sChargePowerW == 5.9f && TrioState.sBatteryTempC == 32
                 && TrioHooks.invalidations == 1, "the production publisher applies the snapshot on the UI side");
-        publish(true, 5.9f, 32, 0, 0);
+        publish(true, 5.9f, 32, 0, 0, -1, -1);
         check(TrioHooks.invalidations == 1, "an unchanged sample does not cause another redraw");
-        publish(true,5.90001f,32,0, 0);check(TrioHooks.invalidations==1,"sub-display power noise does not repaint");
+        publish(true,5.90001f,32,0, 0, -1, -1);check(TrioHooks.invalidations==1,"sub-display power noise does not repaint");
         TrioConfig.config.perfPower=false;
-        publish(true,12.0f,34,0, 0);check(TrioHooks.invalidations==1,"hidden power and temperature do not repaint");
-        publish(false,Float.NaN,34,0, 0);check(TrioHooks.invalidations==2,"charger detach still repaints independently of readouts");
+        publish(true,12.0f,34,0, 0, -1, -1);check(TrioHooks.invalidations==1,"hidden power and temperature do not repaint");
+        publish(false,Float.NaN,34,0, 0, -1, -1);check(TrioHooks.invalidations==2,"charger detach still repaints independently of readouts");
 
+        TrioAppearance header = new TrioAppearance();
+        header.independentReadings = true;
+        header.readoutTop = Prefs.READING_CURRENT;
+        header.readoutBottom = Prefs.READING_VOLTAGE;
+        TrioConfig.config.controlCenter = header;
+        shadeVisible = true;
+        int previous = TrioHooks.invalidations;
+        publish(false,Float.NaN,34,0,0,5,803);
+        check(perfText(header).equals("0.05A\n8.03V") && TrioHooks.invalidations == previous + 1,
+                "control center redraws without changing the main readings");
+        publish(false,Float.NaN,34,0,0,-1,803);
+        check(perfText(header).equals("8.03V"), "unavailable current leaves only one centered voltage");
+        header.readoutTop=Prefs.READING_POWER;
+        header.readoutBottom=Prefs.READING_TEMP;
+        check(perfText(header).equals("34°C"), "no charging power on battery");
+        header.perfTempChargingOnly=true;
+        check(perfText(header).isEmpty(), "temperature-only-on-charge applies in QS");
+        publish(true,Float.NaN,34,0,0,-1,-1);
+        check(perfText(header).equals("34°C"), "pending charge sample does not add a blank QS line");
         System.out.println("ColorOS current units, series-cell detection, pack-voltage selection and upstream rendering passed");
     }
 }

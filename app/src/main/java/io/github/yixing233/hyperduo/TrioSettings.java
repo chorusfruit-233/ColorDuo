@@ -361,6 +361,16 @@ public final class TrioSettings {
      * <p>Shown only while a charger is attached; see {@link Prefs#KEY_PERF_POWER}.
      */
     public boolean perfPower;
+    public boolean shadeNative, shadeDetails;
+    public int shadeTop = Prefs.READING_FOLLOW, shadeBottom = Prefs.READING_FOLLOW;
+    public int shadeSignal, shadeType;
+
+    public int shadeReading(boolean top) {
+        int selected = top ? shadeTop : shadeBottom;
+        if (selected != Prefs.READING_FOLLOW) return selected;
+        if (top) return perfPower ? Prefs.READING_POWER : Prefs.READING_NONE;
+        return perfTemp ? Prefs.READING_TEMP : Prefs.READING_NONE;
+    }
     /**
      * Draws the battery's temperature beside the out-of-ring reading.
      *
@@ -659,6 +669,14 @@ public final class TrioSettings {
         s.duoBars = p.getBoolean(Prefs.KEY_DUO_BARS, Prefs.DEF_DUO_BARS);
         s.duoTop = readDuoTop(p.getString(Prefs.KEY_DUO_TOP, ""));
         s.perfPower = p.getBoolean(Prefs.KEY_PERF_POWER, Prefs.DEF_PERF_POWER);
+        s.shadeNative = p.getBoolean(Prefs.KEY_SHADE_NATIVE, false);
+        s.shadeDetails = p.getBoolean(Prefs.KEY_SHADE_DETAILS, false);
+        s.shadeTop = Prefs.shadeReading(p.getInt(Prefs.KEY_SHADE_TOP, Prefs.READING_FOLLOW));
+        s.shadeBottom = Prefs.shadeReading(p.getInt(Prefs.KEY_SHADE_BOTTOM, Prefs.READING_FOLLOW));
+        s.shadeSignal = Prefs.clamp(p.getInt(Prefs.KEY_SHADE_SIGNAL, Prefs.SHADE_STACKED),
+                Prefs.SHADE_STACKED, Prefs.SHADE_DATA);
+        s.shadeType = Prefs.clamp(p.getInt(Prefs.KEY_SHADE_TYPE, Prefs.SHADE_TYPE_AUTO),
+                Prefs.SHADE_TYPE_AUTO, Prefs.SHADE_TYPE_OFF);
         s.perfTemp = p.getBoolean(Prefs.KEY_PERF_TEMP, Prefs.DEF_PERF_TEMP);
         s.perfTempChargingOnly = p.getBoolean(Prefs.KEY_PERF_TEMP_CHARGING_ONLY,
                 Prefs.DEF_PERF_TEMP_CHARGING_ONLY);
@@ -1153,6 +1171,12 @@ public final class TrioSettings {
         s.duoBars = duoBars;
         s.duoTop = duoTop == null ? null : duoTop.clone();
         s.perfPower = perfPower;
+        s.shadeNative = shadeNative;
+        s.shadeDetails = shadeDetails;
+        s.shadeTop = shadeTop;
+        s.shadeBottom = shadeBottom;
+        s.shadeSignal = shadeSignal;
+        s.shadeType = shadeType;
         s.perfTemp = perfTemp;
         s.perfTempChargingOnly = perfTempChargingOnly;
         s.perfScale = perfScale;
@@ -1335,6 +1359,12 @@ public final class TrioSettings {
             case Prefs.KEY_DUO_BARS: duoBars = src.duoBars; return true;
             case Prefs.KEY_DUO_TOP: duoTop = src.duoTop == null ? null : src.duoTop.clone(); return true;
             case Prefs.KEY_PERF_POWER: perfPower = src.perfPower; return true;
+            case Prefs.KEY_SHADE_NATIVE: shadeNative = src.shadeNative; return true;
+            case Prefs.KEY_SHADE_DETAILS: shadeDetails = src.shadeDetails; return true;
+            case Prefs.KEY_SHADE_TOP: shadeTop = src.shadeTop; return true;
+            case Prefs.KEY_SHADE_BOTTOM: shadeBottom = src.shadeBottom; return true;
+            case Prefs.KEY_SHADE_SIGNAL: shadeSignal = src.shadeSignal; return true;
+            case Prefs.KEY_SHADE_TYPE: shadeType = src.shadeType; return true;
             case Prefs.KEY_PERF_TEMP: perfTemp = src.perfTemp; return true;
             case Prefs.KEY_PERF_TEMP_CHARGING_ONLY: perfTempChargingOnly = src.perfTempChargingOnly; return true;
             case Prefs.KEY_PERF_SCALE: perfScale = src.perfScale; return true;
@@ -1520,6 +1550,14 @@ public final class TrioSettings {
         s.duoBars = bundle.getBoolean(Prefs.KEY_DUO_BARS, Prefs.DEF_DUO_BARS);
         s.duoTop = readDuoTop(bundle.getString(Prefs.KEY_DUO_TOP, ""));
         s.perfPower = bundle.getBoolean(Prefs.KEY_PERF_POWER, Prefs.DEF_PERF_POWER);
+        s.shadeNative = bundle.getBoolean(Prefs.KEY_SHADE_NATIVE, false);
+        s.shadeDetails = bundle.getBoolean(Prefs.KEY_SHADE_DETAILS, false);
+        s.shadeTop = Prefs.shadeReading(bundle.getInt(Prefs.KEY_SHADE_TOP, Prefs.READING_FOLLOW));
+        s.shadeBottom = Prefs.shadeReading(bundle.getInt(Prefs.KEY_SHADE_BOTTOM, Prefs.READING_FOLLOW));
+        s.shadeSignal = Prefs.clamp(bundle.getInt(Prefs.KEY_SHADE_SIGNAL, Prefs.SHADE_STACKED),
+                Prefs.SHADE_STACKED, Prefs.SHADE_DATA);
+        s.shadeType = Prefs.clamp(bundle.getInt(Prefs.KEY_SHADE_TYPE, Prefs.SHADE_TYPE_AUTO),
+                Prefs.SHADE_TYPE_AUTO, Prefs.SHADE_TYPE_OFF);
         s.perfTemp = bundle.getBoolean(Prefs.KEY_PERF_TEMP, Prefs.DEF_PERF_TEMP);
         s.perfTempChargingOnly = bundle.getBoolean(
                 Prefs.KEY_PERF_TEMP_CHARGING_ONLY, Prefs.DEF_PERF_TEMP_CHARGING_ONLY);
@@ -1779,6 +1817,12 @@ public final class TrioSettings {
         b.putBoolean(Prefs.KEY_DUO_BARS, duoBars);
         b.putString(Prefs.KEY_DUO_TOP, encodedDuoTop());
         b.putBoolean(Prefs.KEY_PERF_POWER, perfPower);
+        b.putBoolean(Prefs.KEY_SHADE_NATIVE, shadeNative);
+        b.putBoolean(Prefs.KEY_SHADE_DETAILS, shadeDetails);
+        b.putInt(Prefs.KEY_SHADE_TOP, shadeTop);
+        b.putInt(Prefs.KEY_SHADE_BOTTOM, shadeBottom);
+        b.putInt(Prefs.KEY_SHADE_SIGNAL, shadeSignal);
+        b.putInt(Prefs.KEY_SHADE_TYPE, shadeType);
         b.putBoolean(Prefs.KEY_PERF_TEMP, perfTemp);
         b.putBoolean(Prefs.KEY_PERF_TEMP_CHARGING_ONLY, perfTempChargingOnly);
         b.putInt(Prefs.KEY_PERF_SCALE, perfScale);
@@ -1971,6 +2015,12 @@ public final class TrioSettings {
                 // only that field schedules no recomposition and the switch goes
                 // on showing its old state.
                 && perfPower == s.perfPower
+                && shadeNative == s.shadeNative
+                && shadeDetails == s.shadeDetails
+                && shadeTop == s.shadeTop
+                && shadeBottom == s.shadeBottom
+                && shadeSignal == s.shadeSignal
+                && shadeType == s.shadeType
                 && perfTemp == s.perfTemp
                 // issue 45's own flag. It spent one release outside this list, and the
                 // symptom was exactly the one described above: the switch could be
@@ -2177,6 +2227,12 @@ public final class TrioSettings {
         int h = (enabled ? 1 : 0) ^ (mobileTypeMode << 1) ^ trioStyle;
         h = h * 31 + (hideHd ? 1 : 0);
         h = h * 31 + (perfPower ? 1 : 0);
+        h = h * 31 + (shadeNative ? 1 : 0);
+        h = h * 31 + (shadeDetails ? 1 : 0);
+        h = h * 31 + shadeTop;
+        h = h * 31 + shadeBottom;
+        h = h * 31 + shadeSignal;
+        h = h * 31 + shadeType;
         h = h * 31 + (perfTemp ? 1 : 0);
         h = h * 31 + perfScale;
         h = h * 31 + perfMargin;

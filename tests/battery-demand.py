@@ -33,6 +33,7 @@ fixtures['android/content/Context.java']=r'''package android.content;public clas
  public void send(String action){for(var entry:receivers.entrySet())if(entry.getValue().actions.contains(action))entry.getKey().onReceive(this,new Intent(action));}
 }'''
 fixtures['io/github/yixing233/hyperduo/ColorOsHooks.java']=r'''package io.github.yixing233.hyperduo;class ColorOsHooks {
+ static boolean qs;static boolean controlCenterVisible(){return qs;}
  static int normalized,statuses;static boolean aod;static boolean isAodShowing(){return aod;}static boolean isInstalled(){return true;}
  static boolean deferPublish;static Runnable deferredSample;
  static boolean dispatchBatteryRefresh(Runnable r){return false;}
@@ -50,7 +51,7 @@ fixtures['io/github/yixing233/hyperduo/TrioHooks.java']=r'''package io.github.yi
  if(a.perfTemp&&TrioState.sBatteryTempC!=TrioState.TEMP_UNKNOWN&&(!a.perfTempChargingOnly||TrioState.sChargingAttached))s+="T"+TrioState.sBatteryTempC;return s;}
 }'''
 state=(ROOT/'tests/shims/io/github/yixing233/hyperduo/TrioState.java').read_text(encoding='utf-8')
-state=state.replace('final class TrioState {','final class TrioState {\n static final int TEMP_UNKNOWN=Integer.MIN_VALUE;static final float POWER_UNKNOWN=Float.NaN;static boolean sChargingAttached;static float sChargePowerW=Float.NaN;static int sBatteryTempC=TEMP_UNKNOWN;')
+state=state.replace('final class TrioState {','final class TrioState {\n static final int TEMP_UNKNOWN=Integer.MIN_VALUE;static final float POWER_UNKNOWN=Float.NaN;static boolean sChargingAttached;static float sChargePowerW=Float.NaN;static int sBatteryTempC=TEMP_UNKNOWN,sCentiAmps=-1,sCentiVolts=-1;')
 fixtures['io/github/yixing233/hyperduo/TrioState.java']=state
 harness=r'''package io.github.yixing233.hyperduo;
 import android.content.*;import android.os.*;
@@ -78,10 +79,37 @@ public class BatteryDemandTest {
   Handler.advance(60000);check(ColorOsHooks.statuses==status&&c.battery.calls==reads,"screen off does not poll");
   c.power.interactive=true;c.send(Intent.ACTION_SCREEN_ON);Handler.advance(0);
   check(ColorOsHooks.statuses==status+1,"waking samples charging state immediately");
+  checkHeaderDemand(c,s);
   s.enabled=false;TrioConfig.changed();Handler.advance(0);status=ColorOsHooks.statuses;
   c.send(Intent.ACTION_BATTERY_CHANGED);Handler.advance(60000);
   check(Handler.tasks.isEmpty()&&ColorOsHooks.statuses==status,"disabled module leaves no callbacks or sampling");
   System.out.println("Battery demand, charging dropouts, wake and unlock, and disabled-module regressions passed");
+ }
+
+ static void checkHeaderDemand(Context c,TrioSettings s) {
+  s.perfPower=false;s.perfTemp=false;s.shadeDetails=true;
+  s.shadeTop=Prefs.READING_CURRENT;s.shadeBottom=Prefs.READING_VOLTAGE;
+  int reads=c.battery.calls;
+  c.sticky.values.put("plug",0);c.sticky.values.put("status",3);c.sticky.values.put("voltage",8930);
+  c.battery.current=-753000;
+  TrioConfig.changed();Handler.advance(0);
+  check(c.battery.calls==reads,"hidden header does not request electric readings");
+  ColorOsHooks.qs=true;BatteryPresence.refreshNow();
+  check(c.battery.calls==reads+1&&TrioState.sCentiAmps==75&&TrioState.sCentiVolts==893,
+        "opening header immediately samples absolute current and normalized pack voltage");
+  check(Float.isNaN(TrioState.sChargePowerW),"discharge does not manufacture charge power");
+  c.battery.current=Integer.MIN_VALUE; Handler.advance(3000);
+  check(TrioState.sCentiAmps==-1&&TrioState.sCentiVolts==893,"sentinels are not zero amps");
+  s.shadeTop=Prefs.READING_NONE;TrioConfig.changed();Handler.advance(0);reads=c.battery.calls;
+  Handler.advance(3000);
+  check(c.battery.calls==reads,"voltage only avoids reading battery current");
+  s.shadeTop=Prefs.READING_POWER;s.shadeBottom=Prefs.READING_TEMP;
+  c.sticky.values.put("plug",1);c.sticky.values.put("status",2);
+  c.battery.current=-753000;TrioConfig.changed();Handler.advance(0);
+  check(Math.abs(TrioState.sChargePowerW-6.72429f)<.001f&&TrioState.sBatteryTempC==32,
+        "power and temperature can be enabled only in control center");
+  ColorOsHooks.qs=false;BatteryPresence.refreshNow();reads=c.battery.calls;Handler.advance(6000);
+  check(c.battery.calls==reads&&TrioState.sCentiVolts==-1,"closing header returns to idle sampling");
  }
 
  static String shownPower(){return TrioHooks.perfText(TrioConfig.appearance());}

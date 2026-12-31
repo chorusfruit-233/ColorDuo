@@ -35,6 +35,12 @@ alpha5 接管 `StatBatteryMeterView` 的各个实例，包括主状态栏、锁�
 
 绘图使用单独的 Canvas layer，避免上游渲染器清屏时影响相邻图标。电话服务采样限制为每秒一次，Wi-Fi 模型与连接通知独立更新缓存，绘制回调不访问电话服务；熄屏时降低刷新频率。系统流缺失时可使用已有平台采样兜底；缺少电量时不隐藏原生图标。
 
+## 控制中心独立配置
+
+在 ColorOS 15、16、17 参考 SystemUI 中，控制中心和通知中心共用头部布局。仅对 `quick_settings_container` 下的 `header` 和 `quick_qs_status_icons` 启用独立配置。未识别的容器沿用原布局。
+
+下拉进度取自各自的 `OplusQuickStatusBarHeader.setExpansion(float)`。过渡只在对应的 `StatBatteryMeterView.dispatchDraw` 中绘制，展开后由系统绘制电池。离线测试覆盖面板识别、原生控件恢复、读数和往返进度。仍需真机核对放大到 150% 后慢拉、停留、反向收起时的裁剪与交接。
+
 ## 充电档位与状态颜色
 
 ColorOS 15–17 的 SystemUI 都会通过 `OplusBatteryController.fireAdditionalBatteryStateChanged` 更新充电状态。模块调用锁屏使用的 `ChargeUtils.getChargeInfo`，将返回的提示模板与当前系统语言的字符串资源匹配。连接充电器后再启动模块，也能从控制器读取当前状态。无需点亮锁屏或打开电池设置页。

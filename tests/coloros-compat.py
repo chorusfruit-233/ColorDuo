@@ -110,7 +110,12 @@ class CompatTest {
     static class BatteryPresence {static void refreshNow(){}}
     static class MemoryTicker {static void refreshNow(){} }
     static class ColorOsReload {static boolean retiring;}
+    static boolean expanded;
+    static boolean controlCenterVisible() {return expanded;}
+    static void syncHostWatchdog() {}
     static class TrioAppearance {
+        TrioAppearance controlCenter=this;
+        boolean nativeHeader;
         boolean type,bars;
         boolean ownsType(){return type;}
         boolean foldsMobile(){return bars;}
@@ -226,6 +231,11 @@ class CompatTest {
         TrioConfig.appearance.type=false;
         refreshHosts();
         check(SIGNAL_FLOWS.active.isEmpty(),"removing the last mobile component releases collection");
+        SIGNAL_FLOWS.sync(List.of(mobile.icon));TrioConfig.appearance.nativeHeader=true;
+        expanded=true;refreshHosts();
+        check(SIGNAL_FLOWS.active.contains(mobile.icon),"expanded control center retains native bars");
+        expanded=false;refreshHosts();
+        check(SIGNAL_FLOWS.active.isEmpty(),"closing the panel releases panel-only flows");
         SIGNAL_FLOWS.sync(List.of(mobile.icon));TrioConfig.appearance.bars=true;
         refreshHosts();
         check(SIGNAL_FLOWS.active.contains(mobile.icon),"signal-only refresh retains native bars");

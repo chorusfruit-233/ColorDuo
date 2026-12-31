@@ -27,6 +27,21 @@ final class ColorOsLayout {
         return null;
     }
 
+    /** Both panels include the same quick_status_bar_expanded_header on ColorOS 15–17. */
+    static <N> N controlHeaderFor(N meter, Tree<N> tree) {
+        N row = rowFor(meter, tree);
+        if (row == null || !"quick_qs_status_icons".equals(tree.id(row))) return null;
+        N header = null;
+        for (N parent = tree.parent(row); parent != null; parent = tree.parent(parent)) {
+            String id = tree.id(parent);
+            if ("header".equals(id) && header == null) header = parent;
+            if ("quick_settings_container".equals(id)) return header;
+            if ("simple_qs_footer".equals(id) || "header_container".equals(id)
+                    || "keyguard_header".equals(id) || "status_bar".equals(id)) return null;
+        }
+        return null;
+    }
+
     static <N> N iconsFor(N meter, Tree<N> tree) {
         N row = rowFor(meter, tree);
         if (row == null) return null;

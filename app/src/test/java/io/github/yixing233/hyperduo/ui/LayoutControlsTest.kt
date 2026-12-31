@@ -305,6 +305,42 @@ class LayoutControlsTest {
         }
     }
 
+    @Test fun controlCenterOwnsItsReadingsAndSignalLayout() {
+        for (s in listOf(settings(), settings(Prefs.STYLE_CAPSULE), settings().apply { duoMode = true })) {
+            assertEquals(1, partsForPage(s).count { it == TrioSettingsPart.Shade })
+            assertEquals(listOf(ContentControl.ShadeNative, ContentControl.ShadeDetails),
+                contentControlsFor(TrioSettingsPart.Shade, s))
+            s.perfPower = true
+            s.perfTemp = false
+            val base = TrioAppearance.of(s)
+            assertSame(base, base.controlCenter)
+            assertEquals(Prefs.READING_POWER, s.shadeReading(true))
+            assertEquals(Prefs.READING_NONE, s.shadeReading(false))
+            s.shadeDetails = true
+            s.shadeTop = Prefs.READING_CURRENT
+            s.shadeBottom = Prefs.READING_VOLTAGE
+            val a = TrioAppearance.of(s)
+            assertEquals(listOf("9.6W"), sampleReadings(a))
+            assertEquals(listOf("1.20A", "8.00V"), sampleReadings(a.controlCenter))
+            assertEquals(Prefs.READING_VOLTAGE to Prefs.READING_CURRENT,
+                shadeReadingsAfter(s, true, Prefs.READING_VOLTAGE))
+            assertEquals(Prefs.READING_VOLTAGE to Prefs.READING_CURRENT,
+                shadeReadingsAfter(s, false, Prefs.READING_CURRENT))
+            assertEquals(Prefs.READING_NONE to Prefs.READING_VOLTAGE,
+                shadeReadingsAfter(s, true, Prefs.READING_NONE))
+            s.shadeBottom = s.shadeTop
+            assertEquals(listOf("1.20A"), sampleReadings(TrioAppearance.of(s).controlCenter))
+            s.shadeNative = true
+            s.shadeSignal = Prefs.SHADE_PARALLEL
+            s.shadeType = Prefs.SHADE_TYPE_ABOVE
+            val qs = TrioAppearance.of(s).controlCenter
+            assertTrue(qs.nativeHeader && qs.parallelSignal && qs.combinedSignal())
+            assertFalse(qs.ownsWifi())
+            assertEquals("5G", qs.visibleMobileType("5G", true))
+            assertFalse(TrioAppearance.of(s).nativeHeader)
+        }
+    }
+
     @Test fun boltHasOneMenuWithHiddenNativeAndTheActualStylePositions() {
         val ring = settings()
         assertEquals(listOf(ContentControl.Bolt), contentControlsFor(TrioSettingsPart.Bolt, ring))

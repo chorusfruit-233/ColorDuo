@@ -3962,7 +3962,33 @@ final class TrioHooks {
      * whatever the charger is doing. That asymmetry is why the two are separate
      * switches over one view.
      */
+    private static String shadeReading(int kind, TrioAppearance a) {
+        switch (kind) {
+            case Prefs.READING_POWER:
+                return TrioState.sChargingAttached && !Float.isNaN(TrioState.sChargePowerW)
+                        ? powerText(TrioState.sChargePowerW) : "";
+            case Prefs.READING_TEMP:
+                return TrioState.sBatteryTempC != TrioState.TEMP_UNKNOWN
+                        && (!a.perfTempChargingOnly || TrioState.sChargingAttached)
+                        ? TrioState.sBatteryTempC + "\u00B0C" : "";
+            case Prefs.READING_CURRENT:
+            case Prefs.READING_VOLTAGE:
+                boolean current = kind == Prefs.READING_CURRENT;
+                int n = current ? TrioState.sCentiAmps : TrioState.sCentiVolts;
+                if (n < 0) return "";
+                return (n / 100) + "." + (n / 10 % 10) + (n % 10) + (current ? "A" : "V");
+            default:
+                return "";
+        }
+    }
+
     static String perfText(TrioAppearance a) {
+        if (a.independentReadings) {
+            String first = shadeReading(a.readoutTop, a);
+            String second = shadeReading(a.readoutBottom, a);
+            if (first.isEmpty()) return second;
+            return second.isEmpty() ? first : first + PERF_BREAK + second;
+        }
         if (!a.perfAnywhere()) {
             return "";
         }

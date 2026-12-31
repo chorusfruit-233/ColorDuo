@@ -57,6 +57,17 @@ final class BatteryPresence {
     private static Context samplingContext;
     private static long nextSampleAt,scheduledAt=-1,lastInterval;
     private static int lastDemand=-1;
+    // Only the main thread inspects views. Workers consume the resulting demand flag.
+    private static volatile boolean shadeVisible;
+
+    private static boolean wantsPower(TrioAppearance a) {
+        return a.perfPower || (shadeVisible && a.controlCenter.perfPower);
+    }
+
+    private static boolean wantsElectric(TrioAppearance a, int kind) {
+        return shadeVisible && a.controlCenter.usesReading(kind);
+    }
+
     private static final Runnable WATCHDOG=()->{scheduledAt=-1;refreshNow();};
     static void pause() {
         schedule(-1);
@@ -75,6 +86,8 @@ final class BatteryPresence {
         Context context=samplingContext;
         if(!PowerSampling.active(context)) {
             schedule(-1);nextSampleAt=0;lastDemand=-1;powerHoldPlug=0;
+            shadeVisible = false;
+            TrioState.sCentiAmps = TrioState.sCentiVolts = -1;
             if (ColorOsHooks.isInstalled()) {
                 powerWokeAt = POWER_AWAITING_WAKE;
                 clearDisplayedPower();
@@ -83,16 +96,27 @@ final class BatteryPresence {
             return;
         }
         TrioAppearance a=TrioConfig.appearance();
-        if (!a.perfPower) {
+        boolean show = a.controlCenter.independentReadings && ColorOsHooks.controlCenterVisible();
+        if (show != shadeVisible) {
+            shadeVisible = show;
+            nextSampleAt = 0;
+            if (!show) TrioState.sCentiAmps = TrioState.sCentiVolts = -1;
+        }
+        boolean power = wantsPower(a);
+        boolean temp = a.perfTemp || (show && a.controlCenter.perfTemp);
+        boolean amps = wantsElectric(a, Prefs.READING_CURRENT);
+        boolean volts = wantsElectric(a, Prefs.READING_VOLTAGE);
+        if (!power) {
             powerHoldPlug = 0;
             powerWokeAt = Long.MIN_VALUE;
         } else if (powerWokeAt == POWER_AWAITING_WAKE) {
             beginPowerWakeWindow();
         }
-        boolean readouts=a.perfPower&&TrioState.sChargingAttached
-                ||a.perfTemp&&(!a.perfTempChargingOnly||TrioState.sChargingAttached);
+        boolean readouts = amps || volts || (power && TrioState.sChargingAttached)
+                || (temp && (!a.perfTempChargingOnly || TrioState.sChargingAttached));
         long interval=readouts?READOUT_INTERVAL_MILLIS:15000L;
-        int demand=(a.perfPower?1:0)|(a.perfTemp?2:0)|(a.perfTempChargingOnly?4:0);
+        int demand = (power ? 1 : 0) | (temp ? 2 : 0) | (a.perfTempChargingOnly ? 4 : 0)
+                | (amps ? 8 : 0) | (volts ? 16 : 0);
         if(interval!=lastInterval||demand!=lastDemand){nextSampleAt=0;lastInterval=interval;lastDemand=demand;}
         long now=SystemClock.uptimeMillis();
         if(now>=nextSampleAt){nextSampleAt=now+interval;refresh(context);}
@@ -103,7 +127,9 @@ final class BatteryPresence {
     // regular worker rechecks plug/status and the sample's age before publishing.
     static void onChargerReady() {
         Context context = samplingContext;
-        if (PowerSampling.active(context) && TrioConfig.appearance().perfPower) refresh(context);
+        TrioAppearance a = TrioConfig.appearance();
+        if (PowerSampling.active(context) && (wantsPower(a) || wantsElectric(a, Prefs.READING_CURRENT)
+                || wantsElectric(a, Prefs.READING_VOLTAGE))) refresh(context);
     }
 
     private BatteryPresence() {}
@@ -127,7 +153,7 @@ final class BatteryPresence {
                 if (Intent.ACTION_USER_PRESENT.equals(intent.getAction())) {
                     // The display can already be interactive on the lock screen.
                     if (ColorOsHooks.isInstalled() && PowerSampling.active(samplingContext)
-                            && TrioConfig.appearance().perfPower) {
+                            && wantsPower(TrioConfig.appearance())) {
                         beginPowerWakeWindow();
                         nextSampleAt = 0;
                         refreshNow();
@@ -212,20 +238,26 @@ final class BatteryPresence {
                     : Math.round(temperature / 10f);
             TrioAppearance appearance=TrioConfig.appearance();
             boolean visible=PowerSampling.active(context);
-            boolean powerWanted = visible && appearance.perfPower && readoutActive && (!colorOs || plugged != 0);
+            boolean powerWanted = visible && wantsPower(appearance) && readoutActive && (!colorOs || plugged != 0);
+            boolean amps = visible && wantsElectric(appearance, Prefs.READING_CURRENT);
+            boolean volts = visible && wantsElectric(appearance, Prefs.READING_VOLTAGE);
             long sampledAt = powerWanted && colorOs ? SystemClock.elapsedRealtime() : 0;
-            int current=powerWanted?currentNow(context):Integer.MIN_VALUE;
+            int current = powerWanted || amps ? currentNow(context) : Integer.MIN_VALUE;
             int powerVoltage = voltage;
-            // Normalize ROM input units and pack voltage before the shared calculation.
-            if (powerWanted && colorOs) {
+            // A single sample serves both surfaces, including the series-pack voltage correction.
+            if ((powerWanted || amps || volts) && colorOs) {
                 ColorOsBattery.Sample sample = ColorOsHooks.batterySample(current, voltage);
                 current = sample.currentMicroAmps;
                 powerVoltage = sample.voltageMilliVolts;
             }
-            final float watts = wattsOf(current, powerVoltage);
-            boolean tempWanted=visible&&appearance.perfTemp&&(!appearance.perfTempChargingOnly||readoutActive);
+            float watts = powerWanted ? wattsOf(current, powerVoltage) : TrioState.POWER_UNKNOWN;
+            boolean tempWanted = visible && (appearance.perfTemp || (shadeVisible && appearance.controlCenter.perfTemp))
+                    && (!appearance.perfTempChargingOnly || readoutActive);
+            int centiAmps = amps && current != Integer.MIN_VALUE
+                    ? (int) ((Math.abs((long) current) + 5000) / 10000) : -1;
+            int centiVolts = volts && powerVoltage > 0 ? (powerVoltage + 5) / 10 : -1;
             publish(readoutActive, watts, tempWanted ? whole : TrioState.TEMP_UNKNOWN,
-                    colorOs && powerWanted ? plugged : 0, sampledAt);
+                    colorOs && powerWanted ? plugged : 0, sampledAt, centiAmps, centiVolts);
         } catch (RuntimeException ignored) {
             // Permissions/ROM differences must not crash SystemUI.
         }
@@ -318,14 +350,21 @@ final class BatteryPresence {
         return now < powerWokeAt + POWER_HOLD_MILLIS ? TrioState.POWER_UNKNOWN : watts;
     }
 
-    private static void publish(boolean attached, float watts, int temperature, int chargingPlug, long sampledAt) {
-        if (ColorOsHooks.dispatchBatteryPublish(() -> publish(attached, watts, temperature, chargingPlug, sampledAt))) return;
+    private static void publish(boolean attached, float watts, int temperature, int chargingPlug, long sampledAt, int amps, int volts) {
+        if (ColorOsHooks.dispatchBatteryPublish(() -> publish(attached, watts, temperature, chargingPlug,
+                sampledAt, amps, volts))) return;
         final boolean beforeAttached = TrioState.sChargingAttached;
-        final TrioAppearance appearance=TrioConfig.appearance();
-        final String before=TrioHooks.perfText(appearance);
+        final TrioAppearance a = TrioConfig.appearance();
+        final String before = TrioHooks.perfText(a);
+        final String header = shadeVisible ? TrioHooks.perfText(a.controlCenter) : "";
         TrioState.sChargingAttached = attached;
-        TrioState.sChargePowerW = displayedPower(watts, appearance.perfPower ? chargingPlug : 0, sampledAt);
+        TrioState.sChargePowerW = displayedPower(watts, wantsPower(a) ? chargingPlug : 0, sampledAt);
         TrioState.sBatteryTempC = temperature;
-        if(beforeAttached!=attached||!before.equals(TrioHooks.perfText(appearance)))TrioHooks.invalidateHosts();
+        TrioState.sCentiAmps = shadeVisible ? amps : -1;
+        TrioState.sCentiVolts = shadeVisible ? volts : -1;
+        if (beforeAttached != attached || !before.equals(TrioHooks.perfText(a))
+                || (shadeVisible && !header.equals(TrioHooks.perfText(a.controlCenter)))) {
+            TrioHooks.invalidateHosts();
+        }
     }
 }

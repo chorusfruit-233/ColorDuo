@@ -32,12 +32,19 @@ public final class ColorOsLayoutTest {
         Node keyguard = window.add(new Node("keyguard_header")).add(new Node("system_icons"));
         Node keyguardIcons = keyguard.add(new Node("statusIcons", true));
         Node keyguardMeter = keyguard.add(new Node("battery"));
-        Node qs = window.add(new Node("quick_qs_status_icons"));
+        Node header = window.add(new Node("quick_settings_container")).add(new Node("header"));
+        Node qs = header.add(new Node("quick_qs_status_icons"));
         Node qsIcons = qs.add(new Node("icons")).add(new Node("statusIcons", true));
         Node qsMeter = qs.add(new Node("batteryRemainingIcon"));
         check(ColorOsLayout.iconsFor(mainMeter, TREE) == mainIcons, "main uses its own icons");
         check(ColorOsLayout.iconsFor(keyguardMeter, TREE) == keyguardIcons, "lock screen uses its own icons");
         check(ColorOsLayout.iconsFor(qsMeter, TREE) == qsIcons, "QS finds the nested icons beside its battery");
+
+        Node simple = window.add(new Node("simple_qs_footer")).add(new Node("header_container"))
+                .add(new Node("header")).add(new Node("quick_qs_status_icons")).add(new Node("batteryRemainingIcon"));
+        check(ColorOsLayout.controlHeaderFor(qsMeter, TREE) == header, "ColorOS control panel identified");
+        for (Node n : List.of(simple, mainMeter, keyguardMeter))
+            check(ColorOsLayout.controlHeaderFor(n, TREE) == null, "no alternate readings on another surface");
 
         // ColorOS moves a status row to a fake container during notification transitions.
         main.parent.children.remove(main);

@@ -37,15 +37,25 @@ internal data class ConfigBackup(
     internal fun upgraded(profile: Map<String, JsonPrimitive>): Map<String, JsonPrimitive> {
         if (version == VERSION) return profile
         require(version in 1 until VERSION)
+        val shade = mapOf(
+            Prefs.KEY_SHADE_NATIVE to JsonPrimitive(false),
+            Prefs.KEY_SHADE_DETAILS to JsonPrimitive(false),
+            Prefs.KEY_SHADE_TOP to JsonPrimitive(Prefs.READING_FOLLOW),
+            Prefs.KEY_SHADE_BOTTOM to JsonPrimitive(Prefs.READING_FOLLOW),
+            Prefs.KEY_SHADE_SIGNAL to JsonPrimitive(Prefs.SHADE_STACKED),
+            Prefs.KEY_SHADE_TYPE to JsonPrimitive(Prefs.SHADE_TYPE_AUTO),
+        )
+        require(shade.keys.none { it in profile })
+        if (version == 5) return profile + shade
         val bolt = mapOf(
             Prefs.KEY_BOLT_MODE to JsonPrimitive(Prefs.BOLT_FOLLOW),
             Prefs.KEY_BOLT_GAP to JsonPrimitive(Prefs.DEF_BOLT_GAP),
             Prefs.KEY_BOLT_ANIMATION to JsonPrimitive(Prefs.DEF_BOLT_ANIMATION),
         )
         require(bolt.keys.none { it in profile })
-        if (version == 4) return profile + bolt
+        if (version == 4) return profile + shade + bolt
         require(Prefs.KEY_TYPE_ON_SIGNAL !in profile)
-        val migrated = profile + bolt + (Prefs.KEY_TYPE_ON_SIGNAL to JsonPrimitive(Prefs.DEF_TYPE_ON_SIGNAL))
+        val migrated = profile + shade + bolt + (Prefs.KEY_TYPE_ON_SIGNAL to JsonPrimitive(Prefs.DEF_TYPE_ON_SIGNAL))
         if (version == 3) return migrated
         val oldSwitch = profile["protocol_first"]
         require(oldSwitch == JsonPrimitive(true) || oldSwitch == JsonPrimitive(false))
@@ -63,7 +73,7 @@ internal data class ConfigBackup(
 
     companion object {
         private const val FORMAT = "ColorDuo"
-        private const val VERSION = 5
+        private const val VERSION = 6
         private const val LIMIT = 128 * 1024
 
         fun capture(active: Int, ring: TrioSettings, capsule: TrioSettings) =

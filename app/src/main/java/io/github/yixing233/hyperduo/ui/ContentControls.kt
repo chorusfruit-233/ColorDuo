@@ -72,6 +72,8 @@ internal enum class ContentControl(val owner: TrioSettingsPart) {
     TypeHideOnWifi(TrioSettingsPart.Type),
     HideHd(TrioSettingsPart.Type),
     // --- readouts and fixed pieces --------------------------------------------
+    ShadeNative(TrioSettingsPart.Shade),
+    ShadeDetails(TrioSettingsPart.Shade),
     Power(TrioSettingsPart.Readouts),
     Temperature(TrioSettingsPart.Readouts),
     ChargingTemp(TrioSettingsPart.Readouts),
@@ -180,6 +182,34 @@ internal fun ContentControlRow(
         ContentControl.SimPair -> Unit
         ContentControl.Enabled -> ContentToggle(settings.enabled, R.string.master_title,
             null, emptyList()) { value -> update { it.setEnabled(value) } }
+        ContentControl.ShadeNative -> {
+            ContentToggle(settings.shadeNative, R.string.shade_native_title,
+                R.string.shade_native_summary, master) { value -> update { it.setShadeNative(value) } }
+            if (settings.shadeNative) {
+                ContentChoice(settings.shadeSignal, R.string.shade_signal_title, null,
+                    listOf(R.string.stacked_signal_title, R.string.parallel_signal_title,
+                        R.string.data_sim_only_title), master) { value -> update { it.setShadeSignal(value) } }
+                ContentChoice(settings.shadeType, R.string.shade_type_title, null,
+                    listOf(R.string.shade_type_auto, R.string.shade_type_above,
+                        R.string.shade_type_beside, R.string.mobile_type_off), master) { value ->
+                    update { it.setShadeType(value) }
+                }
+            }
+        }
+        ContentControl.ShadeDetails -> {
+            ContentToggle(settings.shadeDetails, R.string.shade_details_title,
+                R.string.shade_details_summary, master) { value -> update { it.setShadeDetails(value) } }
+            if (settings.shadeDetails) {
+                val readings = listOf(R.string.mobile_type_off, R.string.perf_power_title,
+                    R.string.perf_temp_title, R.string.shade_current, R.string.shade_voltage)
+                ContentChoice(settings.shadeReading(true), R.string.shade_top, null, readings, master) { value ->
+                    update { it.setShadeReading(true, value) }
+                }
+                ContentChoice(settings.shadeReading(false), R.string.shade_bottom, null, readings, master) { value ->
+                    update { it.setShadeReading(false, value) }
+                }
+            }
+        }
         ContentControl.Style -> {
             val styles = listOf(Prefs.STYLE_RING, Prefs.STYLE_CAPSULE)
             ContentChoice(styles.indexOf(a.style).coerceAtLeast(0), R.string.trio_style_title,

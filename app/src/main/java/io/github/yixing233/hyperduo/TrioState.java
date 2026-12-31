@@ -146,6 +146,9 @@ final class TrioState {
      */
     static volatile float sChargePowerW = 0f;
 
+    /** Normalized battery-side readings in hundredths. Negative means unavailable. */
+    static volatile int sCentiAmps = -1, sCentiVolts = -1;
+
     /** No temperature reading has arrived yet; draw nothing rather than "0掳". */
     static final int TEMP_UNKNOWN = Integer.MIN_VALUE;
 

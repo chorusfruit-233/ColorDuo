@@ -1176,6 +1176,23 @@ public final class Prefs {
      */
     public static final String KEY_CHARGING_SHOWS_VALUE = "charging_shows_value";
     public static final String KEY_LOW_SHOWS_VALUE = "low_shows_value";
+
+    public static final String KEY_SHADE_NATIVE = "shade_native";
+    public static final String KEY_SHADE_DETAILS = "shade_details";
+    public static final String KEY_SHADE_TOP = "shade_top";
+    public static final String KEY_SHADE_BOTTOM = "shade_bottom";
+    public static final String KEY_SHADE_SIGNAL = "shade_signal";
+    public static final String KEY_SHADE_TYPE = "shade_type";
+    // FOLLOW is stored only until the first independent edit, including in inactive style profiles.
+    public static final int READING_FOLLOW = -1, READING_NONE = 0, READING_POWER = 1,
+            READING_TEMP = 2, READING_CURRENT = 3, READING_VOLTAGE = 4;
+    public static final int SHADE_STACKED = 0, SHADE_PARALLEL = 1, SHADE_DATA = 2;
+    public static final int SHADE_TYPE_AUTO = 0, SHADE_TYPE_ABOVE = 1,
+            SHADE_TYPE_BESIDE = 2, SHADE_TYPE_OFF = 3;
+
+    static int shadeReading(int value) {
+        return value >= READING_FOLLOW && value <= READING_VOLTAGE ? value : READING_NONE;
+    }
     public static final boolean DEF_LOW_SHOWS_VALUE = false;
     public static final boolean DEF_CHARGING_SHOWS_VALUE = false;
 

@@ -436,7 +436,15 @@ public final class TrioAppearance {
         return Prefs.PART_MOBILE;
     }
 
-    private TrioAppearance(TrioSettings c) {
+    /** Immutable per-row settings. Only the dedicated QS header may use this alternate view. */
+    public final TrioAppearance controlCenter;
+    public final boolean nativeHeader, independentReadings;
+    public final int readoutTop, readoutBottom;
+
+    private TrioAppearance(TrioSettings c, boolean header) {
+        nativeHeader = header && c.shadeNative;
+        independentReadings = header && c.shadeDetails;
+        controlCenter = !header && (c.shadeNative || c.shadeDetails) ? new TrioAppearance(c, true) : this;
         style = c.trioStyle;
         rect = c.trioStyle == Prefs.STYLE_RECT;
         capsule = c.trioStyle == Prefs.STYLE_CAPSULE;
@@ -450,7 +458,7 @@ public final class TrioAppearance {
         ring = c.trioStyle == Prefs.STYLE_RING;
         slotted = !rect;
         ringZones = c.editableZones();
-        duoMode = ring && c.duoMode;
+        duoMode = !nativeHeader && ring && c.duoMode;
         duoBars = duoMode && c.duoBars;
         duoDots = duoMode ? duoWifiRow(c) : Prefs.PART_NONE;
         if (duoMode) {
@@ -460,18 +468,20 @@ public final class TrioAppearance {
         }
 
         glyph = c.enabled;
-        wifi = duoMode || c.showWifi;
+        wifi = !nativeHeader && (duoMode || c.showWifi);
         mobile = duoMode || c.showMobile;
-        parallelSignal = !duoMode && c.signalMode == Prefs.SIGNAL_PARALLEL;
-        signalOutOfRing = !duoMode && (c.signalMode == Prefs.SIGNAL_OUT_RING || parallelSignal);
-        stackedSignal = c.stackedSignal || parallelSignal;
-        typeOnSignal = c.typeOnSignal;
+        parallelSignal = nativeHeader ? c.shadeSignal == Prefs.SHADE_PARALLEL
+                : !duoMode && c.signalMode == Prefs.SIGNAL_PARALLEL;
+        signalOutOfRing = nativeHeader || (!duoMode && (c.signalMode == Prefs.SIGNAL_OUT_RING || parallelSignal));
+        stackedSignal = nativeHeader || c.stackedSignal || parallelSignal;
+        boolean explicitType = nativeHeader && c.shadeType != Prefs.SHADE_TYPE_AUTO;
+        typeOnSignal = explicitType ? c.shadeType == Prefs.SHADE_TYPE_ABOVE : c.typeOnSignal;
         dualSim = c.dualSim;
         boolean editedTop = duoMode && c.duoTop != null;
         boolean topPair = editedTop && hasRingPart(Prefs.PART_SIM_PAIR) && duoDots != Prefs.PART_SIM_PAIR;
         showSim1 = c.showSim1 || topPair || (editedTop && hasRingPart(Prefs.PART_SIM_1));
         showSim2 = c.showSim2 || topPair || (editedTop && hasRingPart(Prefs.PART_SIM_2));
-        dataSimOnly = c.dataSimOnly;
+        dataSimOnly = nativeHeader ? c.shadeSignal == Prefs.SHADE_DATA : c.dataSimOnly;
         measuredSignal = c.measuredSignal;
         value = c.showValue || (editedTop && hasRingPart(Prefs.PART_VALUE));
         // Visibility is independent of charging state and slot placement.
@@ -481,15 +491,24 @@ public final class TrioAppearance {
         // A custom mark owns the bolt without removing the user's slot priority list.
         boltWanted = !integratedBolt() && (c.showBolt || (editedTop && hasRingPart(Prefs.PART_BOLT)));
         centreValue = c.valueCentred && ring;
-        typeMode = duoMode ? Prefs.MOBILE_TYPE_IN_RING : c.mobileTypeMode;
+        if (nativeHeader) {
+            boolean show = explicitType ? c.shadeType != Prefs.SHADE_TYPE_OFF
+                    : c.mobileTypeMode == Prefs.MOBILE_TYPE_OUT_RING;
+            typeMode = show ? Prefs.MOBILE_TYPE_OUT_RING : Prefs.MOBILE_TYPE_OFF;
+        } else typeMode = duoMode ? Prefs.MOBILE_TYPE_IN_RING : c.mobileTypeMode;
         typeInRing = typeMode == Prefs.MOBILE_TYPE_IN_RING;
         typeOutOfRing = typeMode == Prefs.MOBILE_TYPE_OUT_RING;
-        typeHideOnWifi = !duoMode && c.typeHideOnWifi;
+        typeHideOnWifi = !explicitType && !duoMode && c.typeHideOnWifi;
         chargingShowsValue = !duoMode && c.chargingShowsValue;
         lowShowsValue = ring && !duoMode && c.lowShowsValue;
         fontPath = c.fontPath == null ? "" : c.fontPath;
-        perfPower = c.perfPower;
-        perfTemp = c.perfTemp;
+        readoutTop = independentReadings ? c.shadeReading(true)
+                : c.perfPower ? Prefs.READING_POWER : Prefs.READING_NONE;
+        int second = independentReadings ? c.shadeReading(false)
+                : c.perfTemp ? Prefs.READING_TEMP : Prefs.READING_NONE;
+        readoutBottom = second == readoutTop ? Prefs.READING_NONE : second;
+        perfPower = usesReading(Prefs.READING_POWER);
+        perfTemp = usesReading(Prefs.READING_TEMP);
         perfTempChargingOnly = c.perfTempChargingOnly;
         perfScale = c.perfScale;
         perfMargin = c.perfMargin;
@@ -617,7 +636,7 @@ public final class TrioAppearance {
             if(SNAPSHOTS[i]!=null&&SNAPSHOTS[i].equals(source))return APPEARANCES[i];
         // Snapshot mutable preview inputs too; identity alone would return stale sliders/layouts.
         TrioSettings snapshot=source.copy();
-        TrioAppearance result=new TrioAppearance(snapshot);
+        TrioAppearance result=new TrioAppearance(snapshot, false);
         SNAPSHOTS[nextAppearance]=snapshot;APPEARANCES[nextAppearance]=result;
         nextAppearance=(nextAppearance+1)%SNAPSHOTS.length;
         return result;
@@ -911,7 +930,11 @@ public final class TrioAppearance {
      * view back; with both off it is taken away entirely.
      */
     public boolean perfAnywhere() {
-        return perfPower || perfTemp;
+        return readoutTop != Prefs.READING_NONE || readoutBottom != Prefs.READING_NONE;
+    }
+
+    public boolean usesReading(int kind) {
+        return readoutTop == kind || readoutBottom == kind;
     }
 
     /**

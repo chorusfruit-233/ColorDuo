@@ -126,7 +126,7 @@ class BindingTest {
         ImageView.ScaleType nativeScaleType;
         final Map<View,Integer> nativeVisibility=new IdentityHashMap<>(),visibilityOverrides=new IdentityHashMap<>();
         int nativeDepth,ownedWidth=50,ownedHeight=20,captures,restores;
-        boolean active,moduleWriting,enabled=true,failed;
+        boolean active,nativeHeader,moduleWriting,enabled=true,failed;
         Host() throws Throwable {meter.child=new ImageView();capture();apply();}
         View find(String id){return meter.child;}
         void capture() throws Throwable {
@@ -202,6 +202,15 @@ class BindingTest {
         h.enabled=false;h.apply();check(replacement.drawable==replacementNative,"new child retains its own restoration snapshot");
         ImageView other=new ImageView();Drawable otherNative=new Drawable();other.setImageDrawable(otherNative);
         check(other.drawable==otherNative,"unowned image views are untouched");
+        Host qs=new Host();
+        qs.nativeHeader=true;qs.visibilityOverrides.clear();
+        Drawable current=new Drawable();
+        qs.image.setImageDrawable(current);qs.image.setScaleType(ImageView.ScaleType.CENTER);
+        qs.image.setLayoutParams(new LinearLayout.LayoutParams(37,15));
+        qs.nativeIcon.setVisibility(View.VISIBLE);
+        check(qs.image.drawable==current&&qs.image.scale==ImageView.ScaleType.CENTER,"system owns the QS battery drawable");
+        check(qs.image.params.width==37&&qs.image.params.height==15,"system owns the QS battery dimensions");
+        check(qs.nativeIcon.visibility==View.VISIBLE,"system controls QS percentage visibility");
         ViewGroup mirror=new ViewGroup();
         Canvas canvas=new Canvas();canvas.y=3;Object expectedResult=new Object();
         Object mirrorResult=drawMirror(new XposedInterface.Chain(mirror,a->{

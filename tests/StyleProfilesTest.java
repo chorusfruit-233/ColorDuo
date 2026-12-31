@@ -50,6 +50,9 @@ public final class StyleProfilesTest {
                 .putBoolean(Prefs.KEY_TYPE_ON_SIGNAL, true)
                 .putInt(Prefs.KEY_BOLT_MODE, Prefs.BOLT_INLINE).putInt(Prefs.KEY_BOLT_GAP, 7)
                 .putBoolean(Prefs.KEY_BOLT_ANIMATION, false)
+                .putBoolean(Prefs.KEY_SHADE_NATIVE, true).putBoolean(Prefs.KEY_SHADE_DETAILS, true)
+                .putInt(Prefs.KEY_SHADE_TOP, Prefs.READING_CURRENT).putInt(Prefs.KEY_SHADE_BOTTOM, Prefs.READING_VOLTAGE)
+                .putInt(Prefs.KEY_SHADE_SIGNAL, Prefs.SHADE_PARALLEL).putInt(Prefs.KEY_SHADE_TYPE, Prefs.SHADE_TYPE_ABOVE)
                 .putString(Prefs.styledKey(Prefs.KEY_RING_LAYOUT, first), Prefs.EMPTY_LAYOUT)
                 .putInt(Prefs.KEY_COLOR_CHARGING_ON_DARK, 0xffaaff66).commit();
         TrioSettings edited = TrioSettings.from(prefs, 3f);
@@ -58,6 +61,11 @@ public final class StyleProfilesTest {
         check(edited.boltMode == Prefs.BOLT_INLINE && edited.boltGap == 7 && !edited.boltAnimation
                 && inherited.boltMode == Prefs.BOLT_FOLLOW && inherited.boltGap == 3 && inherited.boltAnimation,
                 "charging bolt settings belong to one profile");
+        TrioAppearance panel = TrioAppearance.of(edited).controlCenter;
+        check(panel.nativeHeader && panel.combinedSignal() && panel.parallelSignal && !panel.ownsWifi()
+                && panel.usesReading(Prefs.READING_CURRENT) && panel.usesReading(Prefs.READING_VOLTAGE)
+                && !inherited.shadeNative && !inherited.shadeDetails,
+                "control center settings belong to one profile");
         before = prefs.commits;
         check(inherited.equals(StyleProfiles.read(prefs, 3f, other)), "inactive tile preserves full inherited state");
         check(before == prefs.commits, "preview cannot publish changes");

@@ -28,14 +28,19 @@ render_snapshot=render_snapshot[render_snapshot.index("final class TrioRenderSta
 harness = r'''
 package io.github.yixing233.hyperduo;
 import java.util.*;
+import java.lang.ref.WeakReference;
 
 public final class ColorOsHostTest {
     static class Drawable { }
     interface ViewParent { }
     static class View implements ViewParent {
         static final int VISIBLE=0, GONE=8;
-        int visibility=VISIBLE;
+        int visibility=VISIBLE;String id="";
         boolean attached=true;
+        int invalidations;
+        int getWindowVisibility(){return visibility;}
+        boolean isShown(){return visibility==VISIBLE;}
+        void invalidate(){invalidations++;}
         View parent;
         ViewGroup.LayoutParams params=new LinearLayout.LayoutParams(18,16);
         final Resources resources=new Resources();
@@ -93,7 +98,7 @@ public final class ColorOsHostTest {
     static class TrioRenderer {
         static boolean drawsClock(State state,TrioAppearance appearance){return state.clock;}
     }
-    static class Config { boolean enabled=true; int glyphScale=100; }
+    static class Config { boolean enabled=true,shadeDetails=true; int glyphScale=100; }
     static class TrioConfig {
         static Config config=new Config();
         static TrioAppearance appearance=new TrioAppearance();
@@ -102,6 +107,8 @@ public final class ColorOsHostTest {
         static TrioAppearance appearance(){return appearance;}
     }
     static class TrioAppearance {
+        TrioAppearance controlCenter=this;
+        boolean nativeHeader;
         boolean capsule,ring=true,hideBolt;
         int splitMode;
         int signalIconScale=100;
@@ -141,18 +148,25 @@ public final class ColorOsHostTest {
     }
     static class ColorOsReadings extends View {
         ColorOsReadings(Object context,State state){}
-        void update(TrioAppearance appearance){}
+        TrioAppearance last;
+        void update(TrioAppearance appearance){last=appearance;setVisibility(VISIBLE);}
     }
     static final Map<Integer,Object> MOBILES=new HashMap<>();
     static Object wifiFlow=new Object();
     static final ColorOsLayout.Tree<View> VIEW_TREE=new ColorOsLayout.Tree<>() {
         public View parent(View view){return view.parent;}
-        public String id(View view){return "";}
+        public String id(View view){return view.id;}
         public int childCount(View view){return view instanceof ViewGroup?((ViewGroup)view).children.size():0;}
         public View childAt(View view,int index){return ((ViewGroup)view).children.get(index);}
         public boolean isIconContainer(View view){return false;}
     };
     static String resourceName(View view){return "fixture";}
+    static class BatteryPresence {static int refreshes;static void refreshNow(){refreshes++;}}
+    static int hostEvents;
+    static void invalidateHosts(){hostEvents++;}
+    static final Map<View,WeakReference<Host>> HOSTS=new HashMap<>();
+@EXPANSION@
+    static class MAIN {static void post(Runnable r){r.run();}}
     static void start(Object context){}
     static class Host {
         final ViewGroup meter=new LinearLayout();
@@ -172,7 +186,9 @@ public final class ColorOsHostTest {
         TrioRenderState lastPaint;
         final ColorOsSizing sizing=new ColorOsSizing();
         String lastSizeNote;
-        boolean active,failed,logged,moduleWriting;
+        boolean active,nativeHeader,failed,logged,moduleWriting;
+        View controlHeader;
+        float expansion=Float.NaN;
         final boolean main;
         Host(boolean main,boolean constraintParent){
             this.main=main;
@@ -250,6 +266,49 @@ public final class ColorOsHostTest {
         controls.meter.attached=true;
         controls.applyInternal();
         check(controls.active,"reattached control panel reclaims its own glyph");
+        // Both panels inflate quick_status_bar_expanded_header, with different ancestors.
+        for (Host h : List.of(controls, notification)) {
+            View row=h.meter.parent;
+            row.id="quick_qs_status_icons";row.parent=new View();row.parent.id="header";
+            row.parent.parent=new View();
+            row.parent.parent.id=h==controls?"quick_settings_container":"simple_qs_footer";
+        }
+        TrioAppearance panel=new TrioAppearance();
+        TrioConfig.appearance.controlCenter=panel;
+        keyguard.state.level=62;
+        for(Host h:List.of(main,keyguard,notification,controls)){
+            h.applyInternal();
+            check(h.extra.last==(h==controls ? panel : TrioConfig.appearance), "readings remain local to the panel");
+            check(h.image.drawable==h.glyph,"custom readings do not change the battery");
+        }
+        View header=controls.controlHeader;
+        HOSTS.put(controls.meter,new WeakReference<>(controls));
+        HOSTS.put(notification.meter,new WeakReference<>(notification));
+        check(controlCenterVisible(), "a shown QS header works without a progress event");
+        expansionChanged(header,0);
+        int baseline=BatteryPresence.refreshes;
+        expansionChanged(notification.meter.parent.parent,.55f);
+        expansionChanged(header,Float.NaN);
+        check(!controlCenterVisible() && controls.expansion==0,"ignore wrong instance and invalid progress");
+        expansionChanged(header,.2f);expansionChanged(header,.7f);expansionChanged(header,.4f);
+        check(controlCenterVisible() && BatteryPresence.refreshes==baseline+1,"only opening triggers a sample");
+        expansionChanged(header,0);
+        check(!controlCenterVisible() && BatteryPresence.refreshes==baseline+2,"closing stops demand");
+        panel.nativeHeader=true;
+        for(Host h:List.of(main,keyguard,notification,controls))h.applyInternal();
+        check(controls.nativeHeader&&controls.image.drawable==controls.nativeDrawable,"header returns actual native battery");
+        check(controls.image.params.width==18&&controls.sizing.released&&controls.extra.visibility==View.VISIBLE,
+                "native battery releases size ownership and retains readings");
+        check(notification.image.drawable==notification.glyph&&main.image.drawable==main.glyph
+                &&keyguard.image.drawable==keyguard.glyph,"other surfaces keep their glyph");
+        expansionChanged(header,.4f);expansionChanged(header,.4f);expansionChanged(header,.35f);
+        check(hostEvents==1 && controls.meter.invalidations==2, "hold and reverse without redundant IPC");
+        expansionChanged(header,-.25f);
+        check(!controlCenterVisible() && hostEvents==2, "overscroll clamps to closed");
+        controls.meter.parent.parent.parent.id="simple_qs_footer";controls.applyInternal();
+        check(!controls.nativeHeader&&controls.image.drawable==controls.glyph,"reparenting releases header ownership");
+        controls.meter.parent.parent.parent.id="quick_settings_container";controls.applyInternal();
+        check(controls.nativeHeader&&controls.image.drawable==controls.nativeDrawable,"re-entering the QS panel");
         TrioConfig.config.enabled=false;
         for(Host host:List.of(main,keyguard,notification,controls)){
             host.applyInternal();
@@ -262,6 +321,7 @@ public final class ColorOsHostTest {
 }
 '''.replace("@METHODS@", methods)
 harness=harness.replace("@RENDER_SNAPSHOT@",render_snapshot)
+harness=harness.replace("@EXPANSION@",hooks[hooks.index("    static boolean controlCenterVisible()"):hooks.index("    private static void beforeShadeDraw")])
 with tempfile.TemporaryDirectory(prefix="colorduo-hosts-") as directory:
     fixture=Path(directory)/"ColorOsHostTest.java"
     fixture.write_text(harness)

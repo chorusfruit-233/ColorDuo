@@ -2249,7 +2249,7 @@ public final class TrioRenderer {
         return fg;
     }
 
-    private static int pausedColor(TrioAppearance a, int fg) {
+    static int pausedColor(TrioAppearance a, int fg) {
         if (!a.roleColors) return DuoPolicy.pausedColor(fg);
         int color = isDarkBackground(fg) ? a.chargingPausedOnDark : a.chargingPausedOnLight;
         return (fg & 0xff000000) | (color & 0x00ffffff);

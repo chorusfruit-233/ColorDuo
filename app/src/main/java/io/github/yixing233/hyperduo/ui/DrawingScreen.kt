@@ -613,7 +613,9 @@ private fun DrawingEditorCard(
             preview = {
                 Column {
                     DrawingSettingsPreview(current, settings, scene, dark)
-                    SceneSelector(scene, { scene = it }, Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 16.dp))
+                    if (current != TrioSettingsPart.Shade) {
+                        SceneSelector(scene, { scene = it }, Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 16.dp))
+                    }
                 }
             },
             onDismiss = { sheetVisible = false },
@@ -724,7 +726,7 @@ internal fun partsForPage(settings: TrioSettings): List<TrioSettingsPart> {
     val slotted = style == Prefs.STYLE_RING || style == Prefs.STYLE_CAPSULE
     return listOf(TrioSettingsPart.Appearance, TrioSettingsPart.Battery, TrioSettingsPart.Wifi,
         TrioSettingsPart.Mobile, TrioSettingsPart.Value, TrioSettingsPart.Bolt,
-        TrioSettingsPart.Readouts) +
+        TrioSettingsPart.Readouts, TrioSettingsPart.Shade) +
         if (slotted) listOf(TrioSettingsPart.Clock, TrioSettingsPart.Memory) else emptyList()
 }
 
@@ -864,9 +866,10 @@ private fun DrawingSettingsPreview(
 ) {
     val a = TrioAppearance.of(settings)
     val shape = RoundedCornerShape(12.dp)
-    if (part == TrioSettingsPart.Readouts) {
-        DrawingReadoutSample(settings, dark, Modifier.fillMaxWidth().height(92.dp))
-        Text(stringResource(R.string.drawing_readout_sample_summary),
+    if (part == TrioSettingsPart.Readouts || part == TrioSettingsPart.Shade) {
+        val shade = part == TrioSettingsPart.Shade
+        DrawingReadoutSample(settings, dark, Modifier.fillMaxWidth().height(92.dp), shade)
+        Text(stringResource(if (shade) R.string.shade_preview else R.string.drawing_readout_sample_summary),
             style = MiuixTheme.textStyles.footnote2,
             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             modifier = Modifier.padding(vertical = 4.dp))
@@ -902,16 +905,23 @@ private fun DrawingSettingsPreview(
  * <p>The weight is the reading's own, because that one is worth previewing: it is the only
  * property that changes the shape of the text rather than just its size.
  */
+internal fun sampleReadings(a: TrioAppearance): List<String> =
+    listOf(a.readoutTop, a.readoutBottom).mapNotNull {
+        when (it) {
+            Prefs.READING_POWER -> "9.6W"
+            Prefs.READING_TEMP -> "32°C"
+            Prefs.READING_CURRENT -> "1.20A"
+            Prefs.READING_VOLTAGE -> "8.00V"
+            else -> null
+        }
+    }
+
 @Composable
-private fun DrawingReadoutSample(settings: TrioSettings, dark: Boolean, modifier: Modifier) {
-    val a = TrioAppearance.of(settings)
-    // With neither switch on there is nothing to report, but the cell still has to show
-    // the type it sizes: one line, because the single-reading size is what the
-    // "overall reading size" row acts on when only one reading exists.
-    val readings = listOfNotNull(
-        if (settings.perfPower) "9.6W" else null,
-        if (settings.perfTemp) "32°C" else null,
-    ).ifEmpty { listOf("32°C") }
+private fun DrawingReadoutSample(settings: TrioSettings, dark: Boolean, modifier: Modifier, shade: Boolean = false) {
+    val base = TrioAppearance.of(settings)
+    val a = if (shade) base.controlCenter else base
+    val sample = sampleReadings(a)
+    val readings = if (sample.isNotEmpty()) sample else listOf(if (shade) "—" else "32°C")
     val textMeasurer = rememberTextMeasurer()
     val density = LocalDensity.current
     BoxWithConstraints(modifier.clip(RoundedCornerShape(12.dp))
