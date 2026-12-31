@@ -394,6 +394,29 @@ class LayoutControlsTest {
             R.string.bolt_outside, R.string.bolt_contour, R.string.bolt_inline, R.string.bolt_color), boltPositionOptions(capsule))
     }
 
+    @Test fun implicitAndExplicitNativeBoltExposeTheSameControls() {
+        val part = TrioSettingsPart.Bolt
+        for (style in listOf(Prefs.STYLE_RING, Prefs.STYLE_CAPSULE)) {
+            val s = settings(style).apply { showBolt = true; roleColors = true }
+            for (mode in listOf(Prefs.BOLT_FOLLOW, Prefs.BOLT_NATIVE, Prefs.BOLT_HIDDEN)) {
+                s.boltMode = mode
+                val a = TrioAppearance.of(s)
+                assertFalse(a.drawsBolt())
+                assertTrue(slidersForEditor(part, a).isEmpty())
+                assertTrue(roleColorsForEditor(part, a).isEmpty())
+            }
+            s.boltMode = Prefs.BOLT_NATIVE
+            s.shadeNative = true
+            assertEquals(roleColorsForEditor(part), roleColorsForEditor(part, TrioAppearance.of(s)))
+            s.shadeSystemColors = true
+            assertTrue(roleColorsForEditor(part, TrioAppearance.of(s)).isEmpty())
+            s.roleColors = false
+            s.boltMode = Prefs.BOLT_COLOR
+            assertEquals(listOf(RoleColor.Charging, RoleColor.QuickCharging, RoleColor.FlashCharging,
+                RoleColor.SuperCharging), roleColorsForEditor(part, TrioAppearance.of(s)))
+        }
+    }
+
     @Test fun integratedBoltChoicesExposeOnlyApplicableControls() {
         val choices = mapOf(Prefs.BOLT_OUTSIDE to R.string.bolt_outside,
             Prefs.BOLT_CONTOUR to R.string.bolt_contour, Prefs.BOLT_INLINE to R.string.bolt_inline)
@@ -476,7 +499,8 @@ class LayoutControlsTest {
             contentControlsFor(TrioSettingsPart.Mobile,placed),a))
     }
     @Test fun componentOffsetsAndExistingProtocolOffsetsAreAdvancedOnly() {
-        val a = TrioAppearance.of(settings())
+        // Only a placed custom bolt owns its position. The empty layout uses the system one.
+        val a = TrioAppearance.of(TrioZones.withPiece(settings(), TrioZones.Zone.TOP.ordinal, TrioZones.Part.BOLT))
         val titles = listOf(R.string.wifi_dx_title,R.string.wifi_dy_title,R.string.mobile_dx_title,R.string.mobile_dy_title,R.string.sim1_dx_title,R.string.sim1_dy_title,
             R.string.sim2_dx_title,R.string.sim2_dy_title,R.string.value_dx_title,R.string.value_dy_title,R.string.bolt_dx_title,R.string.bolt_dy_title,R.string.type_dx_title,R.string.type_dy_title,
             R.string.clock_dx_title,R.string.clock_dy_title,R.string.battery_dx_title,R.string.battery_dy_title,R.string.perf_dx_title,R.string.perf_dy_title,

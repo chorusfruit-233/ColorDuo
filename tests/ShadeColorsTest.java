@@ -131,6 +131,30 @@ public final class ShadeColorsTest {
         settings.roleColors = settings.shadeSystemColors = false;
         colors.update(TrioAppearance.of(settings).controlCenter, state, image, legacy, external);
         check(oldFill.filter == null && external.image.filter == newer, "global palette off");
+        // Color-only is the user's sole charging cue, even with the other state colors off.
+        settings.boltMode = Prefs.BOLT_COLOR;
+        state.chargingPaused = state.powerSave = false;
+        state.charging = true;
+        for (int style : new int[] {Prefs.STYLE_RING, Prefs.STYLE_CAPSULE}) {
+            settings.trioStyle = style;
+            settings.shadeSystemColors = false;
+            TrioAppearance colorOnly = TrioAppearance.of(settings);
+            for (ChargeSpeed speed : ChargeSpeed.values()) {
+                state.chargingSpeed = speed;
+                colors.update(colorOnly.controlCenter, state, image, legacy, external);
+                check(oldFill.filter != null && oldFill.color() == TrioRenderer.statusColor(colorOnly, state, state.foreground()),
+                        "color-only charge tier must survive the native QS handoff");
+                check(external.image.filter == newer, "color-only must leave the system bolt untouched");
+            }
+            settings.shadeSystemColors = true;
+            colors.update(TrioAppearance.of(settings).controlCenter, state, image, legacy, external);
+            check(oldFill.filter == null, "explicit system colors win over color-only");
+            colors.update(colorOnly.controlCenter, state, image, legacy, external);
+            state.charging = false;
+            colors.update(colorOnly.controlCenter, state, image, legacy, external);
+            check(oldFill.filter == null && external.image.filter == newer, "unplug restores system colors");
+            state.charging = true;
+        }
         System.out.println("Native QS color overrides and restoration passed");
     }
 }

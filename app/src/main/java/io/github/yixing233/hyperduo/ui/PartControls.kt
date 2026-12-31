@@ -694,10 +694,7 @@ private fun buildGeometrySliders(): List<SliderSpec> {
             write = { r, v -> r.setBoltScale(v) },
             titleRes = { R.string.bolt_scale_title },
             summaryRes = { R.string.bolt_scale_summary },
-            // Gated on the bolt being PLACED, not on drawsBolt(): that predicate folds in
-            // whether charging is happening right now, so gating on it would grey the row out
-            // every time the charger was unplugged - which is exactly when nobody is looking
-            // at it. There is no switch of its own any more, so the hint names the layout.
+            // Placement is independent of the current charging state.
             enabled = { it.glyph && it.hasBolt() },
             hints = { a ->
                 listOf(a.glyph to R.string.master_title, a.hasBolt() to R.string.bolt_scale_placed_hint)
@@ -990,7 +987,7 @@ internal fun capsuleContainerSliders(): List<SliderSpec> =
     geometrySliders().filter { it.scope == SliderScope.CapsuleStructure }
 
 internal fun visibleParameter(spec: SliderSpec,a: TrioAppearance): Boolean {
-    if (spec.part == TrioZones.Part.BOLT && a.boltMode != Prefs.BOLT_FOLLOW && !a.integratedBolt()) return false
+    if (spec.part == TrioZones.Part.BOLT && !a.drawsBolt()) return false
     if (spec.part == TrioZones.Part.BOLT) return when (spec.titleRes(a)) {
         R.string.bolt_dx_title, R.string.bolt_dy_title -> !a.integratedBolt()
         R.string.bolt_gap -> a.integratedBolt() || a.inlineBolt
@@ -1082,7 +1079,17 @@ internal fun roleColorsForPart(part: TrioZones.Part): List<RoleColor> = when (pa
     else -> emptyList()
 }
 
-internal fun roleColorsForEditor(part: TrioSettingsPart): List<RoleColor> = when (part) {
+private val chargingTiers = listOf(RoleColor.Charging, RoleColor.QuickCharging,
+    RoleColor.FlashCharging, RoleColor.SuperCharging)
+
+internal fun roleColorsForEditor(part: TrioSettingsPart, a: TrioAppearance? = null): List<RoleColor> = when (part) {
+    TrioSettingsPart.Bolt -> when {
+        a == null -> roleColorsForPart(TrioZones.Part.BOLT)
+        a.boltMode == Prefs.BOLT_COLOR -> chargingTiers
+        a.drawsBolt() || (a.controlCenter.nativeHeader && !a.controlCenter.shadeSystemColors && a.roleColors) ->
+            roleColorsForPart(TrioZones.Part.BOLT)
+        else -> emptyList()
+    }
     TrioSettingsPart.Appearance -> emptyList()
     TrioSettingsPart.Battery -> listOf(RoleColor.Low, RoleColor.Charging, RoleColor.QuickCharging,
         RoleColor.FlashCharging, RoleColor.SuperCharging, RoleColor.Critical,
@@ -1196,15 +1203,9 @@ internal fun PartSettingsContent(
         if (part == TrioSettingsPart.Wifi) slidersForEditor(TrioSettingsPart.Type, a) else emptyList()
     val controls = contentControlsFor(part, settings) +
         if (part == TrioSettingsPart.Wifi) contentControlsFor(TrioSettingsPart.Type, settings) else emptyList()
-    val tiers = listOf(RoleColor.Charging, RoleColor.QuickCharging, RoleColor.FlashCharging, RoleColor.SuperCharging)
-    val colors = when {
-        part != TrioSettingsPart.Bolt -> roleColorsForEditor(part)
-        a.boltMode == Prefs.BOLT_COLOR -> tiers
-        a.boltMode == Prefs.BOLT_NATIVE || a.boltMode == Prefs.BOLT_HIDDEN -> emptyList()
-        else -> roleColorsForEditor(part)
-    }
+    val colors = roleColorsForEditor(part, a)
     fun colorEnabled(role: RoleColor) = a.glyph && (a.roleColors ||
-        (a.boltMode == Prefs.BOLT_COLOR && role in tiers))
+        (a.boltMode == Prefs.BOLT_COLOR && role in chargingTiers))
     if (part == TrioSettingsPart.Appearance) {
         ArrowPreference(title = stringResource(R.string.color_reset_all), onClick = onResetColors)
     }

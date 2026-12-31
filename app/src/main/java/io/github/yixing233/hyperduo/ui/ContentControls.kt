@@ -373,15 +373,16 @@ private fun BoltPositionControl(
     update: ((SettingsRepository) -> Unit) -> Unit,
 ) {
     val options = boltPositionOptions(settings)
+    val selected = boltChoice(settings, options)
     ContentChoice(
-        selected = boltChoice(settings, options),
+        selected = selected,
         title = R.string.ring_position_bolt,
-        summaryRes = when (settings.boltMode) {
-            Prefs.BOLT_COLOR -> R.string.bolt_color_hint
-            Prefs.BOLT_NATIVE -> R.string.bolt_native_hint
-            Prefs.BOLT_OUTSIDE -> R.string.bolt_outside_hint
-            Prefs.BOLT_CONTOUR -> R.string.bolt_contour_hint
-            Prefs.BOLT_INLINE -> R.string.bolt_inline_hint
+        summaryRes = when (options[selected]) {
+            R.string.bolt_color -> R.string.bolt_color_hint
+            R.string.bolt_native -> R.string.bolt_native_hint
+            R.string.bolt_outside -> R.string.bolt_outside_hint
+            R.string.bolt_contour -> R.string.bolt_contour_hint
+            R.string.bolt_inline -> R.string.bolt_inline_hint
             else -> R.string.show_bolt_summary
         },
         options = options,

@@ -19,7 +19,10 @@ final class ColorOsShadeColors {
     private final Tint outsideBolt = new Tint();
 
     void update(TrioAppearance a, TrioState state, ImageView image, View progress, View charge) {
-        if (!a.nativeHeader || a.shadeSystemColors || !a.roleColors || state.level < 0
+        // In color-only mode the fill itself is the charging indicator. Keep it even
+        // when the rest of the state palette is off, unless the user chose system colors.
+        boolean colorOnly = a.boltMode == Prefs.BOLT_COLOR && state.charging && !state.chargingPaused;
+        if (!a.nativeHeader || a.shadeSystemColors || (!a.roleColors && !colorOnly) || state.level < 0
                 || !(state.charging || state.chargingPaused || state.powerSave || state.low
                 || state.level <= a.lowThreshold || state.level < TrioGeometry.CRITICAL_LEVEL)) {
             clear();
@@ -28,7 +31,7 @@ final class ColorOsShadeColors {
         int fg = state.foreground();
         int color = TrioRenderer.statusColor(a, state, fg);
         int bolt = TrioRenderer.boltColor(a, state.chargingSpeed, fg, state.chargingPaused);
-        boolean tintBolt = state.chargingPaused ? a.pausedGrayAll : state.charging;
+        boolean tintBolt = a.roleColors && (state.chargingPaused ? a.pausedGrayAll : state.charging);
 
         // ColorOS 15–17 draw the text, frame and background separately. Keep those layers
         // intact. The bar's getProgressDrawable() creates a new drawable on level changes.
