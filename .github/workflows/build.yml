@@ -37,8 +37,12 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/android
-      - name: Build
-        run: ./gradlew --no-daemon :app:test${{ matrix.variant }}DebugUnitTest :app:assemble${{ matrix.variant }}Debug
+      - name: Lint, test and build
+        run: >-
+          ./gradlew --no-daemon
+          :app:lint${{ matrix.variant }}Debug
+          :app:test${{ matrix.variant }}DebugUnitTest
+          :app:assemble${{ matrix.variant }}Debug
       - name: Verify and package
         id: package
         run: python3 scripts/ci/artifacts.py package --variant debug --flavor "${{ matrix.flavor }}"

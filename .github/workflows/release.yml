@@ -42,8 +42,11 @@ jobs:
           python3 scripts/ci/artifacts.py plan
           --version "$VERSION_NAME" --version-code "$VERSION_CODE"
       - uses: ./.github/actions/android
-      - name: Signal subscriptions and layout controls
-        run: ./gradlew --no-daemon :app:testModernDebugUnitTest :app:testLegacyDebugUnitTest
+      - name: Lint both release variants and run unit tests
+        run: >-
+          ./gradlew --no-daemon
+          :app:lintModernRelease :app:lintLegacyRelease
+          :app:testModernDebugUnitTest :app:testLegacyDebugUnitTest
       - name: Restore signing key
         env:
           KEYSTORE_BASE64: ${{ secrets.COLORDUO_KEYSTORE_BASE64 }}
