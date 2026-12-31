@@ -235,6 +235,14 @@ public final class ChargeBoltTest {
         check(render(s, true, ChargeSpeed.NORMAL).marks == 0, "fallback is opt-in");
         s.inlineBolt = true;
         check(render(s, false, ChargeSpeed.NORMAL).marks == 0, "inline follows charging state");
+        s.ringZones = Prefs.decodeLayout("|3|7|");
+        TrioAppearance removed = TrioAppearance.of(s);
+        check(!removed.inlineBoltAvailable() && !removed.hidesNativeBolt()
+                && render(s, true, ChargeSpeed.NORMAL).marks == 0,
+                "removing the bolt slot must release the native mark even after enabling inline");
+        s.ringZones = Prefs.decodeLayout("5,4|3|7|");
+        check(TrioAppearance.of(s).inlineBoltAvailable() && render(s, true, ChargeSpeed.NORMAL).marks == 1,
+                "restoring the slot restores the inline preference");
     }
 
     public static void main(String[] args) {

@@ -401,7 +401,7 @@ private fun BoltPositionControl(
         }
     }
     val a = TrioAppearance.of(settings)
-    if (a.ring && !a.duoMode && a.boltWanted && a.hasRingPart(Prefs.PART_BOLT)) {
+    if (a.inlineBoltAvailable()) {
         ContentToggle(a.inlineBolt, R.string.inline_bolt_title, R.string.inline_bolt_summary,
             listOf(settings.enabled to R.string.master_title)) { value -> update { it.setInlineBolt(value) } }
     }

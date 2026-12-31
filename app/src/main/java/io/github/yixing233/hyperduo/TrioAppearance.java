@@ -495,7 +495,7 @@ public final class TrioAppearance {
         boltAnimation = c.boltAnimation;
         // A custom mark owns the bolt without removing the user's slot priority list.
         boltWanted = boltMode == Prefs.BOLT_FOLLOW && (c.showBolt || (editedTop && hasRingPart(Prefs.PART_BOLT)));
-        inlineBolt = ring && boltWanted && c.inlineBolt;
+        inlineBolt = c.inlineBolt && inlineBoltAvailable();
         centreValue = c.valueCentred && ring;
         if (nativeHeader) {
             boolean show = explicitType ? c.shadeType != Prefs.SHADE_TYPE_OFF
@@ -652,6 +652,11 @@ public final class TrioAppearance {
 
     static synchronized void clearCaches() {
         java.util.Arrays.fill(SNAPSHOTS,null);java.util.Arrays.fill(APPEARANCES,null);nextAppearance=0;
+    }
+
+    /** The fallback belongs to a placed bolt. Removing its slot gives ownership back to ColorOS. */
+    public boolean inlineBoltAvailable() {
+        return ring && !duoMode && boltWanted && hasRingPart(Prefs.PART_BOLT);
     }
 
     /** Whether a layout position owns the charging bolt, even while unplugged. */
