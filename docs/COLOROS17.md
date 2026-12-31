@@ -37,9 +37,9 @@ alpha5 接管 `StatBatteryMeterView` 的各个实例，包括主状态栏、锁�
 
 ## 充电档位与状态颜色
 
-[#27](https://github.com/chorusfruit-233/ColorDuo/issues/27) 反馈一加 Ace 2 Pro 原生电池显示紫色而模块显示蓝色。三个参考 APK 的 `LocationBasedBatteryViewModel.access$updateChargeColor` 都将结果写入 `chargeIconColor`。模块按设备当前资源识别 `battery_progress_bar_color_pps`（紫）、`battery_progress_bar_color_svooc1`（蓝）和 `battery_progress_bar_color_vooc`（绿）。这些资源名不代表实际协商的协议。
+ColorOS 15–17 的 SystemUI 都会通过 `OplusBatteryController.fireAdditionalBatteryStateChanged` 更新充电状态。模块调用锁屏使用的 `ChargeUtils.getChargeInfo`，将返回的提示模板与当前系统语言的字符串资源匹配。连接充电器后再启动模块，也能从控制器读取当前状态。无需点亮锁屏或打开电池设置页。
 
-原生样式跳过更新或主题颜色无法区分时，参考 `ChargeStateModel`。三版参考固件均在允许特殊配色时，对 SuperVOOC 按 `getChargerWattageOrigin()` 传入的档位值依次判断 ≥100 W（紫）和 ≥33 W（蓝），无线 VOOC 另有蓝色分支。本机可识别的实际配色优先于这些回退规则。调试日志中 `source=system_color` 表示使用了系统配色，`system_model` 表示使用了充电模型。
+日志中的 `source=system_indication` 表示读到了系统提示。资源缺失或多档共用同一译文时，优先读取 `OplusAddBatteryStatus`（`system_status`），再使用 `ChargeStateModel` 的状态标记（`system_model`）。无法获得档位时使用普通充电配色。功率、充电协议和原生图标颜色均不参与判档。旁路供电仍按充电暂停处理。
 
 ## 0.4.3：控制中心收起交接
 

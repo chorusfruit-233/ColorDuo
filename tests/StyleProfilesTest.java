@@ -88,7 +88,7 @@ public final class StyleProfilesTest {
                 .putInt("inactive." + Prefs.KEY_TRIO_STYLE, other)
                 .putInt("inactive." + Prefs.KEY_GLYPH_SCALE, 135).commit();
         check(StyleProfiles.initialize(p, 3f), "0.4.11 upgrade");
-        p.edit().putBoolean(Prefs.KEY_PROTOCOL_FIRST, true)
+        p.edit().putBoolean("protocol_first", true)
                 .putBoolean(Prefs.KEY_MEASURED_SIGNAL, true)
                 .putBoolean(Prefs.KEY_DATA_RADIO_TYPE, true)
                 .putBoolean(Prefs.KEY_DUO_MODE, true)
@@ -98,7 +98,8 @@ public final class StyleProfilesTest {
                 .putInt(Prefs.KEY_COLOR_CHARGING_PAUSED_ON_DARK, 0xff222233).commit();
         TrioSettings edited = TrioSettings.from(p, 3f);
         TrioSettings inactive = StyleProfiles.read(p, 3f, other);
-        check(inactive.glyphScale == 135 && !inactive.protocolFirst && !inactive.measuredSignal
+        check(!edited.toBundle().keySet().contains("protocol_first"), "discard obsolete charging mode on upgrade");
+        check(inactive.glyphScale == 135 && !inactive.measuredSignal
                 && !inactive.dataRadioType && !inactive.duoMode && inactive.duoBars
                 && inactive.encodedDuoTop().isEmpty()
                 && inactive.chargingPausedOnLight == Prefs.DEF_COLOR_CHARGING_PAUSED_ON_LIGHT
@@ -149,7 +150,9 @@ public final class StyleProfilesTest {
         ring.trioStyle = Prefs.STYLE_RING;
         cap.trioStyle = Prefs.STYLE_CAPSULE;
         ring.glyphScale = 110;
-        ring.duoMode = ring.protocolFirst = ring.measuredSignal = true;
+        ring.duoMode = ring.measuredSignal = true;
+        ring.superChargingOnLight = 0xff1188ee;
+        ring.boltSuperChargingOnLight = 0xff88ee11;
         ring = TrioZones.withPiece(ring, 0, TrioZones.Part.MEMORY);
         cap.glyphScale = 130;
         cap.dataRadioType = true;
@@ -162,13 +165,17 @@ public final class StyleProfilesTest {
         check(active.trioStyle == Prefs.STYLE_CAPSULE && active.glyphScale == 130
                 && active.ringZones[0][0] == Prefs.PART_VALUE && active.debugLog
                 && active.fontPath.equals("/local/cap.ttf"), "restore selected style and retain local settings");
-        check(active.dataRadioType && !active.protocolFirst && !active.measuredSignal,
+        check(active.dataRadioType && !active.measuredSignal
+                && active.superChargingOnLight == cap.superChargingOnLight
+                && active.boltSuperChargingOnLight == cap.boltSuperChargingOnLight,
                 "active capsule retains its independent sources");
         check(StyleProfiles.select(prefs, 3f, Prefs.STYLE_RING), "switch after restore");
         active = TrioSettings.from(prefs, 3f);
         check(active.glyphScale == 110 && active.fontPath.equals("/local/ring.ttf")
                 && active.debugLog, "restore archived style");
-        check(active.duoMode && active.protocolFirst && active.measuredSignal && !active.dataRadioType
+        check(active.duoMode && active.measuredSignal && !active.dataRadioType
+                && active.superChargingOnLight == ring.superChargingOnLight
+                && active.boltSuperChargingOnLight == ring.boltSuperChargingOnLight
                 && TrioAppearance.of(active).ringZones[0][0] == Prefs.PART_MEMORY,
                 "Duo top and palette survive archiving and switching");
     }

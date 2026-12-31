@@ -733,7 +733,6 @@ public final class Prefs {
     public static final String KEY_DATA_SIM_ONLY = "data_sim_only";
     public static final String KEY_MEASURED_SIGNAL = "measured_signal";
     public static final String KEY_DATA_RADIO_TYPE = "data_radio_type";
-    public static final String KEY_PROTOCOL_FIRST = "protocol_first";
     public static final String KEY_DUO_MODE = "duo_mode";
     public static final String KEY_DUO_BARS = "duo_bars";
     public static final String KEY_DUO_TOP = "duo_top";
@@ -1466,7 +1465,6 @@ public final class Prefs {
     public static final boolean DEF_DATA_SIM_ONLY = false;
     public static final boolean DEF_MEASURED_SIGNAL = false;
     public static final boolean DEF_DATA_RADIO_TYPE = false;
-    public static final boolean DEF_PROTOCOL_FIRST = false;
     public static final boolean DEF_DUO_MODE = false;
     public static final boolean DEF_DUO_BARS = true;
 

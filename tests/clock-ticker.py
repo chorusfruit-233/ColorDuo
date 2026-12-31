@@ -46,7 +46,7 @@ with tempfile.TemporaryDirectory(prefix="colorduo-clock-") as directory:
         files.append(path)
     files += [SOURCE / (name + ".java") for name in (
         "Prefs", "TrioSettings", "TrioAppearance", "TrioGeometry", "TrioZones", "TrioSizing",
-        "TrioRenderer", "ChargeFlowRenderer", "DuoPolicy", "ChargeSpeed", "ColorOsChargeSpeed", "ClockTicker", "PowerSampling")]
+        "TrioRenderer", "ChargeFlowRenderer", "DuoPolicy", "ChargeSpeed", "ClockTicker", "PowerSampling")]
     files.append(ROOT / "tests/ClockTickerTest.java")
     subprocess.run(["javac", "-encoding", "UTF-8", "-d", directory, *map(str, files)], check=True)
     for scene in scenes:

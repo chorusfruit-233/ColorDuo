@@ -33,11 +33,15 @@ internal data class ConfigBackup(
             else ImportedProfiles(second, first)
     }
 
-    // Version 1 was exported by 0.4.12-test1/2. Expand only that exact schema,
-    // then run the same field, type and range checks as a new backup.
+    // Test1/2 (v1) and test3 (v2) both saved a per-style protocol switch.
+    // Discard only that boolean, then validate all other keys, including the palettes.
     internal fun upgraded(profile: Map<String, JsonPrimitive>): Map<String, JsonPrimitive> {
         if (version == VERSION) return profile
-        require(version == 1)
+        require(version == 1 || version == 2)
+        val oldSwitch = profile["protocol_first"]
+        require(oldSwitch == JsonPrimitive(true) || oldSwitch == JsonPrimitive(false))
+        val migrated = profile - "protocol_first"
+        if (version == 2) return migrated
         val added = mapOf(
             Prefs.KEY_VALUE_END_SIZE to requireNotNull(profile[Prefs.KEY_VALUE_SIZE]),
             Prefs.KEY_LOW_SHOWS_VALUE to JsonPrimitive(Prefs.DEF_LOW_SHOWS_VALUE),
@@ -45,12 +49,12 @@ internal data class ConfigBackup(
             Prefs.KEY_PERF_MARGIN to JsonPrimitive(Prefs.DEF_PERF_MARGIN),
         )
         require(added.keys.none { it in profile })
-        return profile + added
+        return migrated + added
     }
 
     companion object {
         private const val FORMAT = "ColorDuo"
-        private const val VERSION = 2
+        private const val VERSION = 3
         private const val LIMIT = 128 * 1024
 
         fun capture(active: Int, ring: TrioSettings, capsule: TrioSettings) =

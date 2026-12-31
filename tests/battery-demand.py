@@ -201,7 +201,7 @@ with tempfile.TemporaryDirectory(prefix='colorduo-battery-demand-') as directory
  files=[p for p in (ROOT/'tests/shims').rglob('*.java') if str(p.relative_to(ROOT/'tests/shims')) not in fixtures]
  for name,content in fixtures.items():
   p=Path(directory)/name;p.parent.mkdir(parents=True,exist_ok=True);p.write_text(content,encoding='utf-8');files.append(p)
- files += [SOURCE/(n+'.java') for n in ['Prefs','TrioSettings','TrioAppearance','TrioGeometry','TrioZones','TrioSizing','TrioRenderer','ChargeFlowRenderer','DuoPolicy','ChargeSpeed','ColorOsChargeSpeed','BatteryPresence','PowerSampling']]
+ files += [SOURCE/(n+'.java') for n in ['Prefs','TrioSettings','TrioAppearance','TrioGeometry','TrioZones','TrioSizing','TrioRenderer','ChargeFlowRenderer','DuoPolicy','ChargeSpeed','BatteryPresence','PowerSampling']]
  p=Path(directory)/'BatteryDemandTest.java';p.write_text(harness,encoding='utf-8');files.append(p)
  subprocess.run(['javac','-encoding','UTF-8','-d',directory,*map(str,files)],check=True)
  subprocess.run(['java','-Djava.awt.headless=true','-cp',directory,'io.github.yixing233.hyperduo.BatteryDemandTest'],check=True)

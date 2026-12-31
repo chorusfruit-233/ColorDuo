@@ -71,9 +71,13 @@ public final class ColorOsSettingsTest {
 
     public static void main(String[] args) {
         TrioSettings palette = TrioSettings.defaults();
-        check(!palette.protocolFirst, "system charging palette by default");
-        palette.protocolFirst = true;
-        check(TrioSettings.fromBundle(palette.copy().toBundle()).protocolFirst, "protocol palette survives reload");
+        palette.superChargingOnDark = 0xff123456;
+        palette.boltSuperChargingOnLight = 0xff654321;
+        Bundle previous = palette.toBundle();
+        previous.putBoolean("protocol_first", true);
+        TrioSettings restored = TrioSettings.fromBundle(previous);
+        check(restored.equals(palette) && !restored.toBundle().keySet().contains("protocol_first"),
+                "old protocol switch ignored, independent charging colors preserved");
         TrioSettings system = TrioSettings.defaults();
         check(!system.dataRadioType, "follow system type by default");
         palette.dataRadioType = true;

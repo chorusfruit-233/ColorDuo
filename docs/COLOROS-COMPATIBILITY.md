@@ -36,7 +36,7 @@ APK 来自仓库所有者上传的草稿 Release，未提交到源码仓库。SH
 - Android 15 的 [NetworkTypeController](https://android.googlesource.com/platform/frameworks/opt/telephony/+/refs/heads/android15-release/src/java/com/android/internal/telephony/NetworkTypeController.java) 根据运营商配置决定显示覆盖值。SA 和 NSA 都可能得到 `NR_ADVANCED`。[原生图标模型](https://github.com/aosp-mirror/platform_frameworks_base/blob/android15-release/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/mobile/domain/model/NetworkTypeIconModel.kt) 可在保留组名时替换图标。[QTI 的 NrIconType](https://github.com/LineageOS/android_vendor_codeaurora_telephony/blob/lineage-24.0/extphone/src/com/qti/extphone/NrIconType.java) 也只定义图标等级。模块复用系统的显示结果，不重新计算运营商规则。
 - 选择「按数据连接判断」后，NR 显示 5G，LTE（含载波聚合）显示 4G。LTE 锚点的 NR 状态明确为已连接时显示 5G。仅有 NSA 覆盖提示或无法读取 NR 状态时保留 LTE 的 4G。数据制式未知时回退到系统显示。该模式不通过 SA、NSA 或信号强弱推断 5G+、5GA。
 - 「按实测指标计算信号强度（实验性）」默认关闭。开启后按卡优先读取 NR SS 指标，其次使用 LTE。RSRP、RSRQ 和 SINR（LTE 使用 RSSNR）分别分为 0 至 4 档，再按 2∶1∶1 加权取整。忽略缺失的质量指标，两种制式均无有效 RSRP 时沿用系统格数。
-- 「充电配色依据」默认跟随系统。选择「按协议优先」后，优先使用 `protocol_type`，其次读取系统协议标记，无法识别时沿用原有规则。UFCS 对应闪充，SUPERVOOC 对应超级闪充。
+- 充电档位使用 SystemUI 的充电提示，电量轮廓和闪电各自使用所选配色。三版参考系统均提供 `ChargeUtils.getChargeInfo`。具体读取顺序见[充电档位与状态颜色](COLOROS17.md#充电档位与状态颜色)。
 
 ## 检查与实机边界
 

@@ -243,7 +243,6 @@ class LayoutControlsTest {
         val bolt = roleColorsForEditor(TrioSettingsPart.Bolt)
         assertEquals(listOf(RoleColor.Low, RoleColor.Charging, RoleColor.QuickCharging,
             RoleColor.FlashCharging, RoleColor.SuperCharging, RoleColor.Critical, RoleColor.ChargingPaused), battery)
-        assertTrue(contentControlsFor(TrioSettingsPart.Battery, settings()).contains(ContentControl.ChargePalette))
         assertEquals(4, bolt.size)
         assertTrue(battery.toSet().intersect(bolt.toSet()).isEmpty())
         assertTrue(roleColorsForEditor(TrioSettingsPart.Appearance).isEmpty())

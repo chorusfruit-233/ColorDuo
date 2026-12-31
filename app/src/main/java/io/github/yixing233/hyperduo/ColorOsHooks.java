@@ -311,9 +311,7 @@ final class ColorOsHooks {
 
     private static final ColorOsBattery BATTERY_SAMPLER = new ColorOsBattery();
     private static final ColorOsCharge CHARGE_SAMPLER = new ColorOsCharge();
-    private static final ColorOsChargeSpeed CHARGE_SPEED_SAMPLER = new ColorOsChargeSpeed();
-    private static volatile ColorOsChargeSpeed.Sample observedSpeed =
-            ColorOsChargeSpeed.Sample.UNKNOWN;
+    private static ColorOsChargeIndicator chargeIndicator;
     private static String lastSpeedNote;
     private static final ColorOsRadio RADIO_SAMPLER = new ColorOsRadio();
     private static volatile DuoPolicy.Charge observedCharge = DuoPolicy.Charge.UNKNOWN;
@@ -324,14 +322,10 @@ final class ColorOsHooks {
         if (plugged != lastBatteryPlugged) {
             lastBatteryPlugged = plugged;
             if (charger != null) charger.invalidate();
-            CHARGE_SPEED_SAMPLER.invalidate();
+            chargeIndicator.invalidate();
         }
         ColorOsCharge.Sample sample = CHARGE_SAMPLER.sample(status, plugged, SystemClock.elapsedRealtime());
         DuoPolicy.Charge next = sample.charge;
-        ColorOsChargeSpeed.Sample speed = CHARGE_SPEED_SAMPLER.sample(
-                next == DuoPolicy.Charge.CHARGING, plugged, SystemClock.elapsedRealtime());
-        boolean speedChanged = speed.subtype != observedSpeed.subtype;
-        observedSpeed = speed;
         String note = "ColorOS charging: state=" + next + " status=" + status + " plugged=" + plugged
                 + " plc=" + (sample.bypass == null ? "unavailable" : sample.bypass ? "enabled(3)" : "disabled(2)");
         if (next != observedCharge) {
@@ -341,7 +335,6 @@ final class ColorOsHooks {
         } else if (TrioConfig.debugLog() && !note.equals(lastChargeNote)) {
             TrioHooks.log(TrioHooks.LOG_INFO, note);
         }
-        if (speedChanged) invalidateHosts();
         lastChargeNote = note;
         return next == DuoPolicy.Charge.CHARGING;
     }
@@ -403,6 +396,10 @@ final class ColorOsHooks {
         TrioHooks.useLogger(module);
         doze = new ColorOsDoze(loader);
         chargerLoader = loader;
+        chargeIndicator = new ColorOsChargeIndicator(
+                Refl.cls("com.oplusos.systemui.common.battery.OplusBatteryController", loader),
+                Refl.cls("com.android.systemui.common.charge.OplusAddBatteryStatus", loader),
+                Refl.cls("com.oplus.systemui.keyguard.ChargeUtils", loader), Context.class);
         startChargerWorker(loader);
         installed = true;
         TrioConfig.install(module);
@@ -545,12 +542,11 @@ final class ColorOsHooks {
                         }
                     }
                 });
-        // SystemUI can change tiers after negotiation without a plug or protocol change.
-        Class<?> batteryVm = Refl.cls(BATTERY + "ui.viewmodel.LocationBasedBatteryViewModel", loader);
-        if (batteryVm != null) {
-            count += after(module, Refl.method(batteryVm, "access$updateChargeColor", batteryVm),
-                    call -> invalidateHosts());
-        }
+        // Negotiation can change the indication while the plug and icon color stay the same.
+        count += after(module, chargeIndicator.changed, call -> {
+            chargeIndicator.updated(call.args[0]);
+            invalidateHosts();
+        });
         for (String name : new String[] {"getBatteryLevel", "getChargeState", "isSavingMode"}) {
             Method method = Refl.method(Refl.cls(BATTERY + "data.repository.BatteryRepositoryImpl", loader), name);
             if (method == null) continue;
@@ -1030,10 +1026,10 @@ final class ColorOsHooks {
         private final Map<String,Integer> resourceIds=new HashMap<>();
         private int resourceId(String name) { return resourceId(name, "id"); }
 
-        private Integer nativeChargeColor(String name) {
+        private String nativeChargeString(String name) {
             try {
-                int id = resourceId(name, "color");
-                return id == 0 ? null : meter.getContext().getColor(id);
+                int id = resourceId(name, "string");
+                return id == 0 ? null : meter.getContext().getString(id);
             } catch (RuntimeException unavailable) {
                 return null;
             }
@@ -1275,18 +1271,14 @@ final class ColorOsHooks {
                     ? bool(Refl.callByName(charge, "getCharging"), TrioState.sChargingAttached)
                     : observedCharge == DuoPolicy.Charge.CHARGING;
             state.chargingPaused = observedCharge == DuoPolicy.Charge.PAUSED;
-            ColorOsChargeSpeed.Sample protocol = observedSpeed;
-            ColorOsChargeTier tier = ColorOsChargeTier.resolve(state.charging, charge, viewModel, battery,
-                    protocol, this::nativeChargeColor, TrioConfig.get().protocolFirst);
+            ColorOsChargeTier indication = state.charging
+                    ? chargeIndicator.read(meter.getContext(), this::nativeChargeString, SystemClock.elapsedRealtime())
+                    : null;
+            ColorOsChargeTier tier = ColorOsChargeTier.resolve(state.charging, charge, indication);
             state.chargingSpeed = tier.speed;
             state.quickCharging = state.charging && tier.speed != ChargeSpeed.NORMAL;
             String speedNote = "ColorOS charge speed: tier=" + tier.speed
-                    + " charging=" + state.charging + " protocolSubtype=" + (protocol.subtype < 0 ? "unavailable" : protocol.subtype)
-                    + " source=" + tier.source;
-            if (TrioConfig.debugLog()) speedNote += " chargerWattage=" + Refl.callByName(charge, "getChargerWattage")
-                    + " superVooc=" + Refl.callByName(charge, "getSuperVoocCharging")
-                    + " wirelessVooc=" + Refl.callByName(charge, "getWirelessVoocCharging")
-                    + " specialColor=" + Refl.callByName(charge, "getVoocSpecialColorShow");
+                    + " charging=" + state.charging + " source=" + tier.source;
             if (!speedNote.equals(lastSpeedNote)) {
                 lastSpeedNote = speedNote;
                 TrioHooks.log(TrioHooks.LOG_INFO, speedNote);

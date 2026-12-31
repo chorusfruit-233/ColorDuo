@@ -1,137 +1,132 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
 package io.github.yixing233.hyperduo;
+
+import java.util.Map;
+
 public class ChargeSpeedTest {
  static int checks;
  static void check(boolean ok){checks++;if(!ok)throw new AssertionError("charge check "+checks);}
- public static class Native { public boolean getSuperVoocCharging(){return true;} public boolean getFastCharging(){return true;} }
- // Resource values stand in for an OEM overlay, not the module's palette.
- private static final int HIGH=0xff193278, MID=0xff9a40bc, BASE=0xff4b755c;
- private static final ColorOsChargeTier.Colors THEME=name->switch(name) {
-  case "battery_progress_bar_color_pps" -> HIGH;
-  case "battery_progress_bar_color_svooc1" -> MID;
-  case "battery_progress_bar_color_vooc" -> BASE;
-  default -> throw new AssertionError(name);
- };
- private static class Charge {
-  int watts;
-  boolean special=true, superVooc=true, wireless, heat, charging=true;
-  Charge(int watts){this.watts=watts;}
-  public boolean getCharging(){return charging;}
-  public boolean getSuperVoocCharging(){return superVooc;}
-  public boolean getWirelessVoocCharging(){return wireless;}
-  public int getChargerWattage(){return watts;}
+
+ private static final class Status {
+  boolean charging=true, isHeatStateActive, isWirelessCharging;
+  int technology=3;
+  String template;
+  public boolean isRealCharging(){return charging;}
+  public boolean isSuperVoocCharge(){return technology==3;}
+  public boolean isWirelessVoocCharge(){return isWirelessCharging && isSuperVoocCharge();}
+  public int getChargerTechnology(){return technology;}
+ }
+ private static final class Controller {
+  static Controller instance=new Controller();
+  private final Status oplusAddBatteryStatus=new Status();
+  public static Controller getInstance(){return instance;}
+  public void fireAdditionalBatteryStateChanged(Status status){}
+ }
+ private static final class Tip {
+  private final String first;
+  Tip(String key){first=key;}
+ }
+ private static final class ChargeUtils {
+  static int calls;
+  public static Tip getChargeInfo(Object context,boolean accessory,Status status){
+   calls++;
+   if(context==null || accessory || status.template==null)throw new IllegalStateException();
+   return new Tip(status.template);
+  }
+ }
+ private static final class Model {
+  boolean heat, wireless;
+  public boolean getCharging(){return true;}
+  public boolean getSuperVoocCharging(){return true;}
   public boolean getHeatStateActive(){return heat;}
-  public boolean getVoocSpecialColorShow(){return special;}
+  public boolean getWirelessVoocCharging(){return wireless;}
  }
- private static class Vm {
-  Charge chargeState;
-  int chargeIconColor, style;
-  Object batteryStyle=this;
-  public int getIconStyle(){return style;}
- }
+
  private static void nativeTiers(){
-  Charge model=new Charge(150);
-  Vm vm=new Vm();vm.chargeState=model;
-  var ufcs=new ColorOsChargeSpeed(path->"6").sample(true,1,0);
-  var svooc=new ColorOsChargeSpeed.Sample(2);
-  var pd=new ColorOsChargeSpeed.Sample(3);
-  var ordinary=new ColorOsChargeSpeed.Sample(0);
+  var strings=Map.of("keyguard_charging_progress","Ordinary %s",
+                    "keyguard_charging_progress_fastcharge","Rapid %s",
+                    "keyguard_charging_progress_vooc","正在闪充 %s",
+                    "keyguard_charging_progress_supervooc","正在超级闪充 %s",
+                    "keyguard_charging_progress_airvooc","A %s",
+                    "keyguard_charging_progress_pps","B %s",
+                    "keyguard_wireless_charging_progress","C %s");
+  var indicator=new ColorOsChargeIndicator(Controller.class,Status.class,ChargeUtils.class,Object.class);
+  check(indicator.changed!=null);
+  var context=new Object();
+  var model=new Model();
+  var status=Controller.instance.oplusAddBatteryStatus;
+  // Late attach at 88%: take the raw indication key supplied by the current SystemUI.
+  status.template="正在超级闪充 %s";
+  var first=indicator.read(context,strings::get,0);
+  check(first.speed==ChargeSpeed.SUPER && first.source.equals("system_indication"));
+  check(indicator.read(context,strings::get,1)==first && ChargeUtils.calls==1);
+  check(ColorOsChargeTier.resolve(false,model,first).speed==ChargeSpeed.NORMAL);
   TrioSettings s=TrioSettings.defaults();s.roleColors=true;
   s.superChargingOnDark=0xff112233;s.boltSuperChargingOnDark=0xff445566;
   s.flashChargingOnDark=0xff987654;s.boltFlashChargingOnDark=0xffabcdef;
+  s.superChargingOnLight=0xff334455;s.boltSuperChargingOnLight=0xff556677;
+  s.flashChargingOnLight=0xff456789;s.boltFlashChargingOnLight=0xff928361;
   TrioAppearance a=TrioAppearance.of(s);
-  // #27. Same model and protocol, different hardware decisions, including
-  // renegotiation on the same plug. No color or wattage from the last host.
-  for(var protocol:new ColorOsChargeSpeed.Sample[]{ufcs,svooc,pd,ordinary,null}){
-   for(int selected:new int[]{HIGH,MID,HIGH}){
-    vm.chargeIconColor=selected;
-    var result=ColorOsChargeTier.resolve(true,model,vm,null,protocol,THEME);
-    check(result.source.equals("system_color"));
-    check(result.speed==(selected==HIGH?ChargeSpeed.SUPER:ChargeSpeed.FLASH));
-    check(TrioRenderer.chargingColor(a,result.speed,0xffffffff)==
-          (selected==HIGH?s.superChargingOnDark:s.flashChargingOnDark));
-    check(TrioRenderer.boltColor(a,result.speed,0xffffffff,false)==
-          (selected==HIGH?s.boltSuperChargingOnDark:s.boltFlashChargingOnDark));
-   }
+  // Same plug, same status instance, even the same charging flags. Only the
+  // device-selected indication changes. Each component uses its own color.
+  for(var speed:new ChargeSpeed[]{ChargeSpeed.FLASH,ChargeSpeed.SUPER,ChargeSpeed.FLASH}){
+   status.template=speed==ChargeSpeed.SUPER?"正在超级闪充 %s":"正在闪充 %s";
+   indicator.updated(status);
+   var tier=ColorOsChargeTier.resolve(true,model,indicator.read(context,strings::get,2));
+   check(tier.speed==speed && tier.source.equals("system_indication"));
+   check(TrioRenderer.chargingColor(a,tier.speed,0xffffffff)==
+         (speed==ChargeSpeed.SUPER?s.superChargingOnDark:s.flashChargingOnDark));
+   check(TrioRenderer.boltColor(a,tier.speed,0xffffffff,false)==
+         (speed==ChargeSpeed.SUPER?s.boltSuperChargingOnDark:s.boltFlashChargingOnDark));
+   check(TrioRenderer.chargingColor(a,tier.speed,0xff000000)==
+         (speed==ChargeSpeed.SUPER?s.superChargingOnLight:s.flashChargingOnLight));
+   check(TrioRenderer.boltColor(a,tier.speed,0xff000000,false)==
+         (speed==ChargeSpeed.SUPER?s.boltSuperChargingOnLight:s.boltFlashChargingOnLight));
   }
-  Object icon=new Object(){
-   public boolean getSpecialProgressColor(){return true;}
-   public int getProgressColor(){return HIGH;}
-  };
-  check(ColorOsChargeTier.resolve(true,null,null,icon,ufcs,THEME).speed==ChargeSpeed.SUPER);
-  model.watts=65;
-  check(ColorOsChargeTier.resolve(true,model,vm,null,ufcs,THEME).speed==ChargeSpeed.SUPER);
-  check(ColorOsChargeTier.resolve(false,model,vm,null,svooc,THEME).speed==ChargeSpeed.NORMAL);
-  vm.chargeIconColor=BASE;
-  check(ColorOsChargeTier.resolve(true,model,vm,null,ordinary,THEME).speed==ChargeSpeed.NORMAL);
-  check(ColorOsChargeTier.resolve(true,model,vm,null,new ColorOsChargeSpeed.Sample(1),THEME).speed==ChargeSpeed.NORMAL);
-  check(ColorOsChargeTier.resolve(true,model,vm,null,new ColorOsChargeSpeed.Sample(null),THEME).speed==ChargeSpeed.NORMAL);
-  check(ColorOsChargeTier.resolve(false,model,vm,null,ufcs,THEME).speed==ChargeSpeed.NORMAL);
-  check(ColorOsChargeTier.resolve(true,null,null,null,ufcs,THEME).speed==ChargeSpeed.FLASH);
-  // #27: a green UFCS session can have no other fast-charge flags.
-  for(int watts:new int[]{33,44}){
-   Charge thirdParty=new Charge(watts);thirdParty.superVooc=false;
-   Vm green=new Vm();green.chargeState=thirdParty;green.chargeIconColor=BASE;
-   var result=ColorOsChargeTier.resolve(true,thirdParty,green,null,ufcs,THEME);
-   check(result.speed==ChargeSpeed.QUICK);
-   check(ColorOsChargeTier.resolve(true,thirdParty,null,null,ufcs,THEME).speed==ChargeSpeed.QUICK);
-   check(TrioRenderer.chargingColor(a,result.speed,0xffffffff)==s.quickChargingOnDark);
-   check(TrioRenderer.boltColor(a,result.speed,0xffffffff,false)==s.boltQuickChargingOnDark);
+  for(var entry:Map.of("Ordinary %s",ChargeSpeed.NORMAL,"Rapid %s",ChargeSpeed.QUICK,
+      "A %s",ChargeSpeed.FLASH,"B %s",ChargeSpeed.SUPER,"C %s",ChargeSpeed.NORMAL).entrySet()){
+   status.template=entry.getKey();
+   indicator.updated(status);
+   var tier=ColorOsChargeTier.resolve(true,model,indicator.read(context,strings::get,3));
+   check(tier.speed==entry.getValue() && tier.source.equals("system_indication"));
   }
-  check(ColorOsChargeTier.resolve(true,model,vm,null,svooc,THEME).speed==ChargeSpeed.NORMAL);
-  check(ColorOsChargeTier.resolve(true,model,vm,null,pd,THEME).speed==ChargeSpeed.QUICK);
-  // #30: the same green native icon can represent distinct charging protocols.
-  check(ColorOsChargeTier.resolve(true,model,vm,null,ufcs,THEME,true).speed==ChargeSpeed.FLASH);
-  check(ColorOsChargeTier.resolve(true,model,vm,null,svooc,THEME,true).speed==ChargeSpeed.SUPER);
-  check(ColorOsChargeTier.resolve(true,model,vm,null,pd,THEME,true).speed==ChargeSpeed.QUICK);
-  check(ColorOsChargeTier.resolve(false,model,vm,null,svooc,THEME,true).speed==ChargeSpeed.NORMAL);
+  status.template="正在超级闪充 %s";
+  status.isHeatStateActive=true;indicator.updated(status);
+  check(indicator.read(context,strings::get,4)==ColorOsChargeTier.HEAT);
+  status.isHeatStateActive=false;status.charging=false;indicator.updated(status);
+  check(indicator.read(context,strings::get,5)==ColorOsChargeTier.INACTIVE);
+  status.charging=true;indicator.invalidate();
+  check(indicator.read(context,strings::get,6).speed==ChargeSpeed.SUPER);
+  indicator.updated(status);
+  check(indicator.read(context,strings::get,7).speed==ChargeSpeed.SUPER);
+  Controller.instance=new Controller(); // replacement controller, missed callback
+  status=Controller.instance.oplusAddBatteryStatus;
+  status.template="Rapid %s";
+  check(indicator.read(context,strings::get,16000).speed==ChargeSpeed.QUICK);
+
+  // Ambiguous overlays, missing resources, unavailable/throwing OEM helper.
+  indicator.updated(status);
+  check(indicator.read(context,name->"Rapid %s",17000).speed==ChargeSpeed.SUPER);
+  status.isWirelessCharging=true;indicator.updated(status);
+  check(indicator.read(context,name->null,17001).speed==ChargeSpeed.FLASH);
+  status.technology=2;indicator.updated(status);
+  check(indicator.read(context,name->null,17002).speed==ChargeSpeed.NORMAL);
+  status.isWirelessCharging=false;status.template=null;
+  for(int i=0;i<=3;i++){
+   status.technology=i;indicator.updated(status);
+   var tier=indicator.read(context,strings::get,18000);
+   check(tier.source.equals("system_status") && tier.speed==ChargeSpeed.values()[i]);
+  }
+  var absent=new ColorOsChargeIndicator(null,null,null,Object.class);
+  check(absent.changed==null && absent.read(context,strings::get,0)==null);
+  check(ColorOsChargeTier.resolve(true,null,null).speed==ChargeSpeed.NORMAL);
+  check(ColorOsChargeTier.resolve(true,model,null).speed==ChargeSpeed.SUPER);
+  model.wireless=true;
+  check(ColorOsChargeTier.resolve(true,model,null).speed==ChargeSpeed.FLASH);
   model.heat=true;
-  check(ColorOsChargeTier.resolve(true,model,vm,null,svooc,THEME,true).speed==ChargeSpeed.NORMAL);
-  model.heat=false;
-  check(ColorOsChargeTier.resolve(true,null,null,null,null,THEME,true).speed==ChargeSpeed.NORMAL);
-  Charge flagged=new Charge(44){public boolean getUfcsCharging(){return true;}};
-  flagged.superVooc=false;
-  check(ColorOsChargeTier.resolve(true,flagged,null,null,null,THEME,true).speed==ChargeSpeed.FLASH);
-  check(ColorOsChargeTier.resolve(true,model,vm,null,null,THEME,true).speed==ChargeSpeed.SUPER);
-  check(ColorOsChargeTier.resolve(true,flagged,null,null,svooc,THEME,true).speed==ChargeSpeed.SUPER);
-  check(ColorOsChargeTier.resolve(true,model,vm,null,ufcs,THEME).speed==ChargeSpeed.QUICK);
-  check(ColorOsChargeTier.resolve(true,flagged,null,null,null,THEME).speed==ChargeSpeed.QUICK);
-  vm.chargeIconColor=HIGH;
-  check(ColorOsChargeTier.resolve(true,model,vm,null,svooc,n->HIGH).speed==ChargeSpeed.FLASH);
-  check(ColorOsChargeTier.resolve(true,model,vm,null,svooc,n->null).speed==ChargeSpeed.FLASH);
-  vm.style=2;
-  check(ColorOsChargeTier.resolve(true,model,vm,null,svooc,THEME).speed==ChargeSpeed.FLASH);
-  vm.style=0;vm.chargeState=new Charge(150);
-  check(ColorOsChargeTier.resolve(true,model,vm,null,svooc,THEME).speed==ChargeSpeed.FLASH);
-  model.heat=true;
-  check(ColorOsChargeTier.resolve(true,model,null,null,svooc,THEME).speed==ChargeSpeed.NORMAL);
-  model.heat=false;model.special=false;
-  check(ColorOsChargeTier.resolve(true,model,null,null,ufcs,THEME).speed==ChargeSpeed.QUICK);
-  model.special=true;
-  for(int w:new int[]{32,33,99,100,150}){
-   model.watts=w;
-   check(ColorOsChargeTier.resolve(true,model,null,null,ufcs,THEME).speed==
-         (w>=100?ChargeSpeed.SUPER:w>=33?ChargeSpeed.FLASH:ChargeSpeed.QUICK));
-  }
-  model.superVooc=false;model.wireless=true;
-  check(ColorOsChargeTier.resolve(true,model,null,null,svooc,THEME).speed==ChargeSpeed.FLASH);
-  model.wireless=false;
-  check(ColorOsChargeTier.resolve(true,model,null,null,svooc,THEME).speed==ChargeSpeed.NORMAL);
-  check(ColorOsChargeTier.resolve(true,null,null,null,svooc,THEME).speed==ChargeSpeed.SUPER);
-  check(ColorOsChargeTier.resolve(true,null,null,null,null,THEME).speed==ChargeSpeed.NORMAL);
+  check(ColorOsChargeTier.resolve(true,model,null).speed==ChargeSpeed.NORMAL);
  }
  public static void main(String[] args) {
-  ChargeSpeed[] expected={ChargeSpeed.NORMAL,ChargeSpeed.FLASH,ChargeSpeed.SUPER,ChargeSpeed.QUICK,ChargeSpeed.QUICK,ChargeSpeed.QUICK,ChargeSpeed.FLASH,ChargeSpeed.QUICK};
-  for(int i=0;i<8;i++)check(ColorOsChargeSpeed.speed(i)==expected[i]);
-  check(ColorOsChargeSpeed.speed(255)==null);
-  String[] value={"2"};int[] reads={0};
-  ColorOsChargeSpeed sampler=new ColorOsChargeSpeed(path->{check(path.endsWith("/common/protocol_type"));reads[0]++;return value[0];});
-  check(sampler.sample(true,1,0).speed==ChargeSpeed.SUPER);
-  value[0]="3";check(sampler.sample(true,1,500).speed==ChargeSpeed.SUPER);check(reads[0]==1);
-  check(sampler.sample(true,1,1000).speed==ChargeSpeed.QUICK);
-  check(sampler.sample(false,0,1100).speed==null);
-  check(sampler.sample(true,1,1200).speed==ChargeSpeed.QUICK);
-  value[0]="malformed";check(sampler.sample(true,1,2200).speed==null);
-  check(ColorOsChargeTier.resolve(true,new Native(),null,null,null,name->null).speed==ChargeSpeed.SUPER);
   nativeTiers();
   TrioSettings s=TrioSettings.defaults();s.roleColors=true;s.pausedGrayAll=false;
   for(ChargeSpeed speed:ChargeSpeed.values())for(int fg:new int[]{0xffffffff,0xff000000}){
@@ -150,6 +145,6 @@ public class ChargeSpeedTest {
   s.superChargingOnDark=0xff123456;s.flashChargingOnLight=0xff654321;
   check(s.equals(s.copy()));check(s.equals(TrioSettings.fromBundle(s.toBundle())));
   check(DuoPolicy.charge(2,1,Boolean.TRUE)==DuoPolicy.Charge.PAUSED);
-  System.out.println("Charging protocol, caching, native fallback, pause policy and colour checks passed: "+checks);
+  System.out.println("ColorOS charging indication, caching, native fallback, pause policy and colour checks passed: "+checks);
  }
 }

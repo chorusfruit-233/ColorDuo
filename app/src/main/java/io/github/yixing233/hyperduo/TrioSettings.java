@@ -135,7 +135,6 @@ public final class TrioSettings {
     public boolean dataSimOnly;
     public boolean measuredSignal;
     public boolean dataRadioType;
-    public boolean protocolFirst;
     public boolean duoMode;
     public boolean duoBars;
     // Null inherits the regular top until the first Duo edit. Empty is an explicit blank.
@@ -432,7 +431,6 @@ public final class TrioSettings {
         s.dataSimOnly = Prefs.DEF_DATA_SIM_ONLY;
         s.measuredSignal = Prefs.DEF_MEASURED_SIGNAL;
         s.dataRadioType = Prefs.DEF_DATA_RADIO_TYPE;
-        s.protocolFirst = Prefs.DEF_PROTOCOL_FIRST;
         s.duoMode = Prefs.DEF_DUO_MODE;
         s.duoBars = Prefs.DEF_DUO_BARS;
         s.perfPower = Prefs.DEF_PERF_POWER;
@@ -650,7 +648,6 @@ public final class TrioSettings {
         s.dataSimOnly = p.getBoolean(Prefs.KEY_DATA_SIM_ONLY, Prefs.DEF_DATA_SIM_ONLY);
         s.measuredSignal = p.getBoolean(Prefs.KEY_MEASURED_SIGNAL, Prefs.DEF_MEASURED_SIGNAL);
         s.dataRadioType = p.getBoolean(Prefs.KEY_DATA_RADIO_TYPE, Prefs.DEF_DATA_RADIO_TYPE);
-        s.protocolFirst = p.getBoolean(Prefs.KEY_PROTOCOL_FIRST, Prefs.DEF_PROTOCOL_FIRST);
         s.duoMode = p.getBoolean(Prefs.KEY_DUO_MODE, Prefs.DEF_DUO_MODE);
         s.duoBars = p.getBoolean(Prefs.KEY_DUO_BARS, Prefs.DEF_DUO_BARS);
         s.duoTop = readDuoTop(p.getString(Prefs.KEY_DUO_TOP, ""));
@@ -1137,7 +1134,6 @@ public final class TrioSettings {
         s.dataSimOnly = dataSimOnly;
         s.measuredSignal = measuredSignal;
         s.dataRadioType = dataRadioType;
-        s.protocolFirst = protocolFirst;
         s.duoMode = duoMode;
         s.duoBars = duoBars;
         s.duoTop = duoTop == null ? null : duoTop.clone();
@@ -1316,7 +1312,6 @@ public final class TrioSettings {
             case Prefs.KEY_DATA_SIM_ONLY: dataSimOnly = src.dataSimOnly; return true;
             case Prefs.KEY_MEASURED_SIGNAL: measuredSignal = src.measuredSignal; return true;
             case Prefs.KEY_DATA_RADIO_TYPE: dataRadioType = src.dataRadioType; return true;
-            case Prefs.KEY_PROTOCOL_FIRST: protocolFirst = src.protocolFirst; return true;
             case Prefs.KEY_DUO_MODE: duoMode = src.duoMode; return true;
             case Prefs.KEY_DUO_BARS: duoBars = src.duoBars; return true;
             case Prefs.KEY_DUO_TOP: duoTop = src.duoTop == null ? null : src.duoTop.clone(); return true;
@@ -1498,7 +1493,6 @@ public final class TrioSettings {
         s.dataSimOnly = bundle.getBoolean(Prefs.KEY_DATA_SIM_ONLY, Prefs.DEF_DATA_SIM_ONLY);
         s.measuredSignal = bundle.getBoolean(Prefs.KEY_MEASURED_SIGNAL, Prefs.DEF_MEASURED_SIGNAL);
         s.dataRadioType = bundle.getBoolean(Prefs.KEY_DATA_RADIO_TYPE, Prefs.DEF_DATA_RADIO_TYPE);
-        s.protocolFirst = bundle.getBoolean(Prefs.KEY_PROTOCOL_FIRST, Prefs.DEF_PROTOCOL_FIRST);
         s.duoMode = bundle.getBoolean(Prefs.KEY_DUO_MODE, Prefs.DEF_DUO_MODE);
         s.duoBars = bundle.getBoolean(Prefs.KEY_DUO_BARS, Prefs.DEF_DUO_BARS);
         s.duoTop = readDuoTop(bundle.getString(Prefs.KEY_DUO_TOP, ""));
@@ -1752,7 +1746,6 @@ public final class TrioSettings {
         b.putBoolean(Prefs.KEY_DATA_SIM_ONLY, dataSimOnly);
         b.putBoolean(Prefs.KEY_MEASURED_SIGNAL, measuredSignal);
         b.putBoolean(Prefs.KEY_DATA_RADIO_TYPE, dataRadioType);
-        b.putBoolean(Prefs.KEY_PROTOCOL_FIRST, protocolFirst);
         b.putBoolean(Prefs.KEY_DUO_MODE, duoMode);
         b.putBoolean(Prefs.KEY_DUO_BARS, duoBars);
         b.putString(Prefs.KEY_DUO_TOP, encodedDuoTop());
@@ -1935,7 +1928,6 @@ public final class TrioSettings {
                 && dataSimOnly == s.dataSimOnly
                 && measuredSignal == s.measuredSignal
                 && dataRadioType == s.dataRadioType
-                && protocolFirst == s.protocolFirst
                 && duoMode == s.duoMode
                 && duoBars == s.duoBars
                 && java.util.Arrays.equals(duoTop, s.duoTop)

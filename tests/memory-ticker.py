@@ -19,7 +19,7 @@ with tempfile.TemporaryDirectory(prefix="colorduo-memory-") as directory:
         files.append(path)
     files += [SOURCE / (name + ".java") for name in (
         "Prefs", "TrioSettings", "TrioAppearance", "TrioGeometry", "TrioZones", "TrioSizing",
-        "TrioRenderer", "ChargeFlowRenderer", "DuoPolicy", "ChargeSpeed", "ColorOsChargeSpeed", "MemoryTicker", "PowerSampling")]
+        "TrioRenderer", "ChargeFlowRenderer", "DuoPolicy", "ChargeSpeed", "MemoryTicker", "PowerSampling")]
     files.append(ROOT / "tests/MemoryTickerTest.java")
     subprocess.run(["javac", "-encoding", "UTF-8", "-d", directory, *map(str, files)], check=True)
     failures = []
