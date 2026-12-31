@@ -240,12 +240,24 @@ final class ColorOsReadings extends ViewGroup {
      * fit, ordering and text layout. No translation or alpha is written into a live view.
      */
     void drawTransition(Canvas c, float p, float slack, ShadeSignals dots, float startX,
-                        float startY, float stroke, boolean rtl) {
+                        float startY, float stroke, boolean rtl,
+                        ShadeGeometry.Projection replay, ColorOsReadings original) {
         boolean moving = dots != null && hasSignal();
         float shift = ShadeGeometry.stripShift(p, rtl, slack, 0f);
         float room = moving ? signal.getWidth() * signal.getScaleX() : 0f;
-        moveLabel(c, perf, p, rtl, slack, room);
-        moveLabel(c, type, p, rtl, slack, room);
+        if (replay == null) {
+            moveLabel(c, perf, p, rtl, slack, room);
+            moveLabel(c, type, p, rtl, slack, room);
+        } else {
+            // A 150% glyph may start twice as wide as the native icon. Its scale must
+            // never be applied to the adjacent text or the leading digits get clipped.
+            replayChild(c, original == null ? null : original.perf, perf, p, replay);
+            replayChild(c, original == null ? null : original.type, type, p, replay);
+            if (!moving) {
+                replayChild(c, original == null ? null : original.signal, signal, p, replay);
+                return;
+            }
+        }
         if (!hasSignal()) return;
         if (!moving || p >= ShadeSignals.END) {
             drawAt(c, signal, shift);
@@ -256,7 +268,53 @@ final class ColorOsReadings extends ViewGroup {
         float zoom = signal.getScaleX();
         float x = signal.getX() + signal.getPivotX() * (1f - zoom);
         float y = signal.getY() + signal.getPivotY() * (1f - zoom);
+        if (replay != null) {
+            x = replay.newX + x * replay.newScale;
+            y = replay.newY + y * replay.newScale;
+            zoom *= replay.newScale;
+        }
         dots.draw(c, p, startX, startY, x, y, zoom, stroke, state.foreground(), appearance.signalTrackAlpha);
+    }
+
+    private static void replayChild(Canvas c, View old, View next, float p, ShadeGeometry.Projection map) {
+        boolean before = old != null && drawable(old), after = drawable(next);
+        if (!before && !after) return;
+        float t = ShadeGeometry.outlineProgress(p);
+        float x = 0, y = 0, width = 0, height = 0;
+        if (before) {
+            float scale = old.getScaleX();
+            x = map.oldX + (old.getX() + old.getPivotX() * (1f - scale)) * map.oldScale;
+            y = map.oldY + (old.getY() + old.getPivotY() * (1f - scale)) * map.oldScale;
+            width = old.getWidth() * scale * map.oldScale;
+            height = old.getHeight() * scale * map.oldScale;
+        }
+        if (after) {
+            float scale = next.getScaleX();
+            float progress = before ? t : 1f;
+            x = ShadeGeometry.mix(x, map.newX + (next.getX() + next.getPivotX() * (1f - scale)) * map.newScale, progress);
+            y = ShadeGeometry.mix(y, map.newY + (next.getY() + next.getPivotY() * (1f - scale)) * map.newScale, progress);
+            width = ShadeGeometry.mix(width, next.getWidth() * scale * map.newScale, progress);
+            height = ShadeGeometry.mix(height, next.getHeight() * scale * map.newScale, progress);
+        }
+        // Keep a single copy of unchanged text. Different QS fields switch within the same bounds.
+        boolean same = before && after && old instanceof TextView && next instanceof TextView
+                && android.text.TextUtils.equals(((TextView) old).getText(), ((TextView) next).getText());
+        float reveal = same ? 1f : ShadeGeometry.ramp(p, .18f, .48f);
+        if (before && reveal < 1f) drawFitted(c, old, x, y, width, height, 1f - reveal);
+        if (after && reveal > 0f) drawFitted(c, next, x, y, width, height, reveal);
+    }
+
+    private static void drawFitted(Canvas c, View child, float x, float y, float w, float h, float alpha) {
+        float scale = Math.min(w / child.getWidth(), h / child.getHeight());
+        if (!(scale > 0f)) return;
+        int saved = alpha >= 1f ? c.save() : c.saveLayerAlpha(x, y, x + w, y + h, Math.round(255 * alpha));
+        try {
+            c.translate(x + (w - child.getWidth() * scale) * .5f, y + (h - child.getHeight() * scale) * .5f);
+            c.scale(scale, scale);
+            child.draw(c);
+        } finally {
+            c.restoreToCount(saved);
+        }
     }
 
     private void moveLabel(Canvas c, View label, float p, boolean rtl, float slack, float room) {

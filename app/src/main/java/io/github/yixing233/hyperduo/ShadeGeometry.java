@@ -67,7 +67,8 @@ final class ShadeGeometry {
     /** Fit the same header drawing into the cell replayed by SystemIconFakeFrame.
      * At rest the glyph has its status-bar size. By the handoff, align the OEM slot to the end. */
     static final class Projection {
-        float x, y, scale;
+        float x, y, scale, endX, endY, endScale;
+        float oldX, oldY, oldScale, newX, newY, newScale;
 
         void set(float p, boolean rtl, float width, float height, float statusScale,
                  int left, int right, int rowHeight, int glyphWidth, float glyphScale) {
@@ -83,10 +84,22 @@ final class ShadeGeometry {
             float to = Math.min(1f, Math.min(available / meterWidth, height / rowHeight));
             float center = rtl ? left + glyphWidth * .5f : right - glyphWidth * .5f;
             float startX = width * .5f - center * from;
-            float endX = rtl ? -left * to : width - right * to;
+            endX = rtl ? -left * to : width - right * to;
+            endY = (height - rowHeight * to) * .5f;
+            endScale = to;
             scale = mix(from, to, t);
             x = mix(startX, endX, t);
             y = (height - rowHeight * scale) * .5f;
+        }
+
+        /** Express both measured reading strips in the current, moving battery canvas. */
+        void strips(float statusX, float statusY, float statusScale, float targetX, float targetY) {
+            oldScale = statusScale / scale;
+            oldX = (statusX - x) / scale - targetX;
+            oldY = (statusY - y) / scale - targetY;
+            newScale = endScale / scale;
+            newX = (endX - x) / scale + targetX * (newScale - 1f);
+            newY = (endY - y) / scale + targetY * (newScale - 1f);
         }
     }
 

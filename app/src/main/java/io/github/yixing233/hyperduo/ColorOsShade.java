@@ -166,8 +166,10 @@ final class ColorOsShade {
         if (!mapToMirror(cell, image, root, mirror)) return -1;
         row.set(cell);
         // Only cover the source strip if it really belongs to this replayed row.
-        if (strip != null && mapToMirror(stripCell, phoneStrip, root, mirror)
+        ColorOsReadings original = null;
+        if (phoneStrip instanceof ColorOsReadings && mapToMirror(stripCell, phoneStrip, root, mirror)
                 && stripCell.bottom > cell.top && stripCell.top < cell.bottom) {
+            original = (ColorOsReadings) phoneStrip;
             row.union(stripCell);
         }
         TrioSettings settings = TrioConfig.get();
@@ -181,9 +183,19 @@ final class ColorOsShade {
         int save = c.save();
         try {
             if (!c.clipRect(row)) return -1;
+            if (strip != null) {
+                projection.strips(stripCell.left - cell.left, stripCell.top - cell.top,
+                        original == null ? 1f : stripCell.width() / original.getWidth(),
+                        strip.getLeft(), strip.getTop());
+            } else if (original != null && position < .4f) {
+                int old = c.saveLayerAlpha(stripCell, Math.round(255 * (1f - ShadeGeometry.ramp(position, .05f, .4f))));
+                c.translate(stripCell.left, stripCell.top);
+                c.scale(stripCell.width() / original.getWidth(), stripCell.height() / original.getHeight());
+                original.draw(c);
+                c.restoreToCount(old);
+            }
             c.translate(cell.left + projection.x, cell.top + projection.y);
             c.scale(projection.scale, projection.scale);
-            if (!c.clipRect(0, 0, meter.getWidth(), height)) return -1;
             // The early frames need no native children. During reveal, keep the
             // layer set so dispatchDraw cannot recursively apply the morph twice.
             progress = position;
@@ -193,7 +205,7 @@ final class ColorOsShade {
                 meter.draw(c);
             }
             if (ShadeGeometry.transitioning(position))
-                drawTransition(c, settings, a, size, outside, reveal);
+                drawTransition(c, settings, a, size, outside, reveal, projection, original);
         } catch (Throwable error) {
             mirrorFailed = true;
             TrioHooks.log(TrioHooks.LOG_WARN, "ColorOS QS mirror unavailable: " + error);
@@ -226,7 +238,7 @@ final class ColorOsShade {
             boolean outside = a.boltMode == Prefs.BOLT_OUTSIDE && (state.charging || state.chargingPaused);
             TrioSizing.Metrics size = TrioSizing.measure(a, density, height, right - left, outside);
             if (size.width <= 0 || size.height <= 0 || size.scale <= 0f) return;
-            drawTransition(c, settings, a, size, outside, true);
+            drawTransition(c, settings, a, size, outside, true, null, null);
         } catch (Throwable error) {
             failed = true;
             TrioHooks.log(TrioHooks.LOG_WARN, "ColorOS QS transition disabled for this meter: " + error);
@@ -236,7 +248,8 @@ final class ColorOsShade {
     }
 
     private void drawTransition(Canvas c, TrioSettings settings, TrioAppearance a,
-                                TrioSizing.Metrics size, boolean outside, boolean hasNative) {
+                                TrioSizing.Metrics size, boolean outside, boolean hasNative,
+                                ShadeGeometry.Projection replay, ColorOsReadings original) {
         float originX = rtl ? left : right - size.width;
         float originY = (height - size.height) * .5f;
         if (source == null || source.bitmap.getWidth() != size.width || source.bitmap.getHeight() != size.height)
@@ -262,7 +275,7 @@ final class ColorOsShade {
                 c.translate(strip.getLeft(), strip.getTop());
                 float slack = (right - left - size.width) * .5f;
                 strip.drawTransition(c, progress, slack, moveDots ? signals : null,
-                        originX - strip.getLeft(), originY - strip.getTop(), frame.stroke, rtl);
+                        originX - strip.getLeft(), originY - strip.getTop(), frame.stroke, rtl, replay, original);
             } finally {
                 c.restoreToCount(save);
             }

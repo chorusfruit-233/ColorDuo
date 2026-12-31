@@ -81,7 +81,40 @@ public final class ShadeTest {
         }
     }
 
+    /** Project a narrow phone strip into a wide dual-SIM QS row without clipping its digits. */
+    private static void projectedReadings() {
+        for (boolean rtl : new boolean[]{false, true}) {
+            for (float ratio : new float[]{.8f, 1f, 1.5f, 2.4f}) {
+                float battery = 80 * ratio;
+                float phoneWidth = 68;
+                float available = battery + phoneWidth;
+                float statusX = rtl ? battery : -phoneWidth;
+                float targetX = rtl ? 80 : 0;
+                float bound = rtl ? 0 : -phoneWidth;
+                float end = Math.min(1, available / 272);
+                int left = rtl ? 0 : 192;
+                for (int i = 0; i <= 100; i++) {
+                    float p = i / 100f;
+                    ShadeGeometry.Projection row = new ShadeGeometry.Projection();
+                    row.set(p, rtl, battery, 90, ratio, left, left + 80, 84, 80, 1, available, 272);
+                    row.strips(statusX, 3, 1, targetX, 0);
+                    float origin = row.x + targetX * row.scale;
+                    float t = ShadeGeometry.outlineProgress(p);
+                    float x = origin + ShadeGeometry.mix(row.oldX, row.newX, t) * row.scale;
+                    float w = ShadeGeometry.mix(row.oldScale * phoneWidth, row.newScale * 192, t) * row.scale;
+                    check(x >= bound - .002f && x + w <= bound + available + .002f, "both digit edges remain visible");
+                    if (i == 0) {
+                        check(Math.abs(x - statusX) < .001f && Math.abs(w - phoneWidth) < .001f,
+                                "readings start at status text scale independent of glyph zoom");
+                    }
+                    if (i >= 56) check(Math.abs(w - end * 192) < .001f, "handoff matches QS width");
+                }
+            }
+        }
+    }
+
     private static void projection() {
+        projectedReadings();
         ShadeGeometry.Projection frame = new ShadeGeometry.Projection();
         for (boolean rtl : new boolean[]{false, true}) {
             // A 150% status glyph is replayed in an 80px row. The real meter
