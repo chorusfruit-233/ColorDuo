@@ -10,6 +10,13 @@
 
 package io.github.yixing233.hyperduo.ui
 
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyListState
 import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -288,6 +295,23 @@ private sealed interface Route : NavKey {
     data object Parts : Route
 }
 
+internal val PageContentWidth = 600.dp
+private val WideContentWidth = 1144.dp
+
+internal fun useTwoPanes(width: Dp, height: Dp): Boolean =
+    width > height && width >= 800.dp && height >= 480.dp
+
+@Composable
+private fun useTwoPanes(): Boolean {
+    val size = LocalWindowInfo.current.containerSize
+    val cutout = WindowInsets.displayCutout
+    val direction = LocalLayoutDirection.current
+    return with(LocalDensity.current) {
+        val width = size.width - cutout.getLeft(this, direction) - cutout.getRight(this, direction)
+        useTwoPanes(width.toDp(), size.height.toDp())
+    }
+}
+
 @Composable
 fun SettingsScreen(repository: SettingsRepository) {
     // Kept as explicit state objects, not just `by` delegates, because the nav
@@ -302,7 +326,8 @@ fun SettingsScreen(repository: SettingsRepository) {
     var editing by remember { mutableStateOf<RoleColor?>(null) }
     // Which component's sheet is open. Owned here rather than inside the page so the sheet
     // is not torn down and rebuilt as the lazy items around it recompose.
-    val partEditing = remember { mutableStateOf<TrioSettingsPart?>(null) }
+    val wide = useTwoPanes()
+    val partEditing = rememberSaveable { mutableStateOf<TrioSettingsPart?>(null) }
     var resettingColors by remember { mutableStateOf(false) }
     var restarting by remember { mutableStateOf(false) }
     // The section the page is on *is* the top of the back stack, rather than a
@@ -568,44 +593,54 @@ fun SettingsScreen(repository: SettingsRepository) {
                     pageStateHolder.SaveableStateProvider(currentTab.name) {
                         SettingsPage(
                             tab = currentTab,
+                            wide = wide,
                             isTop = currentTab == openTab,
                             bottomPadding = padding.calculateBottomPadding(),
                             onRestart = {
                                 restarter.reset()
                                 restarting = true
                             },
-                        ) {
+                        ) { listState, insets ->
                             when (currentTab) {
-                                SettingsTab.Drawing -> drawingTab(
+                                SettingsTab.Drawing -> DrawingEditor(
+                                    wide = wide,
+                                    listState = listState,
+                                    contentPadding = insets,
+                                    active = serviceState.value != null,
                                     settings = settingsState.value,
                                     update = { block -> update(block) },
-                                    onEditColor = { role -> editing = role },
+                                    onEditColor = { editing = it },
                                     onResetColors = { resettingColors = true },
-                                    // The style tiles preview the OTHER arrangement's own
-                                    // components, so they need a read of that arrangement
-                                    // rather than of the live one.
                                     snapshotForStyle = { style -> repository.readForStyle(style) },
                                 )
-                                // Not an item: this destination is a page in its own right and
-                                // brings its own list. Wrapping it in one lazy item is exactly
-                                // what removed the rubber band - the host had nothing left to
-                                // scroll once that single tall item was on screen.
-                                SettingsTab.Parts -> {
-                                    PartsPage(
-                                        settings = settingsState.value,
-                                        onEdit = { partEditing.value = it },
-                                        installingFont = installingFont,
-                                        onChooseFont = { fontPicker.launch(arrayOf("*/*")) },
-                                        onClearFont = { changeFont("") },
-                                    )
+                                SettingsTab.Parts -> PartsPage(
+                                    wide = wide,
+                                    editing = partEditing.value,
+                                    update = { block -> update(block) },
+                                    onEditColor = { editing = it },
+                                    onResetColors = { resettingColors = true },
+                                    listState = listState,
+                                    contentPadding = insets,
+                                    settings = settingsState.value,
+                                    onEdit = { partEditing.value = it },
+                                    installingFont = installingFont,
+                                    onChooseFont = { fontPicker.launch(arrayOf("*/*")) },
+                                    onClearFont = { changeFont("") },
+                                )
+                                SettingsTab.About -> SectionList(listState, insets, 12.dp,
+                                    leading = if (wide) ({
+                                        aboutStatus(settingsState.value, serviceState.value)
+                                    }) else null,
+                                ) {
+                                    if (!wide) aboutStatus(settingsState.value, serviceState.value)
+                                    aboutTab(
+                                        settingsState.value, updater, showMessage,
+                                        fileBusy = fileBusy,
+                                        onExport = { exportPicker.launch("ColorDuo-${System.currentTimeMillis()}.json") },
+                                        onImport = { importPicker.launch(arrayOf("*/*")) },
+                                        onRestart = { restarter.reset(); restarting = true },
+                                    ) { block -> update(block) }
                                 }
-                                SettingsTab.About -> aboutTab(
-                                    settingsState.value, serviceState.value, updater, showMessage,
-                                    fileBusy = fileBusy,
-                                    onExport = { exportPicker.launch("ColorDuo-${System.currentTimeMillis()}.json") },
-                                    onImport = { importPicker.launch(arrayOf("*/*")) },
-                                    onRestart = { restarter.reset(); restarting = true },
-                                ) { block -> update(block) }
                             }
                         }
                     }
@@ -618,7 +653,7 @@ fun SettingsScreen(repository: SettingsRepository) {
             // The component sheet, opened from the components page. Rendered here so it sits
             // above the page rather than inside its scroll.
             val editingPart = partEditing.value
-            if (editingPart != null) {
+            if (editingPart != null && !wide && openTab == SettingsTab.Parts) {
                 PartSettingsSheet(
                     show = true,
                     part = editingPart,
@@ -634,10 +669,7 @@ fun SettingsScreen(repository: SettingsRepository) {
                     },
                     onDismiss = { partEditing.value = null },
                     onDismissFinished = {},
-                    extraContent = if (editingPart == TrioSettingsPart.Appearance) ({
-                        FontSettingsRows(settingsState.value, installingFont,
-                            { fontPicker.launch(arrayOf("*/*")) }, { changeFont("") })
-                    }) else null,
+                    preview = { ComponentPreview(editingPart, settingsState.value) },
                 )
             }
             val current = editing
@@ -751,13 +783,16 @@ fun SettingsScreen(repository: SettingsRepository) {
 private fun SettingsPage(
     tab: SettingsTab,
     isTop: Boolean,
+    wide: Boolean,
     bottomPadding: Dp,
     onRestart: () -> Unit,
-    content: LazyListScope.() -> Unit,
+    content: @Composable (LazyListState, PaddingValues) -> Unit,
 ) {
+    val listState = rememberLazyListState()
     val scrollBehavior = MiuixScrollBehavior(rememberTopAppBarState())
     LaunchedEffect(isTop) {
         if (isTop) {
+            listState.scrollToItem(0)
             scrollBehavior.state.heightOffset = 0f
             scrollBehavior.state.contentOffset = 0f
         }
@@ -791,7 +826,7 @@ private fun SettingsPage(
             // than the bar so its gradient has room to fade, and without a clip on the
             // parent that overflow is painted below the bar - a hard horizontal edge across
             // the top of the page.
-            Box(modifier = Modifier.clipToBounds()) {
+            Box(Modifier.fillMaxWidth().clipToBounds(), contentAlignment = Alignment.TopCenter) {
                 if (barBlurSupported) {
                     // Light pass: present while the bar is expanded, gone once it collapses.
                     Box(
@@ -841,6 +876,8 @@ private fun SettingsPage(
                     )
                 }
                 TopAppBar(
+                    modifier = Modifier.windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
+                        .widthIn(max = if (wide) WideContentWidth else PageContentWidth),
                     title = pageTitle,
                     // Transparent on purpose: the bar's own background is now the two
                     // layers above (or the opaque fallback when shaders are unsupported),
@@ -869,17 +906,14 @@ private fun SettingsPage(
                 // Record the list alone: the top bar samples this backdrop.
                 .kyantLayerBackdrop(pageBackdrop)
                 .nestedScroll(scrollBehavior.nestedScrollConnection),
+            contentAlignment = Alignment.TopCenter,
         ) {
-            SectionList(
-                contentPadding = PaddingValues(
-                    start = 12.dp,
-                    top = padding.calculateTopPadding() + 12.dp,
-                    end = 12.dp,
-                    bottom = bottomPadding + 24.dp,
-                ),
-                isTop = isTop,
-                content = content,
-            )
+            content(listState, PaddingValues(
+                start = 12.dp,
+                top = padding.calculateTopPadding() + PageTopGap,
+                end = 12.dp,
+                bottom = bottomPadding + 24.dp,
+            ))
         }
     }
 }
@@ -1416,55 +1450,56 @@ private fun GlassIconButton(
     }
 }
 
-/**
- * The scrolling body of one destination: the shared header and then the rows of
- * whichever section this is.
- *
- * Each destination carries its own copy of the header 鈥?the preview and the strip
- * are the same two rows everywhere 鈥?because they have to scroll with the list
- * they belong to. A band pinned above the display would not: it would have to sit
- * outside every destination, which is a different page shape from the one the rows
- * were written for.
- *
- * The rows arrive as a [LazyListScope] builder rather than a composable so each
- * section keeps contributing plain `item {}`s: the list owns their identity and
- * therefore their state, and the shape of the four `*Tab` functions is unchanged.
- *
- * [isTop] is whether this destination is the section currently on screen 鈥?the top
- * of the back stack. It gates the reset to the first row, so a section opens at the
- * top every time the strip brings it forward rather than resuming where it was left.
- */
+internal val PageTopGap = 12.dp
+
 @Composable
-private fun SectionList(
+internal fun SectionList(
+    listState: LazyListState,
     contentPadding: PaddingValues,
-    isTop: Boolean,
+    spacing: Dp = 0.dp,
+    leading: (LazyListScope.() -> Unit)? = null,
     content: LazyListScope.() -> Unit,
 ) {
-    // A section is a place the reader arrives at, not a document they come back to:
-    // opening one starts at its first row. The offset therefore belongs to the visit
-    // and is not carried across. Saved page state can restore the old list position,
-    // so reset it explicitly on arrival, including an interrupted return transition.
-    //
-    // Keyed on [isTop] rather than run once, because the same composed list is
-    // covered and uncovered as sections change; the reset has to happen on each
-    // arrival, not on the composition that happened to create it.
-    val listState = rememberLazyListState()
-    LaunchedEffect(isTop) {
-        if (isTop) listState.scrollToItem(0)
+    if (leading != null) {
+        Row(
+            Modifier.windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
+                .widthIn(max = WideContentWidth).fillMaxSize(),
+        ) {
+            LazyColumn(
+                modifier = Modifier.weight(0.45f).fillMaxHeight(),
+                contentPadding = contentPadding,
+                verticalArrangement = Arrangement.spacedBy(spacing),
+                content = leading,
+            )
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.weight(0.55f).fillMaxHeight(),
+                contentPadding = contentPadding,
+                verticalArrangement = Arrangement.spacedBy(spacing),
+                content = content,
+            )
+        }
+        return
     }
-
     LazyColumn(
         state = listState,
         modifier = Modifier
-            .fillMaxSize()
-            // Match the reference's opaque page surface while both pages animate.
-            .background(MiuixTheme.colorScheme.surface),
+            .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
+            .widthIn(max = PageContentWidth)
+            .fillMaxSize(),
         contentPadding = contentPadding,
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        content()
-    }
+        verticalArrangement = Arrangement.spacedBy(spacing),
+        content = content,
+    )
 }
+
+/**
+ * The gate sentence for a gated row, or null when it is live.
+ *
+ * <p>The first dependency that is switched off wins, so a row needing two names
+ * the one the user is likeliest to fix first - reading order, top to bottom.
+ */
+
 /**
  * The gate sentence for a gated row, or null when it is live.
  *
@@ -1479,9 +1514,13 @@ private fun SliderSpec.firstHint(a: TrioAppearance): String? {
 
 
 /** About: activation state, the counters, module info, updates and the log switch. */
+private fun LazyListScope.aboutStatus(settings: TrioSettings, service: FrameworkService?) {
+    item { ActivatedRow(settings = settings, service = service) }
+    item { InfoCard(service = service) }
+}
+
 private fun LazyListScope.aboutTab(
     settings: TrioSettings,
-    service: FrameworkService?,
     updater: UpdateController,
     showMessage: (String) -> Unit,
     fileBusy: Boolean,
@@ -1557,8 +1596,6 @@ private fun LazyListScope.aboutTab(
     item { UpdateCard(updater, showMessage) }
     item { SectionTitle(stringResource(R.string.diagnostics_title)) }
     item { Card { ArrowPreference(title = stringResource(R.string.restart_title), onClick = onRestart) } }
-    item { ActivatedRow(settings = settings, service = service) }
-    item { InfoCard(service = service) }
     item {
         Card {
             SwitchPreference(

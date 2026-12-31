@@ -1,5 +1,6 @@
 package io.github.yixing233.hyperduo.ui
 
+import androidx.compose.ui.unit.dp
 import io.github.yixing233.hyperduo.Prefs
 import io.github.yixing233.hyperduo.R
 import io.github.yixing233.hyperduo.TrioAppearance
@@ -10,6 +11,34 @@ import org.junit.Test
 
 /** Execute the same row selectors and slider specs that the Compose sheets use. */
 class LayoutControlsTest {
+    @Test fun twoPaneLayoutRequiresUsableLandscapeWidthAndHeight() {
+        assertFalse(useTwoPanes(411.dp, 914.dp))
+        assertFalse(useTwoPanes(914.dp, 411.dp))
+        assertFalse(useTwoPanes(799.dp, 600.dp))
+        assertFalse(useTwoPanes(800.dp, 800.dp))
+        assertFalse(useTwoPanes(840.dp, 920.dp))
+        assertTrue(useTwoPanes(800.dp, 480.dp))
+        assertTrue(useTwoPanes(1100.dp, 700.dp))
+    }
+
+    @Test fun groupedEditorsAndOverallPlacementEachHaveOneOwner() {
+        val placement = geometrySliders().filter { it.scope == SliderScope.GroupPlacement }
+        for (style in listOf(Prefs.STYLE_RING, Prefs.STYLE_CAPSULE)) {
+            val s = settings(style)
+            val a = TrioAppearance.of(s)
+            val groups = componentGroups(s)
+            assertEquals(listOf(R.string.group_appearance, R.string.group_network,
+                R.string.group_charge, R.string.group_other), groups.map { it.first })
+            val parts = groups.flatMap { it.second }
+            assertEquals(parts.distinct(), parts)
+            assertEquals(TrioSettingsPart.entries.toSet() - TrioSettingsPart.Type, parts.toSet())
+            assertEquals(listOf(R.string.glyph_scale_title, R.string.glyph_dx_title, R.string.glyph_dy_title),
+                placement.map { it.titleRes(a) })
+            assertTrue(placement.all { it.halfUnits && it.step == 1 })
+            assertTrue(parts.flatMap { slidersForEditor(it, a) }.none { it in placement })
+        }
+    }
+
     @Test fun perStyleFontsKeepReadableFileNames() {
         org.junit.Assert.assertEquals("Clock.ttf", FontInstaller.fileLabel("/fonts/duo-123456-Clock.ttf"))
         org.junit.Assert.assertEquals("Old.ttf", FontInstaller.fileLabel("/fonts/Old.ttf"))

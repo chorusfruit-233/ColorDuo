@@ -16,12 +16,12 @@ import io.github.yixing233.hyperduo.ReleaseVariant
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.os.Build
 import android.provider.Settings
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.FileProvider
+import androidx.core.net.toUri
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -269,9 +269,7 @@ internal class UpdateController(private val context: Context) {
      *   the intent.
      */
     fun install(file: File): InstallResult {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
-            !context.packageManager.canRequestPackageInstalls()
-        ) {
+        if (!context.packageManager.canRequestPackageInstalls()) {
             return InstallResult.NeedsPermission
         }
         val uri: Uri = FileProvider.getUriForFile(
@@ -298,7 +296,7 @@ internal class UpdateController(private val context: Context) {
     /** Sends the user to the per-app "install unknown apps" switch. */
     fun openInstallPermissionScreen() {
         val intent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES)
-            .setData(Uri.parse("package:${context.packageName}"))
+            .setData("package:${context.packageName}".toUri())
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         runCatching { context.startActivity(intent) }
     }
@@ -310,7 +308,7 @@ internal class UpdateController(private val context: Context) {
      * card now sends the user to two different URLs through it.
      */
     fun openInBrowser(url: String) {
-        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+        val intent = Intent(Intent.ACTION_VIEW, url.toUri())
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         runCatching { context.startActivity(intent) }
     }

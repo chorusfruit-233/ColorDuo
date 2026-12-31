@@ -10,6 +10,20 @@
 
 package io.github.yixing233.hyperduo.ui
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.runtime.key
+import androidx.compose.ui.unit.Dp
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalWindowInfo
+import com.composables.icons.lucide.Moon
+import com.composables.icons.lucide.Sun
+import com.composables.icons.lucide.Monitor
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.zIndex
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -28,7 +42,6 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -226,73 +239,33 @@ private const val PREVIEW_TYPE = "5GA"
 /** Last placement, so a runtime override can be explained beside the preview. */
 private data class ZoneSelection(val zone: TrioZones.Zone, val part: TrioZones.Part)
 
-/**
- * The drawing page's body.
- *
- * @param settings the live snapshot, read at composition so a write is visible on
- *   the next frame: the page and the glyph have to agree about what is switched on,
- *   and the glyph is drawn from this same object.
- */
-internal fun LazyListScope.drawingTab(
-    settings: TrioSettings,
-    update: ((SettingsRepository) -> Unit) -> Unit,
-    onEditColor: (RoleColor) -> Unit,
-    onResetColors: () -> Unit,
-    /**
-     * The stored snapshot for a given arrangement, used by the style tiles.
-     *
-     * <p>A plain lambda rather than handing the whole repository down: the page only ever
-     * needs to READ one other snapshot, and a read accessor is what keeps that dependency
-     * from turning into "the page may write anything".
-     */
-    snapshotForStyle: (Int) -> TrioSettings,
-) {
-    item {
-        DrawingEditorCard(
-            settings = settings,
-            update = update,
-            onEditColor = onEditColor,
-            onResetColors = onResetColors,
-            snapshotForStyle = snapshotForStyle,
-        )
-    }
-}
-
-/**
- * The whole editor: what each third holds, the large glyph, and the state selector.
- *
- * <p>[settings] is the live snapshot rather than a local copy - a tap calls
- * straight through to the repository and the parent recomposes with the new value -
- * so there is no second model here to fall out of step with what the status bar
- * will draw.
- */
+/** Keep sheet and placement state alive when individual sections scroll off screen. */
 @Composable
-private fun DrawingEditorCard(
+internal fun DrawingEditor(
+    wide: Boolean,
+    listState: LazyListState,
+    contentPadding: PaddingValues,
+    active: Boolean,
     settings: TrioSettings,
     update: ((SettingsRepository) -> Unit) -> Unit,
     onEditColor: (RoleColor) -> Unit,
     onResetColors: () -> Unit,
     snapshotForStyle: (Int) -> TrioSettings,
 ) {
-    // Which component's settings dialog is open, if any. The named enum rather than
-    // the raw part, so the dialog can be titled with the row name the rest of the
-    // screen uses for it.
-    var editing by remember { mutableStateOf<TrioSettingsPart?>(null) }
+    var editing by rememberSaveable { mutableStateOf<TrioSettingsPart?>(null) }
     var sheetVisible by remember(editing) { mutableStateOf(editing != null) }
     var pendingColor by remember { mutableStateOf<RoleColor?>(null) }
     var pendingReset by remember { mutableStateOf(false) }
     // The zone whose picker is open, if any. One at a time: the picker is a dialog,
     // and two stacked pickers would be a state with no sensible dismissal order.
-    var picking by remember { mutableStateOf<TrioZones.Zone?>(null) }
-    // The capsule container's own sheet: its five sliders live there, one row away.
-    var containerSheet by remember { mutableStateOf(false) }
+    var picking by rememberSaveable(settings.trioStyle) { mutableStateOf<TrioZones.Zone?>(null) }
     // The third under the finger, so the guide can outline what a press would open.
     var pressed by remember { mutableStateOf<TrioZones.Zone?>(null) }
     var scene by rememberSaveable { mutableStateOf(PreviewScene.Normal) }
-    var previewTheme by rememberSaveable { mutableStateOf(0) }
+    var previewTheme by rememberSaveable { mutableIntStateOf(0) }
     var lastSelection by remember { mutableStateOf<ZoneSelection?>(null) }
 
-    val appearance = TrioAppearance.of(settings)
+    val appearance = remember(settings) { TrioAppearance.of(settings) }
     val systemDark = androidx.compose.foundation.isSystemInDarkTheme()
     val dark = when (previewTheme) { 1 -> false; 2 -> true; else -> systemDark }
 
@@ -303,13 +276,11 @@ private fun DrawingEditorCard(
         scene.wifiLevel, PREVIEW_TYPE, sims)
     // Which cell the page-level tabs show. Kept in the page rather than in a dialog so the
     // glyph above stays visible while the order is edited - which is the point of editing it.
-    var openZone by remember { mutableStateOf(TrioZones.Zone.CENTRE) }
+    var selectedZone by rememberSaveable(settings.trioStyle) { mutableStateOf(TrioZones.Zone.CENTRE) }
+    val openZone = selectedZone.takeIf { it in zonesFor(appearance) } ?: TrioZones.Zone.CENTRE
     val chooseZone: (TrioZones.Zone) -> Unit = { zone ->
-        // One path for every zone now. The capsule's left column used to be special-cased
-        // straight to the clock's settings, because the clock was pinned there and could not
-        // be moved; with four cells the clock is an ordinary piece, so tapping its cell opens
-        // that cell's picker like any other.
-        openZone = zone
+        if (wide) editing = null
+        selectedZone = zone
         pressed = zone
         picking = zone.takeUnless { appearance.duoOwns(it.ordinal) }
     }
@@ -334,232 +305,216 @@ private fun DrawingEditorCard(
         }
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        DrawingSection(R.string.drawing_master_title, PaddingValues(0.dp)) {
-            ContentControlRow(ContentControl.Enabled, settings, update)
-        }
-
-        DrawingSection(R.string.drawing_quick_edit_title) {
-            DrawingStyleSelector(
-                settings = settings,
-                scene = scene,
-                dark = dark,
-                snapshotForStyle = snapshotForStyle,
-                onSelect = { style ->
-                    lastSelection = null
-                    update { it.setTrioStyle(style) }
-                },
-            )
-            Text(
-                text = stringResource(R.string.drawing_state_title),
-                style = MiuixTheme.textStyles.subtitle,
-            )
-            SceneSelector(
-                selected = scene,
-                onSelect = { scene = it },
-                modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
-            )
-            LazyRow(
-                modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                items(listOf(R.string.drawing_theme_system, R.string.drawing_theme_light,
-                    R.string.drawing_theme_dark).withIndex().toList(), key = { it.index }) { entry ->
-                    SceneChip(stringResource(entry.value), previewTheme == entry.index) {
-                        previewTheme = entry.index
-                    }
-                }
-            }
-
-            DrawingGlyph(
-                settings = settings,
-                scene = scene,
-                dark = dark,
-                pressed = pressed,
-                onPressChange = { pressed = it },
-                // A press on the glyph opens that zone's picker: the request is not
-                // "flip something" but "put something else here", so pointing at the
-                // zone is choosing which slot to fill, and the list follows.
-                onPickZone = chooseZone,
-                onEditZone = edit@ { zone ->
-                    if (appearance.duoOwns(zone.ordinal)) {
-                        openZone = zone
-                        return@edit
-                    }
-                    val part = TrioZones.occupant(
-                        zone, appearance, scene.level, scene.charging,
-                        scene.wifiLevel, PREVIEW_TYPE, sims,
-                    )
-                    if (part == null) {
-                        picking = zone
-                    } else {
-                        editing = TrioSettingsPart.of(part)
-                    }
-                },
-                onEditBattery = { editing = TrioSettingsPart.Battery },
-                modifier = Modifier.fillMaxWidth().padding(top = 14.dp),
-            )
-
-            DrawingSizeControls(settings,scene,dark,update)
-
-            // The capsule container's shape, under Quick Edit because that is where the style
-            // tiles are: picking the capsule and then sizing it are the same decision, and the
-            // component-order section is about where pieces GO, not what holds them. Behind a
-            // row rather than inline - five sliders would double this section - and in the same
-            // sheet a component uses, since it answers the same kind of question.
-
-
-            if (!appearance.glyph) {
-                Text(
-                    text = stringResource(R.string.drawing_master_off),
-                    style = MiuixTheme.textStyles.footnote2,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    modifier = Modifier.padding(top = 10.dp),
-                )
-            }
-        }
-
-        // The capsule container, in the same shape as the About page's update row: a card of
-        // its own holding one ArrowPreference, whose insideMargin is the row's inset. It is
-        // NOT inside a DrawingSection, because that card already insets its content by the
-        // same 18dp - nesting the two added up and made the row read narrower than any other
-        // row on the screen.
-        run {
-            Card {
-                ArrowPreference(
-                    title = stringResource(R.string.structure_title),
-                    summary = stringResource(R.string.capsule_container_summary),
-                    insideMargin = DrawingItemMargin,
-                    onClick = { editing = TrioSettingsPart.Structure },
-                )
-            }
-        }
-
-        DrawingSection(R.string.drawing_order_title) {
-            // The strip lists the zones this arrangement actually has: three for the ring and
-            // the rectangle, four for the capsule (left, upper-right, lower-right, dots).
-            // Built from `zonesFor` rather than from Zone.entries so the capsule's extra
-            // cells cannot leak into a ring's strip.
-            val zones = zonesFor(appearance)
-            // Miuix's own outlined tab row, with nothing overridden. The page used to
-            // wrap this in a hand-drawn glass capsule (backdrop, blur, lens, contour
-            // border) to match the shell's floating bar, but that made the tabs a
-            // second material next to the cards they sit inside: the component's own
-            // contour already IS the outline, and re-drawing it by hand is one more
-            // copy of a shape the library ships.
-            TabRowWithContour(
-                tabs = zones.map { zone -> stringResource(zoneLabelRes(zone, appearance)) },
-                selectedTabIndex = zones.indexOf(openZone).coerceAtLeast(0),
-                onTabSelected = { index ->
-                    openZone = zones[index]
-                    pressed = null
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 12.dp),
-            )
-
-            val locked = appearance.duoOwns(openZone.ordinal)
-            val chain = if (locked) intArrayOf() else appearance.ringZones[openZone.ordinal]
-            // Shown whenever the signal is out of ring, not only when a signal row happens to
-            // be in this zone's list. Two different things go wrong without it, and both read
-            // as "the module stopped working":
-            //
-            //   1. a signal row IS listed here but draws nothing, because the reading moved
-            //      to the status bar - the list claims it is on screen when it is not;
-            //   2. nothing is listed here yet, and the user is about to add a signal row that
-            //      will never appear - which is worse, because there is no evidence at all.
-            //
-            // One sentence covers both: it says where the signal is, so "nothing here draws
-            // dots" stops being a mystery in either case.
-            if (appearance.signalOutOfRing) {
-                SignalOutOfRingNotice()
-            }
-            val actual = TrioZones.occupant(
-                openZone, appearance, scene.level, scene.charging,
-                scene.wifiLevel, PREVIEW_TYPE, sims,
-            )
-            Column(modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) {
-                if (chain.isEmpty()) {
-                    Text(
-                        text = stringResource(if (locked) R.string.duo_locked else R.string.drawing_priority_empty_summary),
-                        style = MiuixTheme.textStyles.footnote2,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
-                    )
-                }
-                chain.forEachIndexed { index, id ->
-                    val part = TrioZones.decodePart(id) ?: return@forEachIndexed
-                    PriorityPreferenceRow(
-                        index = index,
-                        part = part,
-                        lastIndex = chain.size - 1,
-                        isDrawing = part == actual,
-                        onMove = { i, delta -> reorderZone(openZone, i, delta) },
-                        onRemove = { reorderZone(openZone, index, REMOVE) },
-                        // The same sheet the library opens, so the two entrances cannot
-                        // disagree about what a piece's settings are.
-                        onEdit = { TrioSettingsPart.of(part)?.let { editing = it } },
-                    )
-                }
-            }
-
-            lastSelection?.let { selection ->
-                PlacementFeedback(selection, appearance, scene, sims)
-            }
-
-            Button(
-                enabled = !locked,
-                onClick = { picking = openZone },
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-            ) {
-                Text(stringResource(R.string.drawing_priority_add))
-            }
-            if (appearance.ring) {
-                SwitchPreference(
-                    checked = settings.duoMode,
-                    title = stringResource(R.string.duo_mode),
-                    summary = stringResource(R.string.duo_mode_summary),
-                    insideMargin = DrawingItemMargin,
-                    onCheckedChange = { enabled ->
-                        lastSelection = null
-                        update { it.setDuoMode(enabled) }
-                    },
-                )
-                if (appearance.duoMode) {
-                    ContentChoice(
-                        if (settings.duoBars) 1 else 0, R.string.duo_mobile_style, null,
-                        listOf(R.string.duo_original, R.string.duo_bars), emptyList(),
-                    ) { index -> update { it.setDuoBars(index == 1) } }
-                }
-            }
-
-        }
-
-        DrawingSection(R.string.drawing_outside_title) {
-            DrawingOutsideParts(settings, scene, dark,
-                onEdit = { editing = it },
-                onReorder = { order -> update { it.setOutOrder(order) } },
-            )
-        }
-
+    val windowHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
+    val previewHeight = if (wide) (windowHeight * .30f).coerceIn(144.dp, 280.dp)
+        else (windowHeight / 6).coerceIn(86.dp, 164.dp)
+    val detail = editing.takeIf { wide }
+    val sample = detail?.takeIf {
+        it == TrioSettingsPart.Shade || it == TrioSettingsPart.Readouts || (it == TrioSettingsPart.Type && appearance.typeOutOfRing) ||
+            (it == TrioSettingsPart.Mobile && appearance.stackedOut())
+    }
+    val surface = MiuixTheme.colorScheme.surface
+    // On short landscape windows a pinned preview leaves too little room to edit a row.
+    val pinPreview = !wide && windowHeight >= 480.dp
+    val pinScenes = pinPreview && windowHeight >= 600.dp && LocalDensity.current.fontScale <= 1.3f
+    val scenes: @Composable () -> Unit = {
+        SceneSelector(scene, { scene = it }, Modifier.fillMaxWidth(), wrap = wide)
+        if (sample == null) Text(
+            stringResource(R.string.preview_edit_hint),
+            style = MiuixTheme.textStyles.footnote2,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            modifier = Modifier.padding(start = 6.dp, top = 6.dp),
+        )
     }
 
+    val overview: LazyListScope.() -> Unit = {
+        item("master") {
+            Card {
+                SwitchPreference(
+                    checked = settings.enabled,
+                    title = stringResource(R.string.master_title),
+                    summary = stringResource(when {
+                        !active -> R.string.about_inactive_hint
+                        !settings.enabled -> R.string.drawing_master_off
+                        else -> R.string.about_activated
+                    }),
+                    insideMargin = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
+                    onCheckedChange = { value -> update { it.setEnabled(value) } },
+                )
+            }
+        }
+        item("style") {
+            DrawingStyleSelector(settings, scene, dark, snapshotForStyle) { style ->
+                editing = null
+                pressed = null
+                lastSelection = null
+                update { it.setTrioStyle(style) }
+            }
+        }
+        val preview: @Composable () -> Unit = {
+            val pin = if (pinPreview) Modifier.pinBelowTitle(listState, "preview") else Modifier
+            Column(Modifier.fillMaxWidth().then(pin).background(surface)) {
+                PreviewPanel(previewTheme, { previewTheme = it }, dark) {
+                    if (sample != null) {
+                        DrawingSettingsPreview(sample, settings, scene, dark, previewHeight)
+                    } else DrawingGlyph(
+                        settings = settings,
+                        scene = scene,
+                        dark = dark,
+                        pressed = pressed,
+                        onPressChange = { pressed = it },
+                        // A press on the glyph opens that zone's picker: the request is not
+                        // "flip something" but "put something else here", so pointing at the
+                        // zone is choosing which slot to fill, and the list follows.
+                        onPickZone = chooseZone,
+                        onEditZone = edit@ { zone ->
+                            if (appearance.duoOwns(zone.ordinal)) {
+                                selectedZone = zone
+                                return@edit
+                            }
+                            val part = TrioZones.occupant(
+                                zone, appearance, scene.level, scene.charging,
+                                scene.wifiLevel, PREVIEW_TYPE, sims,
+                            )
+                            if (part == null) {
+                                picking = zone.takeUnless { appearance.duoOwns(it.ordinal) }
+                            } else {
+                                editing = TrioSettingsPart.of(part)
+                            }
+                        },
+                        onEditBattery = { editing = TrioSettingsPart.Battery },
+                        modifier = Modifier.fillMaxWidth().height(previewHeight),
+                    )
+                }
+                if (pinScenes) scenes()
+            }
+        }
+        if (pinPreview) stickyHeader(key = "preview") { preview() } else item("preview") { preview() }
+        if (!pinScenes) item("scenes") { Column { scenes() } }
+    }
+    BackHandler(enabled = detail != null && picking == null) { editing = null }
+    val rightState = if (detail == null) listState else key(detail) { rememberLazyListState() }
+    SectionList(
+        listState = rightState,
+        contentPadding = contentPadding,
+        leading = overview.takeIf { wide },
+    ) {
+        if (!wide) overview()
+        if (detail != null) {
+            inlineEditor(rightState, detail, settings, update, onEditColor, onResetColors, ringSettings) { editing = null }
+            return@SectionList
+        }
+        item("size") {
+            DrawingSection(R.string.group_scale, PaddingValues(top = 2.dp)) {
+                DrawingSizeControls(settings, scene, dark, update)
+            }
+        }
+        item("structure") {
+            Box(Modifier.padding(top = 12.dp)) {
+                Card {
+                    ArrowPreference(
+                        title = stringResource(R.string.structure_title),
+                        summary = placementSummary(TrioSettingsPart.Structure, settings, appearance),
+                        insideMargin = DrawingItemMargin,
+                        onClick = { editing = TrioSettingsPart.Structure },
+                    )
+                }
+            }
+        }
+        item("order") {
+            DrawingSection(R.string.drawing_order_title, PaddingValues(horizontal = 12.dp, vertical = 12.dp)) {
+                val zones = zonesFor(appearance)
+                ZoneSelector(
+                    zones.map { zone -> stringResource(zoneLabelRes(zone, appearance)) },
+                    zones.indexOf(openZone).coerceAtLeast(0),
+                ) { index ->
+                    selectedZone = zones[index]
+                    pressed = null
+                }
+                val locked = appearance.duoOwns(openZone.ordinal)
+                val chain = if (locked) intArrayOf() else appearance.ringZones[openZone.ordinal]
+                // Shown whenever the signal is out of ring, not only when a signal row happens to
+                // be in this zone's list. Two different things go wrong without it, and both read
+                // as "the module stopped working":
+                //
+                //   1. a signal row IS listed here but draws nothing, because the reading moved
+                //      to the status bar - the list claims it is on screen when it is not;
+                //   2. nothing is listed here yet, and the user is about to add a signal row that
+                //      will never appear - which is worse, because there is no evidence at all.
+                //
+                // One sentence covers both: it says where the signal is, so "nothing here draws
+                // dots" stops being a mystery in either case.
+                if (appearance.signalOutOfRing) {
+                    SignalOutOfRingNotice()
+                }
+                val actual = TrioZones.occupant(
+                    openZone, appearance, scene.level, scene.charging,
+                    scene.wifiLevel, PREVIEW_TYPE, sims,
+                )
+                Column(modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) {
+                    if (chain.isEmpty()) {
+                        Text(
+                            text = stringResource(if (locked) R.string.duo_locked else R.string.drawing_priority_empty_summary),
+                            style = MiuixTheme.textStyles.footnote2,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
+                        )
+                    }
+                    chain.forEachIndexed { index, id ->
+                        val part = TrioZones.decodePart(id) ?: return@forEachIndexed
+                        PriorityPreferenceRow(
+                            index = index,
+                            part = part,
+                            lastIndex = chain.size - 1,
+                            isDrawing = part == actual,
+                            onMove = { i, delta -> reorderZone(openZone, i, delta) },
+                            onRemove = { reorderZone(openZone, index, REMOVE) },
+                            // The same sheet the library opens, so the two entrances cannot
+                            // disagree about what a piece's settings are.
+                            onEdit = { TrioSettingsPart.of(part)?.let { editing = it } },
+                        )
+                    }
+                }
 
-    // The container sheet. Same surface as a component's, because it answers the same kind
-    // of question - and it needs the same inset handling, or the last slider sits under the
-    // gesture bar.
-    if (containerSheet) {
-        val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-        OverlayBottomSheet(
-            show = true,
-            title = stringResource(R.string.capsule_container_title),
-            onDismissRequest = { containerSheet = false },
-        ) {
-            Column(modifier = Modifier.fillMaxWidth()
-                .heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.72f).dp)
-                .verticalScroll(rememberScrollState()).padding(bottom = bottomInset)) {
-                CapsuleContainerRows(settings, update, Modifier.padding(horizontal = 4.dp))
+                lastSelection?.takeIf { it.zone == openZone }?.let { selection ->
+                    PlacementFeedback(selection, appearance, scene, sims)
+                }
+
+                Button(
+                    enabled = !locked,
+                    onClick = { picking = openZone },
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                ) {
+                    Text(stringResource(R.string.drawing_priority_add))
+                }
+                if (appearance.ring) {
+                    SwitchPreference(
+                        checked = settings.duoMode,
+                        title = stringResource(R.string.duo_mode),
+                        summary = stringResource(R.string.duo_mode_summary),
+                        insideMargin = DrawingItemMargin,
+                        onCheckedChange = { enabled ->
+                            lastSelection = null
+                            update { it.setDuoMode(enabled) }
+                        },
+                    )
+                    if (appearance.duoMode) {
+                        ContentChoice(
+                            if (settings.duoBars) 1 else 0, R.string.duo_mobile_style, null,
+                            listOf(R.string.duo_original, R.string.duo_bars), emptyList(),
+                        ) { index -> update { it.setDuoBars(index == 1) } }
+                    }
+                }
+
+            }
+
+        }
+        item("outside") {
+            DrawingSection(R.string.drawing_outside_title) {
+                DrawingOutsideParts(settings, scene, dark,
+                    onEdit = { editing = it },
+                    onReorder = { order -> update { it.setOutOrder(order) } },
+                )
             }
         }
     }
@@ -591,7 +546,7 @@ private fun DrawingEditorCard(
     }
 
     val current = editing
-    if (current != null) {
+    if (!wide && current != null) {
         PartSettingsSheet(
             show = sheetVisible,
             part = current,
@@ -634,6 +589,73 @@ private fun DrawingEditorCard(
     }
 }
 
+/** The toolbar pushes the header down before LazyColumn treats it as pinned.
+ * Keep it above the following rows throughout that part of the scroll too. */
+private fun Modifier.pinBelowTitle(state: LazyListState, key: String) = zIndex(1f).graphicsLayer {
+    val header = state.layoutInfo.visibleItemsInfo.firstOrNull { it.key == key }
+    translationY = (-(header?.offset ?: 0) - PageTopGap.toPx()).coerceAtLeast(0f)
+}
+
+@Composable
+private fun PreviewPanel(theme: Int, onTheme: (Int) -> Unit, dark: Boolean, content: @Composable () -> Unit) {
+    val label = when (theme) {
+        1 -> R.string.drawing_theme_light
+        2 -> R.string.drawing_theme_dark
+        else -> R.string.drawing_theme_system
+    }
+    Box(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+        Column { content() }
+        IconButton(
+            onClick = { onTheme((theme + 1) % 3) },
+            modifier = Modifier.align(Alignment.TopEnd).size(48.dp),
+        ) {
+            Icon(
+                imageVector = when (theme) {
+                    1 -> Lucide.Sun
+                    2 -> Lucide.Moon
+                    else -> Lucide.Monitor
+                },
+                contentDescription = stringResource(R.string.preview_background, stringResource(label)),
+                tint = (if (dark) Color.White else Color.Black).copy(alpha = 0.7f),
+                modifier = Modifier.size(20.dp),
+            )
+        }
+    }
+}
+
+private fun LazyListScope.inlineEditor(
+    state: LazyListState,
+    part: TrioSettingsPart,
+    settings: TrioSettings,
+    update: ((SettingsRepository) -> Unit) -> Unit,
+    onEditColor: (RoleColor) -> Unit,
+    onResetColors: () -> Unit,
+    ringSettings: TrioSettings = settings,
+    onBack: () -> Unit,
+) {
+    stickyHeader(key = "editorTitle") {
+        Row(
+            Modifier.fillMaxWidth().pinBelowTitle(state, "editorTitle")
+                .background(MiuixTheme.colorScheme.surface).padding(bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
+                Icon(Lucide.ChevronLeft, contentDescription = stringResource(R.string.tablet_back),
+                    tint = MiuixTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
+            }
+            Text(stringResource(editorLabel(part, TrioAppearance.of(settings))),
+                style = MiuixTheme.textStyles.body1, fontWeight = FontWeight.SemiBold)
+        }
+    }
+    item(part) {
+        Card {
+            Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                PartSettingsContent(part, settings, update, onEditColor, onResetColors, ringSettings)
+            }
+        }
+    }
+}
+
 /** A labelled card using the same section rhythm as the settings page. */
 @Composable
 private fun DrawingSection(
@@ -653,21 +675,48 @@ private fun DrawingSection(
     }
 }
 
-/**
- * The components page: one row per component.
- *
- * <p>Emitted into the host list as a single item, like the drawing page, so the list that
- * scrolls it is the same one that scrolls every other page.
- */
-internal fun LazyListScope.PartsPage(
+@Composable
+internal fun PartsPage(
+    wide: Boolean,
+    editing: TrioSettingsPart?,
+    update: ((SettingsRepository) -> Unit) -> Unit,
+    onEditColor: (RoleColor) -> Unit,
+    onResetColors: () -> Unit,
+    listState: LazyListState,
+    contentPadding: PaddingValues,
     settings: TrioSettings,
-    onEdit: (TrioSettingsPart) -> Unit,
+    onEdit: (TrioSettingsPart?) -> Unit,
     installingFont: Boolean,
     onChooseFont: () -> Unit,
     onClearFont: (String) -> Unit,
 ) {
-    items(partsForPage(settings), key = { it.name }, contentType = { "component" }) { part ->
-        PartRow(part, settings.trioStyle == Prefs.STYLE_RING, onClick = { onEdit(part) })
+    val a = TrioAppearance.of(settings)
+    val groups = remember(a.style) { componentGroups(settings) }
+    val detail = editing.takeIf { wide }
+    BackHandler(enabled = detail != null) { onEdit(null) }
+    val rightState = if (detail == null) listState else key(detail) { rememberLazyListState() }
+    val preview: LazyListScope.() -> Unit = {
+        item("componentPreview") {
+            ComponentPreview(detail, settings, wide = true)
+        }
+    }
+    SectionList(
+        rightState, contentPadding, 6.dp, leading = preview.takeIf { wide },
+    ) {
+        if (detail != null) {
+            inlineEditor(rightState, detail, settings, update, onEditColor, onResetColors) { onEdit(null) }
+            return@SectionList
+        }
+        groups.forEach { (heading, parts) ->
+            item(heading) {
+                DrawingSection(heading, PaddingValues(0.dp)) {
+                    parts.forEach { part ->
+                        PartRow(part, settings, a) { onEdit(part) }
+                    }
+                }
+            }
+        }
+        item("font") { FontSettingsRows(settings, installingFont, onChooseFont, onClearFont) }
     }
 }
 
@@ -713,41 +762,119 @@ internal fun FontSettingsRows(settings: TrioSettings, installingFont: Boolean,
         }
 }
 
-/** The components this arrangement can hold, in the order the page lists them. */
-/**
- * The components this arrangement can hold, in page order.
- *
- * <p>Takes the SETTINGS, not an appearance: it has to be callable from a LazyListScope, which
- * is not a composable scope, and the only thing it needs is which arrangement is in force.
- */
-internal fun partsForPage(settings: TrioSettings): List<TrioSettingsPart> {
-    // The clock and memory reading both need an assignable slot.
-    val style = Prefs.normalizeTrioStyle(settings.trioStyle)
-    val slotted = style == Prefs.STYLE_RING || style == Prefs.STYLE_CAPSULE
-    return listOf(TrioSettingsPart.Appearance, TrioSettingsPart.Battery, TrioSettingsPart.Wifi,
-        TrioSettingsPart.Mobile, TrioSettingsPart.Value, TrioSettingsPart.Bolt,
-        TrioSettingsPart.Readouts, TrioSettingsPart.Shade) +
-        if (slotted) listOf(TrioSettingsPart.Clock, TrioSettingsPart.Memory) else emptyList()
+/** A component has one owner even when it can be reached from multiple preview cells. */
+internal fun componentGroups(settings: TrioSettings): List<Pair<Int, List<TrioSettingsPart>>> {
+    val slotted = TrioAppearance.of(settings).slotted
+    return listOf(
+        R.string.group_appearance to listOf(TrioSettingsPart.Appearance, TrioSettingsPart.Structure,
+            TrioSettingsPart.Shade),
+        R.string.group_network to listOf(TrioSettingsPart.Wifi, TrioSettingsPart.Mobile),
+        R.string.group_charge to listOf(TrioSettingsPart.Battery, TrioSettingsPart.Value, TrioSettingsPart.Bolt),
+        R.string.group_other to listOfNotNull(TrioSettingsPart.Clock.takeIf { slotted },
+            TrioSettingsPart.Memory.takeIf { slotted }, TrioSettingsPart.Readouts),
+    )
+}
+
+internal fun partsForPage(settings: TrioSettings) = componentGroups(settings).flatMap { it.second }
+
+internal fun editorLabel(part: TrioSettingsPart, a: TrioAppearance): Int = when {
+    part == TrioSettingsPart.Battery && a.ring -> R.string.drawing_part_ring
+    part == TrioSettingsPart.Type -> R.string.show_wifi_title
+    else -> drawingPartLabel(part)
 }
 
 @Composable
-private fun PartRow(
-    part: TrioSettingsPart,
-    ring: Boolean,
-    onClick: () -> Unit,
-) {
-    // The row is its NAME and nothing else. A summary was tried - the first size row, then a
-    // placeholder for the cards that only hold colours - and both were noise: the number is
-    // one tap away in the sheet the row opens, and "this one has no size" is a sentence about
-    // the absence of a feature, which is not what a list of components is for.
-    Card {
-        ArrowPreference(
-            title = stringResource(if (part == TrioSettingsPart.Battery && ring)
-                R.string.drawing_part_ring else drawingPartLabel(part)),
-            summary = null,
-            insideMargin = SettingsItemMargin,
-            onClick = onClick,
-        )
+private fun PartRow(part: TrioSettingsPart, settings: TrioSettings, a: TrioAppearance, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick)
+            .heightIn(min = 58.dp).padding(start = 18.dp, end = 14.dp, top = 10.dp, bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(stringResource(editorLabel(part, a)), modifier = Modifier.weight(1f),
+            style = MiuixTheme.textStyles.body1, color = MiuixTheme.colorScheme.onSurface)
+        Text(placementSummary(part, settings, a), modifier = Modifier.weight(0.94f),
+            style = MiuixTheme.textStyles.footnote1, textAlign = TextAlign.End,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+        Icon(Lucide.ChevronRight, contentDescription = null, modifier = Modifier.size(18.dp),
+            tint = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+    }
+}
+
+@Composable
+private fun placementSummary(part: TrioSettingsPart, s: TrioSettings, a: TrioAppearance): String {
+    val off = stringResource(R.string.mobile_type_off)
+    val native = stringResource(R.string.ring_position_native)
+    val outside = stringResource(R.string.mobile_type_outside)
+    val emptyCapsule = a.capsule && a.ringZones.all { it.isEmpty() }
+    fun zoneOf(piece: TrioZones.Part) = zonesFor(a).firstOrNull {
+        a.ringZones[it.ordinal].contains(TrioZones.encodePart(piece))
+    }
+    val zone = part.part?.let(::zoneOf)
+    val placement = zone?.let { stringResource(zoneLabelRes(it, a)) }
+    return when (part) {
+        TrioSettingsPart.Appearance -> {
+            val scale = s.glyphScale.toString().removeSuffix(".0")
+            stringResource(if (a.capsule) R.string.trio_style_capsule else R.string.trio_style_ring) + " · $scale%"
+        }
+        TrioSettingsPart.Battery -> stringResource(R.string.outline_summary, s.ringStroke)
+        TrioSettingsPart.Structure -> stringResource(when {
+            a.capsule && a.capsuleColumns == 3 -> R.string.capsule_columns_three
+            a.capsule -> R.string.capsule_columns_two
+            a.splitMode == 1 -> R.string.layout_split
+            else -> R.string.layout_classic
+        })
+        TrioSettingsPart.Shade -> stringResource(when {
+            s.shadeNative && (s.shadeDetails || s.shadeType != Prefs.SHADE_TYPE_AUTO
+                || s.shadeSignal != Prefs.SHADE_STACKED) -> R.string.shade_custom
+            s.shadeNative -> R.string.summary_native_battery
+            s.shadeDetails -> R.string.summary_custom
+            else -> R.string.summary_follow
+        })
+        TrioSettingsPart.Wifi -> when {
+            a.duoMode -> stringResource(R.string.duo_mode)
+            a.followsTypePosition() -> zoneOf(TrioZones.Part.TYPE)?.let { stringResource(zoneLabelRes(it, a)) } ?: native
+            !a.wifi -> native
+            emptyCapsule -> stringResource(R.string.drawing_hint_right)
+            else -> placement ?: native
+        }
+        TrioSettingsPart.Mobile -> {
+            val sim1 = a.showSim1 && zoneOf(TrioZones.Part.SIM_1) != null
+            val sim2 = a.showSim2 && zoneOf(TrioZones.Part.SIM_2) != null
+            when {
+                a.duoMode -> stringResource(if (a.duoBars) R.string.duo_bars else R.string.duo_original)
+                a.drawsSimPair() -> stringResource(R.string.signal_layout_paired)
+                a.stackedOut() && a.dataSimOnly -> stringResource(R.string.data_sim_only_title)
+                a.parallelSignal -> stringResource(R.string.parallel_signal_title)
+                a.stackedOut() -> stringResource(R.string.stacked_signal_title)
+                !a.mobile || a.signalOutOfRing -> native
+                sim1 && sim2 -> stringResource(R.string.summary_dual)
+                sim1 -> stringResource(R.string.drawing_occupant_sim_1)
+                sim2 -> stringResource(R.string.drawing_occupant_sim_2)
+                emptyCapsule -> stringResource(R.string.summary_auto)
+                else -> placement ?: native
+            }
+        }
+        TrioSettingsPart.Type -> when {
+            a.combinedSignal() -> stringResource(R.string.summary_combined)
+            a.typeOutOfRing -> outside
+            a.typeInRing -> placement ?: if (emptyCapsule) stringResource(R.string.drawing_hint_right) else off
+            else -> off
+        }
+        TrioSettingsPart.Value -> if (!a.value) native else placement ?:
+            if (emptyCapsule) stringResource(R.string.drawing_hint_right) else native
+        TrioSettingsPart.Bolt -> {
+            val choices = boltPositionOptions(s)
+            stringResource(choices[boltChoice(s, choices)])
+        }
+        TrioSettingsPart.Memory -> placement ?: off
+        TrioSettingsPart.Clock -> placement ?: if (emptyCapsule) stringResource(R.string.drawing_hint_left) else native
+        TrioSettingsPart.Readouts -> when {
+            s.perfPower && s.perfTemp -> stringResource(R.string.summary_both)
+            s.perfPower -> stringResource(R.string.perf_power_title)
+            s.perfTemp -> stringResource(R.string.perf_temp_title)
+            else -> off
+        }
     }
 }
 
@@ -766,7 +893,7 @@ private fun DrawingStyleSelector(
 ) {
     val styles = listOf(Prefs.STYLE_RING, Prefs.STYLE_CAPSULE)
     val labels = listOf(R.string.trio_style_ring, R.string.trio_style_capsule)
-    Row(Modifier.fillMaxWidth().padding(bottom = 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         styles.forEachIndexed { index, style ->
             val chosen = settings.trioStyle == style
             val sample = if (chosen) settings else remember(style, settings.trioStyle, settings.fontPath) {
@@ -861,21 +988,49 @@ private fun DrawingSmallPreview(
  * Compose layer from showing a square edge underneath the 12dp it rounds to.
  */
 @Composable
+internal fun ComponentPreview(part: TrioSettingsPart?, settings: TrioSettings, wide: Boolean = false) {
+    var scene by rememberSaveable(part) {
+        mutableStateOf(when (part) {
+            TrioSettingsPart.Type -> PreviewScene.NoWifi
+            TrioSettingsPart.Bolt -> PreviewScene.Charging
+            TrioSettingsPart.Value -> PreviewScene.Critical
+            else -> PreviewScene.Normal
+        })
+    }
+    val systemDark = androidx.compose.foundation.isSystemInDarkTheme()
+    if (wide) {
+        var theme by rememberSaveable { mutableIntStateOf(0) }
+        val dark = when (theme) { 1 -> false; 2 -> true; else -> systemDark }
+        val height = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
+        DrawingSection(R.string.tablet_status_preview) {
+            PreviewPanel(theme, { theme = it }, dark) {
+                DrawingSettingsPreview(part, settings, scene, dark, (height * .34f).coerceIn(156.dp, 300.dp))
+            }
+            if (part != TrioSettingsPart.Shade && part != TrioSettingsPart.Readouts) SceneSelector(scene, { scene = it }, Modifier.fillMaxWidth().padding(top = 8.dp), wrap = true)
+        }
+    } else {
+        DrawingSettingsPreview(part, settings, scene, systemDark)
+        if (part != TrioSettingsPart.Shade && part != TrioSettingsPart.Readouts) SceneSelector(scene, { scene = it }, Modifier.fillMaxWidth().padding(vertical = 10.dp))
+    }
+}
+
+@Composable
 private fun DrawingSettingsPreview(
-    part: TrioSettingsPart, settings: TrioSettings, scene: PreviewScene, dark: Boolean,
+    part: TrioSettingsPart?, settings: TrioSettings, scene: PreviewScene, dark: Boolean,
+    height: Dp = 92.dp,
 ) {
     val a = TrioAppearance.of(settings)
     val shape = RoundedCornerShape(12.dp)
     if (part == TrioSettingsPart.Readouts || part == TrioSettingsPart.Shade) {
         val shade = part == TrioSettingsPart.Shade
-        DrawingReadoutSample(settings, dark, Modifier.fillMaxWidth().height(92.dp), shade)
+        DrawingReadoutSample(settings, dark, Modifier.fillMaxWidth().height(height), shade)
         Text(stringResource(if (shade) R.string.shade_preview else R.string.drawing_readout_sample_summary),
             style = MiuixTheme.textStyles.footnote2,
             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             modifier = Modifier.padding(vertical = 4.dp))
     } else {
         DrawingSmallPreview(settings, scene, dark,
-            Modifier.fillMaxWidth().height(92.dp).clip(shape),
+            Modifier.fillMaxWidth().height(height).clip(shape),
             outType = part == TrioSettingsPart.Type && a.typeOutOfRing && !a.combinedSignal(),
             outSignal = (part == TrioSettingsPart.Mobile && a.stackedOut()) ||
                 (part == TrioSettingsPart.Type && a.combinedSignal()),
@@ -921,11 +1076,21 @@ private fun DrawingReadoutSample(settings: TrioSettings, dark: Boolean, modifier
     val base = TrioAppearance.of(settings)
     val a = if (shade) base.controlCenter else base
     val sample = sampleReadings(a)
-    val readings = if (sample.isNotEmpty()) sample else listOf(if (shade) "—" else "32°C")
+    val readings = sample.ifEmpty { listOf("32°C") }
     val textMeasurer = rememberTextMeasurer()
     val density = LocalDensity.current
     BoxWithConstraints(modifier.clip(RoundedCornerShape(12.dp))
         .background(if (dark) Color(0xFF1C1B1F) else Color(0xFFF2F2F7)), contentAlignment = Alignment.Center) {
+        if (shade && sample.isEmpty()) {
+            Text(
+                stringResource(R.string.shade_readings_off),
+                style = MiuixTheme.textStyles.body2,
+                color = (if (dark) Color.White else Color.Black).copy(alpha = 0.65f),
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(horizontal = 18.dp),
+            )
+            return@BoxWithConstraints
+        }
         // Fit the cell on both axes, measured rather than estimated: the widest line at a
         // trial size gives the width factor, and the number of lines gives the height one.
         // Whatever the longer constraint says wins, so nothing is ever clipped.
@@ -1646,30 +1811,31 @@ private fun DrawingSizeControls(
     dark: Boolean,
     update: ((SettingsRepository) -> Unit) -> Unit,
 ) {
-    val a=TrioAppearance.of(settings)
     val density=LocalDensity.current
     val inset=WindowInsets.statusBars.getTop(density)
     val height=if(inset>0) inset else with(density) { 32.dp.roundToPx() }
-    for (spec in geometrySliders().filter { it.halfUnits }) SliderRow(spec, settings, update)
-    Text(stringResource(R.string.readability_size_limit),
-        style=MiuixTheme.textStyles.footnote2,
-        color=MiuixTheme.colorScheme.onSurfaceVariantSummary)
-    Text(stringResource(R.string.readability_actual_preview),style=MiuixTheme.textStyles.subtitle)
-    AndroidView(
-        modifier=Modifier.fillMaxWidth().height(72.dp).clip(RoundedCornerShape(12.dp)),
-        factory={ context -> TrioPreviewView(context).also {
-            it.setPhysicalHeightLimit(height)
-            applyPreviewState(it,settings,scene,dark)
-        } },
-        update={ view ->
-            view.setPhysicalHeightLimit(height)
-            applyPreviewState(view,settings,scene,dark)
-        },
-    )
-    Text(stringResource(R.string.readability_actual_hint),
-        style=MiuixTheme.textStyles.footnote2,
-        color=MiuixTheme.colorScheme.onSurfaceVariantSummary)
-
+    for (spec in geometrySliders().filter { it.scope == SliderScope.GroupPlacement }) SliderRow(spec, settings, update)
+    Column(Modifier.padding(start = 18.dp, end = 18.dp, bottom = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(stringResource(R.string.readability_size_limit),
+            style=MiuixTheme.textStyles.footnote2,
+            color=MiuixTheme.colorScheme.onSurfaceVariantSummary)
+        Text(stringResource(R.string.readability_actual_preview),style=MiuixTheme.textStyles.subtitle)
+        AndroidView(
+            modifier=Modifier.fillMaxWidth().height(72.dp).clip(RoundedCornerShape(12.dp)),
+            factory={ context -> TrioPreviewView(context).also {
+                it.setPhysicalHeightLimit(height)
+                applyPreviewState(it,settings,scene,dark)
+            } },
+            update={ view ->
+                view.setPhysicalHeightLimit(height)
+                applyPreviewState(view,settings,scene,dark)
+            },
+        )
+        Text(stringResource(R.string.readability_actual_hint),
+            style=MiuixTheme.textStyles.footnote2,
+            color=MiuixTheme.colorScheme.onSurfaceVariantSummary)
+    }
 }
 
 @Composable
@@ -1705,8 +1871,6 @@ private fun DrawingGlyph(
 
     Box(
         modifier = modifier
-            .fillMaxWidth(0.94f)
-            .aspectRatio(1f)
             .clip(RoundedCornerShape(16.dp))
             .pointerInput(settings, scene) {
                 detectTapGestures(
@@ -1859,8 +2023,25 @@ private fun SceneSelector(
     selected: PreviewScene,
     onSelect: (PreviewScene) -> Unit,
     modifier: Modifier = Modifier,
+    wrap: Boolean = false,
 ) {
-    LazyRow(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    if (wrap) {
+        FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            PreviewScene.entries.forEach { entry ->
+                SceneChip(stringResource(entry.labelRes), selected == entry) { onSelect(entry) }
+            }
+        }
+        return
+    }
+    val scroll = rememberLazyListState(initialFirstVisibleItemIndex = selected.ordinal)
+    LaunchedEffect(selected) {
+        val visible = scroll.layoutInfo.visibleItemsInfo.firstOrNull { it.index == selected.ordinal }
+        if (visible == null || visible.offset < 0 || visible.offset + visible.size > scroll.layoutInfo.viewportEndOffset) {
+            scroll.scrollToItem(selected.ordinal)
+        }
+    }
+    LazyRow(state = scroll, modifier = modifier, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         items(PreviewScene.entries, key = { it.name }) { entry ->
             SceneChip(
                 label = stringResource(entry.labelRes),
@@ -1872,6 +2053,28 @@ private fun SceneSelector(
 }
 
 /** One state chip. */
+@Composable
+private fun ZoneSelector(labels: List<String>, selected: Int, onSelect: (Int) -> Unit) {
+    val measurer = rememberTextMeasurer()
+    val style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.Bold)
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
+        // The contour uses equal slots. Avoid truncating a long zone name even when selected.
+        val slot = (constraints.maxWidth - with(LocalDensity.current) { 8.dp.roundToPx() }) / labels.size
+        val padding = with(LocalDensity.current) { 12.dp.roundToPx() }
+        if (labels.all { measurer.measure(it, style).size.width + padding <= slot }) {
+            TabRowWithContour(tabs = labels, selectedTabIndex = selected,
+                onTabSelected = onSelect, modifier = Modifier.fillMaxWidth())
+        } else {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                labels.forEachIndexed { index, label ->
+                    SceneChip(label, index == selected) { onSelect(index) }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun SceneChip(label: String, selected: Boolean, onClick: () -> Unit) {
     Box(

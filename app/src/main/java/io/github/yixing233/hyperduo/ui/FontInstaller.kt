@@ -92,7 +92,6 @@ internal object FontInstaller {
                     // permissions of a freshly written file are not enough on
                     // their own.
                     target.setReadable(WORLD_READ, false)
-                    dir.setReadable(WORLD_READ, false)
                     dir.setExecutable(true, false)
                     Result.Installed(target.absolutePath, name)
                 }

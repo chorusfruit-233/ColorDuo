@@ -151,6 +151,7 @@
     <string name="shade_current">Battery current (absolute)</string>
     <string name="shade_voltage">Battery pack voltage</string>
     <string name="group_shade">Control Center</string>
+    <string name="shade_readings_off">Control Center readings are off</string>
     <string name="shade_preview">Sample Control Center readings. A single available reading is centered.</string>
     <string name="bolt_outside">Outside bolt</string>
     <string name="bolt_contour">Outline bolt</string>
@@ -551,4 +552,21 @@
     <string name="capsule_columns_title">Interior columns</string>
     <string name="capsule_columns_two">Two (left / right)</string>
     <string name="capsule_columns_three">Three (left / middle / right)</string>
+    <string name="tablet_status_preview">Status bar preview</string>
+    <string name="tablet_back">Back to list</string>
+    <string name="shade_custom">Custom display</string>
+    <string name="preview_background">Change preview background (%1$s)</string>
+    <string name="preview_edit_hint">Tap to place a component. Hold to edit it.</string>
+    <string name="group_appearance">Layout and appearance</string>
+    <string name="group_network">Signal and network</string>
+    <string name="group_charge">Battery and charging</string>
+    <string name="group_other">Other components</string>
+    <string name="outline_summary">Stroke %1$d</string>
+    <string name="summary_native_battery">System battery</string>
+    <string name="summary_custom">Custom readings</string>
+    <string name="summary_follow">Match status bar</string>
+    <string name="summary_dual">Separate SIM rows</string>
+    <string name="summary_auto">Auto</string>
+    <string name="summary_combined">Above signal</string>
+    <string name="summary_both">Power and temperature</string>
 </resources>

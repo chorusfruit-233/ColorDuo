@@ -173,6 +173,7 @@
     <string name="shade_current">电池电流（绝对值）</string>
     <string name="shade_voltage">电池组电压</string>
     <string name="group_shade">控制中心</string>
+    <string name="shade_readings_off">控制中心读数已关闭</string>
     <string name="shade_preview">控制中心读数示例。只有一项可用时自动居中。</string>
     <string name="bolt_outside">环外闪电</string>
     <string name="bolt_contour">轮廓闪电</string>
@@ -550,4 +551,21 @@
     <string name="capsule_columns_title">内部格数</string>
     <string name="capsule_columns_two">两格（左 / 右）</string>
     <string name="capsule_columns_three">三格（左 / 中 / 右）</string>
+    <string name="tablet_status_preview">状态栏预览</string>
+    <string name="tablet_back">返回列表</string>
+    <string name="shade_custom">自定义显示</string>
+    <string name="preview_background">切换预览背景，当前%1$s</string>
+    <string name="preview_edit_hint">轻点预览调整位置，长按编辑组件</string>
+    <string name="group_appearance">布局与外观</string>
+    <string name="group_network">信号与网络</string>
+    <string name="group_charge">电池与充电</string>
+    <string name="group_other">其他组件</string>
+    <string name="outline_summary">描边 %1$d</string>
+    <string name="summary_native_battery">原生电池</string>
+    <string name="summary_custom">自定义读数</string>
+    <string name="summary_follow">跟随状态栏</string>
+    <string name="summary_dual">双卡分排</string>
+    <string name="summary_auto">自动</string>
+    <string name="summary_combined">信号上方</string>
+    <string name="summary_both">功率和温度</string>
 </resources>

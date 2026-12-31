@@ -130,7 +130,7 @@ private const val WEIGHT_STEP = 100
  *   glyph as a whole rather than to one switchable piece. The drawing page's
  *   long-press dialog filters on this.
  */
-internal enum class SliderScope { Shared, SplitLeft, SplitRight, CapsuleStructure, PairedSignal }
+internal enum class SliderScope { Shared, GroupPlacement, SplitLeft, SplitRight, CapsuleStructure, PairedSignal }
 
 internal class SliderSpec(
     val group: GeometryGroup,
@@ -458,21 +458,21 @@ private fun buildGeometrySliders(): List<SliderSpec> {
             write = { r, v -> r.setGlyphHalfPct(v) },
             titleRes = { R.string.glyph_scale_title },
             summaryRes = { R.string.glyph_scale_summary },
-            enabled = { it.glyph }, suffix = "%", halfUnits = true,
+            enabled = { it.glyph }, suffix = "%", halfUnits = true, scope = SliderScope.GroupPlacement,
         ),
         SliderSpec(
             group = GeometryGroup.Scale, part = null,
             min = -Prefs.MAX_GLYPH_OFFSET, max = Prefs.MAX_GLYPH_OFFSET,
             read = { it.glyphDx }, write = { r, v -> r.setGlyphDx(v) },
             titleRes = { R.string.glyph_dx_title }, summaryRes = { R.string.glyph_dx_summary },
-            enabled = { it.glyph }, suffix = " dp", halfUnits = true,
+            enabled = { it.glyph }, suffix = " dp", halfUnits = true, scope = SliderScope.GroupPlacement,
         ),
         SliderSpec(
             group = GeometryGroup.Scale, part = null,
             min = -Prefs.MAX_GLYPH_OFFSET, max = Prefs.MAX_GLYPH_OFFSET,
             read = { it.glyphDy }, write = { r, v -> r.setGlyphDy(v) },
             titleRes = { R.string.glyph_dy_title }, summaryRes = { R.string.glyph_dy_summary },
-            enabled = { it.glyph }, suffix = " dp", halfUnits = true,
+            enabled = { it.glyph }, suffix = " dp", halfUnits = true, scope = SliderScope.GroupPlacement,
         ),
         SliderSpec(
             group = GeometryGroup.Scale,
@@ -1057,7 +1057,8 @@ internal fun slidersForEditor(part: TrioSettingsPart, a: TrioAppearance): List<S
     }
     return rows.filter { spec ->
         visibleParameter(spec,a) && when (spec.scope) {
-            SliderScope.Shared -> !spec.halfUnits
+            SliderScope.Shared -> true
+            SliderScope.GroupPlacement -> false
             SliderScope.CapsuleStructure -> a.capsule // Its dedicated, scrollable sheet owns these.
             SliderScope.SplitLeft -> a.ring && a.splitMode == 1
             SliderScope.SplitRight -> a.ring && a.splitMode == 1 && a.splitLink == 0
@@ -1118,20 +1119,14 @@ internal fun PartSettingsSheet(
     onDismissFinished: () -> Unit,
     preview: (@Composable () -> Unit)? = null,
     ringSettings: TrioSettings = settings,
-    extraContent: (@Composable () -> Unit)? = null,
 ) {
     // Old preview/outside shortcuts resolve to the same canonical network editor.
     if (part == TrioSettingsPart.Type) {
         PartSettingsSheet(show, TrioSettingsPart.Wifi, settings, update, onEditColor,
-            onResetColors, onDismiss, onDismissFinished, preview, ringSettings, extraContent)
+            onResetColors, onDismiss, onDismissFinished, preview, ringSettings)
         return
     }
     val a = remember(settings) { TrioAppearance.of(settings) }
-    val rows = slidersForEditor(part, a) +
-        if (part == TrioSettingsPart.Wifi) slidersForEditor(TrioSettingsPart.Type, a) else emptyList()
-    val controls = contentControlsFor(part, settings) +
-        if (part == TrioSettingsPart.Wifi) contentControlsFor(TrioSettingsPart.Type, settings) else emptyList()
-    val colors = roleColorsForEditor(part)
     val configuration = LocalConfiguration.current
     val compact = configuration.screenHeightDp < 600 || configuration.fontScale > 1.3f
     val maxHeight = (configuration.screenHeightDp * 0.72f).dp
@@ -1168,98 +1163,135 @@ internal fun PartSettingsSheet(
                 Column(modifier = Modifier.weight(1f, fill = false)
                     .verticalScroll(rememberScrollState()).padding(horizontal = 4.dp)) {
                     if (compact) preview?.invoke()
-                    if (part == TrioSettingsPart.Appearance) {
-                        ArrowPreference(title = stringResource(R.string.color_reset_all), onClick = onResetColors)
-                    }
-                    if (controls.isNotEmpty()) Text(stringResource(R.string.edit_display))
-                    controls.filter { advancedGroup(it) == null && it != ContentControl.PairShape }
-                        .forEach { control -> ContentControlRow(control, settings, update, ringSettings) }
-                    if (part != TrioSettingsPart.Wifi && part != TrioSettingsPart.Shade)
-                        Text(stringResource(R.string.edit_appearance))
-                if (rows.isEmpty() && colors.isEmpty() && controls.isEmpty() && part != TrioSettingsPart.Appearance) {
-                    Text(
-                        text = stringResource(R.string.drawing_settings_none),
-                        style = MiuixTheme.textStyles.footnote1,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        modifier = Modifier.padding(vertical = 8.dp),
-                    )
-                }
-
-                if (part == TrioSettingsPart.Appearance) {
-                    SwitchPreference(
-                        checked = a.roleColors,
-                        title = stringResource(R.string.color_role_title),
-                        insideMargin = SettingsItemMargin,
-                        enabled = a.glyph,
-                        onCheckedChange = { value -> update { it.setRoleColors(value) } },
-                    )
-
-                }
-
-                    if (part == TrioSettingsPart.Battery || part == TrioSettingsPart.Value && a.lowShowsValue) {
-                        IntSlider(
-                            value = settings.lowThreshold,
-                            min = Prefs.MIN_LOW_THRESHOLD,
-                            max = Prefs.MAX_LOW_THRESHOLD,
-                            title = stringResource(R.string.low_threshold_title),
-                            summary = stringResource(
-                                R.string.low_threshold_summary,
-                                Prefs.DEF_LOW_THRESHOLD,
-                                Prefs.MIN_LOW_THRESHOLD,
-                                Prefs.MAX_LOW_THRESHOLD,
-                            ),
-                            enabled = a.glyph && (a.roleColors || a.lowShowsValue),
-                            onValueChange = { value -> update { it.setLowThreshold(value) } },
-                        )
-                    }
-                if (colors.isNotEmpty() && !a.roleColors) Text(stringResource(R.string.colors_global_hint))
-                extraContent?.invoke()
-                rows.filter { it.enabled(a) && visibleParameter(it,a) && !isAdvancedSlider(it, a) }
-                    .sortedBy { parameterOrder(it,a) }.forEach { spec ->
-                    SliderRow(spec, settings, update)
-                }
-
-                if(ContentControl.PairShape in controls) ContentControlRow(ContentControl.PairShape,settings,update,ringSettings)
-
-                colors.forEach { role ->
-                    ArrowPreference(
-                        title = stringResource(role.labelRes),
-                        summary = stringResource(R.string.color_field_summary),
-                        insideMargin = SettingsItemMargin,
-                        startAction = {
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Swatch(colorFor(settings, role, onDark = true))
-                                Swatch(colorFor(settings, role, onDark = false))
-                            }
-                        },
-                        // Gated on the same two switches the colour page uses: with
-                        // per-role colours off these values are not read at all, so
-                        // editing them here would change nothing on screen.
-                        enabled = a.glyph && a.roleColors,
-                        onClick = { onEditColor(role) },
-                    )
-                }
-
-                // Each disclosure owns its controls and sliders as children AFTER its row.
-                advancedGroupsFor(rows, controls, a).forEach { group ->
-                    androidx.compose.runtime.key(part, group, a.style) {
-                        AdvancedParameterSection(group, part, rows, controls, a, settings,
-                            update, ringSettings)
-                    }
-                }
-
-                    if (colors.isNotEmpty()) {
-                    ArrowPreference(
-                        title = stringResource(R.string.color_reset_component),
-                        summary = stringResource(R.string.color_reset_summary),
-                        insideMargin = SettingsItemMargin,
-                        enabled = a.glyph && a.roleColors,
-                        onClick = { update { it.resetComponentColors(colors.map { role -> role.name }) } },
-                    )
-                    }
+                    PartSettingsContent(part, settings, update, onEditColor, onResetColors, ringSettings)
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun EditorHeading(titleRes: Int) {
+    Text(
+        stringResource(titleRes),
+        style = MiuixTheme.textStyles.footnote1,
+        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+        modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
+    )
+}
+
+/** The phone sheet and wide editor use exactly the same controls and storage paths. */
+@Composable
+internal fun PartSettingsContent(
+    selected: TrioSettingsPart,
+    settings: TrioSettings,
+    update: ((SettingsRepository) -> Unit) -> Unit,
+    onEditColor: (RoleColor) -> Unit,
+    onResetColors: () -> Unit,
+    ringSettings: TrioSettings = settings,
+) {
+    val part = if (selected == TrioSettingsPart.Type) TrioSettingsPart.Wifi else selected
+    val a = remember(settings) { TrioAppearance.of(settings) }
+    val rows = slidersForEditor(part, a) +
+        if (part == TrioSettingsPart.Wifi) slidersForEditor(TrioSettingsPart.Type, a) else emptyList()
+    val controls = contentControlsFor(part, settings) +
+        if (part == TrioSettingsPart.Wifi) contentControlsFor(TrioSettingsPart.Type, settings) else emptyList()
+    val tiers = listOf(RoleColor.Charging, RoleColor.QuickCharging, RoleColor.FlashCharging, RoleColor.SuperCharging)
+    val colors = when {
+        part != TrioSettingsPart.Bolt -> roleColorsForEditor(part)
+        a.boltMode == Prefs.BOLT_COLOR -> tiers
+        a.boltMode == Prefs.BOLT_NATIVE || a.boltMode == Prefs.BOLT_HIDDEN -> emptyList()
+        else -> roleColorsForEditor(part)
+    }
+    fun colorEnabled(role: RoleColor) = a.glyph && (a.roleColors ||
+        (a.boltMode == Prefs.BOLT_COLOR && role in tiers))
+    if (part == TrioSettingsPart.Appearance) {
+        ArrowPreference(title = stringResource(R.string.color_reset_all), onClick = onResetColors)
+    }
+    if (controls.isNotEmpty()) EditorHeading(R.string.edit_display)
+    controls.filter { advancedGroup(it) == null && it != ContentControl.PairShape }
+        .forEach { control -> ContentControlRow(control, settings, update, ringSettings) }
+    if (part != TrioSettingsPart.Wifi && (rows.isNotEmpty() || colors.isNotEmpty()))
+        EditorHeading(R.string.edit_appearance)
+    if (rows.isEmpty() && colors.isEmpty() && controls.isEmpty() && part != TrioSettingsPart.Appearance) {
+        Text(
+            text = stringResource(R.string.drawing_settings_none),
+            style = MiuixTheme.textStyles.footnote1,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            modifier = Modifier.padding(vertical = 8.dp),
+        )
+    }
+
+    if (part == TrioSettingsPart.Appearance) {
+        SwitchPreference(
+            checked = a.roleColors,
+            title = stringResource(R.string.color_role_title),
+            insideMargin = SettingsItemMargin,
+            enabled = a.glyph,
+            onCheckedChange = { value -> update { it.setRoleColors(value) } },
+        )
+
+    }
+
+    if (part == TrioSettingsPart.Battery || part == TrioSettingsPart.Value && a.lowShowsValue) {
+        IntSlider(
+            value = settings.lowThreshold,
+            min = Prefs.MIN_LOW_THRESHOLD,
+            max = Prefs.MAX_LOW_THRESHOLD,
+            title = stringResource(R.string.low_threshold_title),
+            summary = stringResource(
+                R.string.low_threshold_summary,
+                Prefs.DEF_LOW_THRESHOLD,
+                Prefs.MIN_LOW_THRESHOLD,
+                Prefs.MAX_LOW_THRESHOLD,
+            ),
+            enabled = a.glyph && (a.roleColors || a.lowShowsValue),
+            onValueChange = { value -> update { it.setLowThreshold(value) } },
+        )
+    }
+    if (colors.isNotEmpty() && colors.none(::colorEnabled)) EditorHeading(R.string.colors_global_hint)
+    rows.filter { it.enabled(a) && visibleParameter(it,a) && !isAdvancedSlider(it, a) }
+        .sortedBy { parameterOrder(it,a) }.forEach { spec ->
+        SliderRow(spec, settings, update)
+    }
+
+    if(ContentControl.PairShape in controls) ContentControlRow(ContentControl.PairShape,settings,update,ringSettings)
+
+    colors.forEach { role ->
+        ArrowPreference(
+            title = stringResource(role.labelRes),
+            summary = stringResource(R.string.color_field_summary),
+            insideMargin = SettingsItemMargin,
+            startAction = {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Swatch(colorFor(settings, role, onDark = true))
+                    Swatch(colorFor(settings, role, onDark = false))
+                }
+            },
+            // Gated on the same two switches the colour page uses: with
+            // per-role colours off these values are not read at all, so
+            // editing them here would change nothing on screen.
+            enabled = colorEnabled(role),
+            onClick = { onEditColor(role) },
+        )
+    }
+
+    // Each disclosure owns its controls and sliders as children AFTER its row.
+    advancedGroupsFor(rows, controls, a).forEach { group ->
+        androidx.compose.runtime.key(part, group, a.style) {
+            AdvancedParameterSection(group, part, rows, controls, a, settings,
+                update, ringSettings)
+        }
+    }
+
+    if (colors.isNotEmpty()) {
+        ArrowPreference(
+            title = stringResource(R.string.color_reset_component),
+            summary = stringResource(R.string.color_reset_summary),
+            insideMargin = SettingsItemMargin,
+            enabled = colors.any(::colorEnabled),
+            onClick = { update { it.resetComponentColors(colors.map { role -> role.name }) } },
+        )
     }
 }
 
