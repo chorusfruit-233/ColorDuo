@@ -302,7 +302,11 @@ public final class TrioRenderer {
     }
 
     public static int maxValueSize(TrioAppearance appearance) {
-        return maxNumberSize(appearance, Prefs.PART_VALUE);
+        return maxNumberSize(appearance, Prefs.PART_VALUE, false);
+    }
+
+    public static int maxValueEndSize(TrioAppearance appearance) {
+        return maxNumberSize(appearance, Prefs.PART_VALUE, true);
     }
 
     // A narrow three-column cell can use a slightly condensed face before
@@ -311,7 +315,7 @@ public final class TrioRenderer {
     static final int PREVIEW_MEMORY_PERCENT = 68;
 
     public static int maxMemorySize(TrioAppearance a) {
-        if (!a.capsule) return maxNumberSize(a, Prefs.PART_MEMORY);
+        if (!a.capsule) return maxNumberSize(a, Prefs.PART_MEMORY, false);
         for (int z = 0; z < a.ringZones.length; z++) {
             if (!a.zoneVisible(z)) continue;
             for (int part : a.ringZones[z]) {
@@ -349,7 +353,7 @@ public final class TrioRenderer {
     }
 
     // Each slider follows only its own slots, typeface weight and widest strings.
-    private static int maxNumberSize(TrioAppearance appearance, int target) {
+    private static int maxNumberSize(TrioAppearance appearance, int target, boolean ends) {
         if (!appearance.ring) return appearance.capsule
                 ? Prefs.MAX_CAPSULE_VALUE_SIZE : Prefs.MAX_VALUE_SIZE;
         setFont(appearance.fontPath);
@@ -361,6 +365,7 @@ public final class TrioRenderer {
         int maximum = 0;
         for (int z = 0; z < 3; z++) for (int part : appearance.ringZones[z]) {
             if (part != target) continue;
+            if (target == Prefs.PART_VALUE && ends != (z != Prefs.ZONE_CENTRE)) continue;
             final String wide = part == Prefs.PART_MEMORY ? "100%" : "100";
             final String pair = part == Prefs.PART_MEMORY ? "88%" : "88";
             maximum = Math.max(maximum, Prefs.MIN_VALUE_SIZE);
@@ -382,6 +387,11 @@ public final class TrioRenderer {
             case Prefs.PART_TYPE -> a.typeWeight;
             default -> a.clockWeight;
         };
+    }
+
+    private static int ringReadingSize(TrioAppearance a, int part, int zone) {
+        return part == Prefs.PART_VALUE && zone != Prefs.ZONE_CENTRE
+                ? a.valueEndSize : readingSize(a, part);
     }
 
     private static int readingSize(TrioAppearance a, int part) {
@@ -756,7 +766,7 @@ public final class TrioRenderer {
                         : part == Prefs.PART_MEMORY ? memoryText()
                         : TrioState.sClockText;
                 if (text != null && !text.isEmpty()) {
-                    final float requested = readingSize(a, part);
+                    final float requested = ringReadingSize(a, part, z);
                     applyWeight(readingWeight(a, part));
                     TEXT.setTextSize(requested);
                     // Type is fitted to the THIRD it sits in, not to the small
@@ -822,7 +832,7 @@ public final class TrioRenderer {
                     :part==Prefs.PART_TYPE?type:TrioState.sClockText;
             if(text==null || text.isEmpty()) return 0f;
             applyWeight(readingWeight(a, part));
-            final float requested = readingSize(a, part);
+            final float requested = ringReadingSize(a, part, zone);
             final int suffix=part==Prefs.PART_TYPE?a.typeSuffixScale:100;
             final float size=ringTextSize(text,requested,zone,a.ringStroke,suffix,ring.parts);
             reach=centredTextReach(text,size,suffix);
@@ -1132,13 +1142,13 @@ public final class TrioRenderer {
         // user asks for is not capped by width reserved for a string that is not on screen.
         drawCapsuleCell(canvas, stroke, TrioZones.Zone.TOP, cap, level, boltColor,
                 wifiLevel, mobileType, fg, a, wifiStandard);
-        if (a.capsuleColumns == 2)
+        if (a.capsuleColumns == 2 && !a.capsuleCentered)
             drawCapsuleCell(canvas, stroke, TrioZones.Zone.CENTRE, cap, level, boltColor,
                     wifiLevel, mobileType, fg, a, wifiStandard);
         drawCapsuleCell(canvas, stroke, TrioZones.Zone.BOTTOM, cap, level, boltColor,
                 wifiLevel, mobileType, fg, a, wifiStandard);
 
-        if (a.capsuleColumns == 3) {
+        if (a.capsuleColumns == 3 || a.capsuleCentered) {
             drawCapsuleColumns(canvas, stroke, cap, level, boltColor, wifiLevel,
                     mobileType, slotLevels, fg, a, wifiStandard, radioMuted);
             return;
@@ -1156,18 +1166,41 @@ public final class TrioRenderer {
                 slotLevels, mobileType, fg, a, wifiStandard);
     }
 
-    /** Three independently editable body cells, with stable bounds for every component. */
+    // Use the resolved body slots, so a lone reading recentres when its neighbour
+    // disappears. Top and bottom openings do not count as occupied body cells.
+    private static int bodyColumns(TrioAppearance a, TrioAppearance.Capsule cap) {
+        if (a.capsuleColumns == 3) return 3;
+        int left = TrioZones.Zone.LEFT.ordinal(), right = Prefs.ZONE_CENTRE;
+        boolean hasLeft = cap.parts[left] != Prefs.PART_NONE || cap.dotParts[left] == Prefs.PART_SIM_PAIR;
+        boolean hasRight = cap.parts[right] != Prefs.PART_NONE || cap.dotParts[right] == Prefs.PART_SIM_PAIR;
+        return hasLeft && hasRight ? 2 : 1;
+    }
+
+    private static float cellWidth(float stroke, int columns) {
+        if (columns == 3) return TrioGeometry.capColumnWidth(stroke);
+        float span = TrioGeometry.capTextRight(stroke) - TrioGeometry.capTextLeft(stroke);
+        return columns == 1 ? span : (span - TrioGeometry.CAP_TEXT_GAP) / 2f;
+    }
+
+    private static float cellCentre(float stroke, int columns, int column) {
+        if (columns == 3) return TrioGeometry.capColumnCentre(stroke, column);
+        float half = cellWidth(stroke, columns) / 2f;
+        return column == 0 ? TrioGeometry.capTextLeft(stroke) + half : TrioGeometry.capTextRight(stroke) - half;
+    }
+
     private static void drawCapsuleColumns(Canvas c, float stroke, TrioAppearance.Capsule cap,
             int level, int boltColor, int wifiLevel, String type, int[] slotLevels, int fg,
             TrioAppearance a, String standard, boolean radioMuted) {
-        float width = TrioGeometry.capColumnWidth(stroke);
+        int columns = bodyColumns(a, cap);
+        float width = cellWidth(stroke, columns);
         for (int column = 0; column < 3; column++) {
+            if (column == 1 && columns != 3) continue;
             int zone = column == 0 ? TrioZones.Zone.LEFT.ordinal()
                     : column == 1 ? TrioZones.Zone.MIDDLE.ordinal() : TrioZones.Zone.CENTRE.ordinal();
             int part = cap.parts[zone];
             float dx = column == 0 ? a.capsuleLeftDx : column == 2 ? a.capsuleRightDx : 0;
             float dy = column == 0 ? a.capsuleLeftDy : column == 2 ? a.capsuleRightDy : 0;
-            float cx = TrioGeometry.capColumnCentre(stroke, column) + dx;
+            float cx = cellCentre(stroke, columns, column) + dx;
             float cy = TrioGeometry.capInteriorCy(stroke) + dy;
             if (cap.dotParts[zone] == Prefs.PART_SIM_PAIR && !radioMuted) {
                 float scale = Math.min(1f, width / (2f * TrioGeometry.capPairHalfWidth(a)));
@@ -2331,7 +2364,7 @@ public final class TrioRenderer {
             }
         } else if(a.capsule) {
             float stroke=a.ringStroke*TrioGeometry.CAP_STROKE_RATIO;
-            int[] parts=a.capsule(-1,false,3,"",0,true).parts;
+            int[] parts = a.capsule(-1,false,3,"",0,true).parts;
             float scale=TrioGeometry.capWifiScale(stroke)*a.wifiScaleFactor();
             if(scale>0)for(int z=0;z<parts.length;z++)if(parts[z]==Prefs.PART_WIFI) {
                 boolean opening=z==0||z==2;
@@ -2341,15 +2374,22 @@ public final class TrioRenderer {
                 float cy=opening?TrioGeometry.capOpeningCy(z==0,stroke):
                         TrioGeometry.capInteriorCy(stroke)+(z==3?a.capsuleLeftDy:a.capsuleRightDy);
                 float cellScale = scale, rightEdge = TrioGeometry.capReadingEdge(stroke,false);
-                if (a.capsuleColumns == 3 && !opening) {
+                if ((a.capsuleColumns == 3 || a.capsuleCentered) && !opening) {
                     int column = z == 3 ? 0 : z == Prefs.ZONE_CAPSULE_MIDDLE ? 1 : 2;
                     float dx = column == 0 ? a.capsuleLeftDx : column == 2 ? a.capsuleRightDx : 0;
                     float dy = column == 0 ? a.capsuleLeftDy : column == 2 ? a.capsuleRightDy : 0;
-                    float width = TrioGeometry.capColumnWidth(stroke);
-                    cx = TrioGeometry.capColumnCentre(stroke,column) + dx;
                     cy = TrioGeometry.capInteriorCy(stroke) + dy;
-                    cellScale = capsuleWifiScale(stroke,a,width);
-                    rightEdge = cx + width / 2;
+                    // Either neighbour can disappear between updates. Reserve for
+                    // both the single and paired positions without moving the arcs.
+                    for (int columns = a.capsuleCentered ? 1 : 3; columns <= a.capsuleColumns; columns++) {
+                        float width = cellWidth(stroke, columns);
+                        cx = cellCentre(stroke, columns, column) + dx;
+                        cellScale = capsuleWifiScale(stroke,a,width);
+                        includeWifiBadge(box,a,cx,cy,cellScale,Float.POSITIVE_INFINITY,0,
+                                (width/2-1f)/cellScale,
+                                (TrioGeometry.capInteriorBottom(stroke)-cy-1f)/cellScale);
+                    }
+                    continue;
                 }
                 includeWifiBadge(box,a,cx,cy,cellScale,Float.POSITIVE_INFINITY,0,
                         opening?WIFI_BADGE_RIGHT:(rightEdge-cx-1f)/cellScale,

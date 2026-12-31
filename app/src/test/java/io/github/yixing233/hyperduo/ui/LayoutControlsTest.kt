@@ -59,6 +59,29 @@ class LayoutControlsTest {
         signalMode = Prefs.SIGNAL_IN_RING
     }
 
+    @Test fun firstBatchControlsFollowTheCurrentStyle() {
+        val ring = settings()
+        fun valueTitles(s: TrioSettings): List<Int> {
+            val a = TrioAppearance.of(s)
+            return slidersForEditor(TrioSettingsPart.Value, a).map { it.titleRes(a) }
+        }
+        assertTrue(ContentControl.LowShowsValue in contentControlsFor(TrioSettingsPart.Value, ring))
+        assertTrue(R.string.value_centre_size_title in valueTitles(ring))
+        assertTrue(R.string.value_end_size_title in valueTitles(ring))
+        ring.duoMode = true
+        assertFalse(ContentControl.LowShowsValue in contentControlsFor(TrioSettingsPart.Value, ring))
+        assertFalse(R.string.value_centre_size_title in valueTitles(ring))
+        assertTrue(R.string.value_end_size_title in valueTitles(ring))
+        val cap = settings(Prefs.STYLE_CAPSULE)
+        assertTrue(R.string.value_size_title in valueTitles(cap))
+        assertFalse(R.string.value_end_size_title in valueTitles(cap))
+        assertTrue(ContentControl.CapsuleCentered in contentControlsFor(TrioSettingsPart.Structure, cap))
+        cap.capsuleColumns = 3
+        assertFalse(ContentControl.CapsuleCentered in contentControlsFor(TrioSettingsPart.Structure, cap))
+        val a = TrioAppearance.of(cap)
+        assertTrue(slidersForEditor(TrioSettingsPart.Readouts, a).any { it.titleRes(a) == R.string.perf_margin_title })
+    }
+
     @Test fun duoOnlyOffersDataLineFilteringForBars() {
         val s = settings().apply {
             duoMode = true
@@ -393,7 +416,8 @@ class LayoutControlsTest {
                 rows.associate { it.titleRes(a) to it.read(s) })
             assertTrue(rows.all { it.enabled(a) && it.part == TrioZones.Part.MEMORY })
             val battery = slidersForEditor(TrioSettingsPart.Value, a)
-            assertEquals(40, battery.single { it.titleRes(a) == R.string.value_size_title }.read(s))
+            val sizeTitle = if (a.ring) R.string.value_centre_size_title else R.string.value_size_title
+            assertEquals(40, battery.single { it.titleRes(a) == sizeTitle }.read(s))
             assertEquals(800, battery.single { it.titleRes(a) == R.string.value_weight_title }.read(s))
         }
     }

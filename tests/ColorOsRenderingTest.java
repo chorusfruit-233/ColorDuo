@@ -255,6 +255,7 @@ public final class ColorOsRenderingTest {
         clockHandoff();
         readableDefaults();
         percentageSlider();
+        ringNumberPolicy();
         memoryRendering();
         independentMemoryText();
         memorySliderRange();
@@ -514,10 +515,11 @@ public final class ColorOsRenderingTest {
     }
 
     private static void wifiStandardFallbackBounds() {
-        for(int layout=0;layout<3;layout++)for(int blocker:new int[]{Prefs.PART_TYPE,Prefs.PART_VALUE}) {
-            for(int zone=0;zone<(layout==2?4:3);zone++) {
+        for(int layout=0;layout<4;layout++)for(int blocker:new int[]{Prefs.PART_TYPE,Prefs.PART_VALUE}) {
+            for(int zone=0;zone<(layout>=2?4:3);zone++) {
                 TrioSettings cfg=TrioSettings.defaults();
-                cfg.trioStyle=layout==2?Prefs.STYLE_CAPSULE:Prefs.STYLE_RING;
+                cfg.trioStyle=layout>=2?Prefs.STYLE_CAPSULE:Prefs.STYLE_RING;
+                cfg.capsuleCentered=layout==3;
                 cfg.splitMode=layout==1?1:0;cfg.glyphScale=300;
                 cfg.showWifiStandard=true;cfg.typeHideOnWifi=false;
                 cfg.mobileTypeMode=Prefs.MOBILE_TYPE_IN_RING;
@@ -655,7 +657,7 @@ public final class ColorOsRenderingTest {
         if (part == Prefs.PART_MEMORY) {
             settings.memorySize=valueSize; settings.memoryWeight=valueWeight;
         } else {
-            settings.valueSize=valueSize; settings.valueWeight=valueWeight;
+            settings.valueEndSize=valueSize; settings.valueWeight=valueWeight;
         }
         settings.boltScale=boltScale;
         TrioState state=new TrioState();state.level=64;
@@ -694,7 +696,7 @@ public final class ColorOsRenderingTest {
                 settings.showValue=settings.showBolt=true;settings.chargingShowsValue=false;
                 settings.mobileTypeMode=Prefs.MOBILE_TYPE_IN_RING;settings.typeHideOnWifi=false;
                 settings.valueWeight=settings.clockWeight=settings.typeWeight=weight;
-                settings.valueSize=settings.clockSize=settings.typeSize=weight==100?18:weight==700?36:60;
+                settings.valueEndSize=settings.clockSize=settings.typeSize=weight==100?18:weight==700?36:60;
                 settings.typeSuffixScale=60;settings.boltScale=weight==100?60:weight==700?100:160;
                 TrioState state=new TrioState();state.level=level;state.mobileType="5GA";
                 state.charging=part==Prefs.PART_BOLT;
@@ -1393,6 +1395,53 @@ public final class ColorOsRenderingTest {
         } finally { TrioState.sMemoryPercent = saved; }
     }
 
+    private static void ringNumberPolicy() {
+        TrioSettings s = TrioSettings.defaults();
+        s.showWifi = s.showValue = s.lowShowsValue = true;
+        s.lowThreshold = 20;
+        s.valueSize = 26;
+        s.valueEndSize = 19;
+        s.roleColors = false;
+        TrioState state = new TrioState();
+        state.wifiPresent = true;
+        state.wifiLevel = 4;
+        for (int mode : new int[]{0, 1}) {
+            s.splitMode = mode;
+            s.ringZones = Prefs.decodeLayout("|1,3||");
+            TrioAppearance a = TrioAppearance.of(s);
+            for (int level : new int[]{21, 20, 0, -1, 45}) {
+                boolean low = level >= 0 && level <= 20;
+                int part = a.ring(level, false, 4, "5G", 1, true).parts[1];
+                check(part == (low ? Prefs.PART_VALUE : Prefs.PART_WIFI), "threshold and recovery " + level);
+                state.level = level;
+                try (Frame f = new Frame()) {
+                    TrioRenderer.drawState(f, 480, 400, state, s);
+                    check(low == f.texts.contains(String.valueOf(level)), "priority and actual ink agree");
+                    if (low) check(Math.abs(f.textSize - 26) < .1f, "centre uses its own size");
+                }
+            }
+            check(s.ringZones[1][0] == Prefs.PART_WIFI, "temporary priority keeps the saved layout");
+            s.showValue = false;
+            check(TrioAppearance.of(s).ring(5,false,4,"",1,true).parts[1] == Prefs.PART_WIFI,
+                    "disabled percentage never takes over");
+            s.showValue = true;
+            state.level = 18;
+            for (String layout : new String[]{"3|1||", "|1|3|"}) {
+                s.ringZones = Prefs.decodeLayout(layout);
+                try (Frame f = new Frame()) {
+                    TrioRenderer.drawState(f,480,400,state,s);
+                    check(f.texts.size() == 1 && Math.abs(f.textSize - 19) < .1f,
+                            "end size independent, no extra centre digit " + layout);
+                }
+            }
+            s.duoMode = true;
+            s.ringZones = Prefs.decodeLayout("|1,3||");
+            check(TrioAppearance.of(s).ring(5,false,4,"",1,true).parts[1] == Prefs.PART_WIFI,
+                    "Duo owns the centre even below the threshold");
+            s.duoMode = false;
+        }
+    }
+
     private static void percentageSlider() {
         TrioSettings settings = TrioSettings.defaults();
         settings.trioStyle = Prefs.STYLE_RING;
@@ -1402,16 +1451,16 @@ public final class ColorOsRenderingTest {
             settings.ringStroke = stroke;
             settings.ringZones = Prefs.decodeLayout("|||");
             settings.ringZones[zone] = new int[]{Prefs.PART_VALUE};
-            int maximum = TrioRenderer.maxValueSize(TrioAppearance.of(settings));
+            int maximum = TrioRenderer.maxValueEndSize(TrioAppearance.of(settings));
             check(maximum >= Prefs.MIN_VALUE_SIZE && maximum < Prefs.MAX_RING_VALUE_SIZE,
                     "opening-specific ceiling removes the inactive slider range");
-            settings.valueSize = maximum - 1;
+            settings.valueEndSize = maximum - 1;
             float before;
             try (Frame frame = new Frame()) {
                 TrioRenderer.drawState(frame, 480, 400, state, settings);
                 before = frame.textSize;
             }
-            settings.valueSize = maximum;
+            settings.valueEndSize = maximum;
             try (Frame frame = new Frame()) {
                 TrioRenderer.drawState(frame, 480, 400, state, settings);
                 check(frame.textSize > before + 0.1f, "last slider step still enlarges the percentage");
@@ -1435,25 +1484,25 @@ public final class ColorOsRenderingTest {
             settings.ringZones = Prefs.decodeLayout("|||");
             settings.ringZones[zone] = new int[]{Prefs.PART_VALUE};
             TrioAppearance appearance = TrioAppearance.of(settings);
-            check(TrioRenderer.maxValueSize(appearance) >= settings.valueSize,
+            check(TrioRenderer.maxValueEndSize(appearance) >= settings.valueEndSize,
                     "default fits both end slots: zone=" + zone + " stroke=" + stroke
-                            + " max=" + TrioRenderer.maxValueSize(appearance));
+                            + " max=" + TrioRenderer.maxValueEndSize(appearance));
             for (int level : new int[]{8, 88, 100}) {
                 state.level = level;
                 try (Frame frame = new Frame()) {
                     TrioRenderer.drawState(frame, 480, 400, state, settings);
-                    check(Math.abs(frame.textSize - settings.valueSize) < 0.01f,
+                    check(Math.abs(frame.textSize - settings.valueEndSize) < 0.01f,
                             "default 36 is actually drawn at 36: zone=" + zone + " level=" + level
                                     + " stroke=" + stroke + " actual=" + frame.textSize);
                 }
             }
             state.level = 88;
-            settings.valueSize = 40;
+            settings.valueEndSize = 40;
             try (Frame frame = new Frame()) {
                 TrioRenderer.drawState(frame, 480, 400, state, settings);
                 check(frame.textSize > 36f, "both end slots can grow beyond the default");
             }
-            settings.valueSize = Prefs.DEF_VALUE_SIZE;
+            settings.valueEndSize = Prefs.DEF_VALUE_SIZE;
         }
         settings.ringZones = Prefs.decodeLayout("3|6|7|");
         settings.showSim1 = true;
@@ -1471,7 +1520,7 @@ public final class ColorOsRenderingTest {
                 "middle text cannot consume an occupied bottom band");
         settings.ringZones = Prefs.decodeLayout("3|6|5|");
         settings.mobileTypeMode = Prefs.MOBILE_TYPE_IN_RING;
-        settings.valueSize = Prefs.MAX_RING_VALUE_SIZE;
+        settings.valueEndSize = Prefs.MAX_RING_VALUE_SIZE;
         settings.clockSize = Prefs.MAX_CLOCK_SIZE;
         settings.typeSize = Prefs.MAX_TYPE_SIZE;
         state.mobileType = "5G";

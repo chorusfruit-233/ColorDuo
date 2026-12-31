@@ -85,6 +85,7 @@ internal enum class ContentControl(val owner: TrioSettingsPart) {
     Value(TrioSettingsPart.Value),
     /** A charger puts the number in the ring's middle; see Prefs.KEY_CHARGING_SHOWS_VALUE. */
     ChargingShowsValue(TrioSettingsPart.Value),
+    LowShowsValue(TrioSettingsPart.Value),
     Bolt(TrioSettingsPart.Bolt),
     /**
      * Network type, and the ONE piece that has a position choice of its own.
@@ -109,6 +110,7 @@ internal enum class ContentControl(val owner: TrioSettingsPart) {
     Clock(TrioSettingsPart.Clock),
     ClockSeconds(TrioSettingsPart.Clock),
     CapsuleColumns(TrioSettingsPart.Structure),
+    CapsuleCentered(TrioSettingsPart.Structure),
 }
 
 internal fun contentControlsFor(part: TrioSettingsPart, settings: TrioSettings): List<ContentControl> {
@@ -120,14 +122,15 @@ internal fun contentControlsFor(part: TrioSettingsPart, settings: TrioSettings):
         // before building sections so there are no empty headings or inactive rows.
         if (a.duoMode) when (control) {
             ContentControl.Wifi, ContentControl.Bolt, ContentControl.Clock, ContentControl.Type,
-            ContentControl.TypeHideOnWifi, ContentControl.ChargingShowsValue, ContentControl.Mobile,
+            ContentControl.TypeHideOnWifi, ContentControl.ChargingShowsValue, ContentControl.LowShowsValue, ContentControl.Mobile,
             ContentControl.Sim1, ContentControl.Sim2, ContentControl.SimPair, ContentControl.SignalLayout,
             ContentControl.Value, ContentControl.MemoryPosition -> return@filter false
             else -> Unit
         }
         control.owner == part && control !in listOf(ContentControl.Enabled, ContentControl.Style) && when (control) {
             ContentControl.CapsuleColumns -> a.capsule
-            ContentControl.SplitMode, ContentControl.ChargingShowsValue -> a.ring
+            ContentControl.CapsuleCentered -> a.capsule && a.capsuleColumns == 2
+            ContentControl.SplitMode, ContentControl.ChargingShowsValue, ContentControl.LowShowsValue -> a.ring
             ContentControl.SplitLink, ContentControl.SplitCap -> a.ring && a.splitMode == 1
             ContentControl.ChargeFlowDirection -> settings.chargeFlow
             ContentControl.SignalLayout -> inside
@@ -162,7 +165,7 @@ internal fun ContentControlRow(
         ContentControl.Value -> TrioZones.Part.VALUE
 
         // Not a position row: it is a lens over the centre, not a place for the number.
-        ContentControl.ChargingShowsValue -> null
+        ContentControl.ChargingShowsValue, ContentControl.LowShowsValue -> null
         ContentControl.Bolt -> null // One combined visibility/position row below.
         ContentControl.Type -> TrioZones.Part.TYPE
         ContentControl.Clock -> TrioZones.Part.CLOCK
@@ -275,6 +278,10 @@ internal fun ContentControlRow(
         // A charger puts the number in the ring's middle, whatever the layout arranged
         // there; the centre returns to its own content on unplug. Ring style only - the
         // capsule and the rectangle have no single "middle" to lend.
+        ContentControl.LowShowsValue -> ContentToggle(a.lowShowsValue,
+            R.string.low_shows_value_title, R.string.low_shows_value_summary, master) { value ->
+                update { it.setLowShowsValue(value) }
+            }
         ContentControl.ChargingShowsValue -> ContentToggle(a.chargingShowsValue,
             R.string.charging_shows_value_title,
             R.string.charging_shows_value_summary, master) { value ->
@@ -337,6 +344,10 @@ internal fun ContentControlRow(
         ContentControl.Clock -> Unit // Capsule placement is edited in its cells.
         ContentControl.ClockSeconds -> ContentToggle(settings.clockSeconds, R.string.clock_seconds_title,
             R.string.clock_seconds_summary, master) { value -> update { it.setClockSeconds(value) } }
+        ContentControl.CapsuleCentered -> ContentToggle(a.capsuleCentered,
+            R.string.capsule_centered_title, R.string.capsule_centered_summary, master) { value ->
+                update { it.setCapsuleCentered(value) }
+            }
         ContentControl.CapsuleColumns -> ContentChoice(settings.capsuleColumns - 2,
             R.string.capsule_columns_title, null,
             listOf(R.string.capsule_columns_two, R.string.capsule_columns_three), master) { value ->

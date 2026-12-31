@@ -639,15 +639,15 @@ public final class TrioAppearance {
                 || zone == Prefs.ZONE_CAPSULE_MIDDLE && capsuleColumns == 3));
     }
 
+    private static boolean contains(int[] ids, int id) {
+        for (int existing : ids) if (existing == id) return true;
+        return false;
+    }
+
     public boolean hasRingPart(int part) {
         for (int z = 0; z < Prefs.ZONE_COUNT; z++) {
             if (!zoneVisible(z)) continue;
-            final int[] ids = ringZones[z];
-            for (int i = 0; i < ids.length; i++) {
-                if (ids[i] == part) {
-                    return true;
-                }
-            }
+            if (contains(ringZones[z], part)) return true;
         }
         return false;
     }
@@ -1128,10 +1128,13 @@ public final class TrioAppearance {
             // Only the centre: the openings are what the ring was opened for, and a mouth
             // with something else in it would change the outline's shape as a side effect of
             // a preference about a number.
-            if (charging && a.chargingShowsValue && level >= 0
-                    && parts[TrioZones.Zone.CENTRE.ordinal()] != Prefs.PART_SIM_PAIR
-                    && parts[TrioZones.Zone.CENTRE.ordinal()] != Prefs.PART_VALUE) {
-                parts[TrioZones.Zone.CENTRE.ordinal()] = Prefs.PART_VALUE;
+            // Low battery only promotes an existing centre candidate. The charging
+            // option can still put a number there without an explicit placement.
+            boolean promoteLow = a.lowShowsValue && a.value && level <= a.lowThreshold
+                    && contains(a.ringZones[Prefs.ZONE_CENTRE], Prefs.PART_VALUE);
+            if (level >= 0 && (charging && a.chargingShowsValue || promoteLow)
+                    && parts[Prefs.ZONE_CENTRE] != Prefs.PART_SIM_PAIR) {
+                parts[Prefs.ZONE_CENTRE] = Prefs.PART_VALUE;
             }
             wifi = drawWifi = a.wifiInk(wifiLevel);
             bolt = charging && a.drawsBolt();
@@ -1616,13 +1619,5 @@ public final class TrioAppearance {
             return false;
         }
 
-        private static boolean contains(int[] ids, int id) {
-            for (int existing : ids) {
-                if (existing == id) {
-                    return true;
-                }
-            }
-            return false;
-        }
     }
 }

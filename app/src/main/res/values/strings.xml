@@ -135,6 +135,8 @@
     <string name="show_mobile_summary">在所选区域用四个点显示当前数据卡的信号强度。</string>
 
 
+    <string name="low_shows_value_title">低电量时优先显示电量</string>
+    <string name="low_shows_value_summary">先将电量数字放入圆环中部。电量降至阈值时优先显示数字，回升后恢复原顺序。</string>
     <string name="charging_shows_value_title">充电时环内显示电量</string>
     <string name="charging_shows_value_summary">充电时中间显示电量百分比，拔线后恢复原来的内容。仅环形样式。</string>
     <string name="show_value_title">显示电量数字</string>
@@ -176,6 +178,8 @@
     <string name="glyph_scale_title">图标整体尺寸</string>
     <string name="glyph_scale_summary">默认 %1$d%%，可调 %2$d–%3$d%%。</string>
 
+    <string name="perf_margin_title">读数组间距</string>
+    <string name="perf_margin_summary">调整功率和温度读数朝向电池一侧的间距。默认 %1$ddp，可调 %2$d–%3$ddp。</string>
     <string name="perf_scale_title">读数整体尺寸</string>
     <string name="perf_scale_summary">默认 %1$d%%，可调 %2$d–%3$d%%。</string>
     <string name="perf_weight_title">读数字重</string>
@@ -216,6 +220,8 @@
     <string name="arc_stroke_summary">默认 %1$d，可调 %2$d–%3$d。</string>
     <string name="arc_stroke_summary_rect">默认 %1$d，可调 %2$d–%3$d。</string>
 
+    <string name="value_centre_size_title">中部数字字号</string>
+    <string name="value_end_size_title">上下开口数字字号</string>
     <string name="value_size_title">数字字号</string>
     <string name="value_size_summary">默认 %1$d，可调 %2$d–%3$d。范围随格位和字体调整。</string>
 
@@ -502,6 +508,8 @@
     <string name="memory_interval_10">10 秒</string>
     <string name="clock_seconds_title">显示秒数</string>
     <string name="clock_seconds_summary">亮屏时显示时分秒；息屏时显示时分。</string>
+    <string name="capsule_centered_title">格内居中</string>
+    <string name="capsule_centered_summary">只显示一项时在胶囊内居中，两项同时显示时分别在各自格内居中。</string>
     <string name="capsule_columns_title">内部格数</string>
     <string name="capsule_columns_two">两格（左 / 右）</string>
     <string name="capsule_columns_three">三格（左 / 中 / 右）</string>

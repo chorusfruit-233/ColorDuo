@@ -117,6 +117,8 @@
     <string name="show_sim_2_title">SIM 2 dots</string>
     <string name="show_sim_2_summary">Draw SIM 2\'s level as its own row of four dots.</string>
 
+    <string name="low_shows_value_title">Prioritize percentage at low battery</string>
+    <string name="low_shows_value_summary">Add the percentage to the ring center. It takes priority at or below the threshold, then the original order returns.</string>
     <string name="charging_shows_value_title">Show the percentage while charging</string>
     <string name="charging_shows_value_summary">Puts the number in the ring’s middle while charging and restores the previous content on unplug. Ring style only.</string>
     <string name="show_value_title">Show battery number</string>
@@ -158,6 +160,8 @@
     <string name="glyph_scale_title">Overall icon size</string>
     <string name="glyph_scale_summary">Default %1$d%%, range %2$d–%3$d%%.</string>
 
+    <string name="perf_margin_title">Readout spacing</string>
+    <string name="perf_margin_summary">Gap on the battery side of the power and temperature group. Default %1$ddp, range %2$d–%3$ddp.</string>
     <string name="perf_scale_title">Overall reading size</string>
     <string name="perf_scale_summary">Default %1$d%%, range %2$d–%3$d%%.</string>
     <string name="perf_weight_title">Reading weight</string>
@@ -198,6 +202,8 @@
     <string name="arc_stroke_summary">Default %1$d, range %2$d–%3$d.</string>
     <string name="arc_stroke_summary_rect">Default %1$d, range %2$d–%3$d.</string>
 
+    <string name="value_centre_size_title">Center number size</string>
+    <string name="value_end_size_title">Top and bottom number size</string>
     <string name="value_size_title">Number size</string>
     <string name="value_size_summary">Default %1$d, range %2$d–%3$d. The range follows the slot and font.</string>
 
@@ -503,6 +509,8 @@
     <string name="memory_interval_10">10 seconds</string>
     <string name="clock_seconds_title">Show seconds</string>
     <string name="clock_seconds_summary">Show seconds while awake; show hours and minutes on the always-on display.</string>
+    <string name="capsule_centered_title">Center in cells</string>
+    <string name="capsule_centered_summary">Center a single reading in the capsule or two readings in their own cells.</string>
     <string name="capsule_columns_title">Interior columns</string>
     <string name="capsule_columns_two">Two (left / right)</string>
     <string name="capsule_columns_three">Three (left / middle / right)</string>

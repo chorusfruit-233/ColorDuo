@@ -54,6 +54,13 @@ public final class CapsuleColumnsTest {
     static BufferedImage image() { return new BufferedImage(480, 200, BufferedImage.TYPE_INT_ARGB); }
 
     public static void main(String[] args) throws Exception {
+        for (String layout : new String[]{"|3||", "|||3"}) {
+            TrioSettings single = settings(2, layout);
+            single.capsuleCentered = true;
+            Rectangle2D number = render(single, image()).texts.get("100");
+            check(number != null && Math.abs(number.getCenterX() - 240) < 5,
+                    "a lone active reading is centred from either side " + number);
+        }
         TrioSettings old = TrioSettings.fromBundle(new Bundle());
         check(old.capsuleColumns == 2 && !old.clockSeconds, "upgrade keeps two cells and minutes");
         TrioSettings s = settings(3, "|3||6|5");
@@ -89,6 +96,12 @@ public final class CapsuleColumnsTest {
                         (box[1] + box[3]) / 2 * transform[0] + transform[2]) == zone, "tap selects " + zone);
             }
             s.capsuleColumns = 2;
+            s.capsuleCentered = true;
+            f = render(s, image());
+            clock = f.texts.get("19:41:30"); value = f.texts.get("100");
+            check(clock.getMaxX() < value.getMinX() && Math.abs(clock.getCenterX()+value.getCenterX()-480) < 8,
+                    "both cells centre separately without overlap " + length + " " + size);
+            s.capsuleCentered = false;
             f = render(s, image()); check(!f.texts.containsKey("5G"), "two columns suppress middle ink");
             clock = f.texts.get("19:41:30"); value = f.texts.get("100");
             check(clock.getMaxX() < value.getMinX(), "two-cell seconds fit beside battery, length=" + length + " size=" + size + " clock=" + clock + " value=" + value);

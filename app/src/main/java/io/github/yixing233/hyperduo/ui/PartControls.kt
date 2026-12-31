@@ -485,6 +485,19 @@ private fun buildGeometrySliders(): List<SliderSpec> {
         SliderSpec(
             group = GeometryGroup.Scale,
             part = null,
+            editorOwner = TrioSettingsPart.Readouts,
+            min = 0,
+            max = Prefs.MAX_PERF_MARGIN,
+            read = { it.perfMargin },
+            write = { r, v -> r.setPerfMargin(v) },
+            titleRes = { R.string.perf_margin_title },
+            summaryRes = { R.string.perf_margin_summary },
+            enabled = { it.glyph && it.perfAnywhere() },
+            suffix = "dp",
+        ),
+        SliderSpec(
+            group = GeometryGroup.Scale,
+            part = null,
             min = Prefs.MIN_PERF_WEIGHT,
             max = Prefs.MAX_PERF_WEIGHT,
             step = WEIGHT_STEP,
@@ -595,7 +608,19 @@ private fun buildGeometrySliders(): List<SliderSpec> {
             maxFor = { TrioRenderer.maxValueSize(it) },
             read = { it.valueSize },
             write = { r, v -> r.setValueSize(v) },
-            titleRes = { R.string.value_size_title },
+            titleRes = { if (it.ring) R.string.value_centre_size_title else R.string.value_size_title },
+            summaryRes = { R.string.value_size_summary },
+            enabled = { it.glyph },
+        ),
+        SliderSpec(
+            group = GeometryGroup.Text,
+            part = value,
+            min = Prefs.MIN_VALUE_SIZE,
+            max = Prefs.MAX_RING_VALUE_SIZE,
+            maxFor = { TrioRenderer.maxValueEndSize(it) },
+            read = { it.valueEndSize },
+            write = { r, v -> r.setValueEndSize(v) },
+            titleRes = { R.string.value_end_size_title },
             summaryRes = { R.string.value_size_summary },
             enabled = { it.glyph },
         ),
@@ -922,6 +947,7 @@ internal fun CapsuleContainerRows(
     val a = remember(settings) { TrioAppearance.of(settings) }
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         ContentControlRow(ContentControl.CapsuleColumns, settings, update)
+        if (a.capsuleColumns == 2) ContentControlRow(ContentControl.CapsuleCentered, settings, update)
         var expanded by rememberSaveable(a.style) { mutableStateOf(false) }
         ArrowPreference(title = stringResource(R.string.advanced_capsule),
             summary = stringResource(if (expanded) R.string.advanced_hide else R.string.advanced_show),
@@ -945,6 +971,11 @@ internal fun capsuleContainerSliders(): List<SliderSpec> =
     geometrySliders().filter { it.scope == SliderScope.CapsuleStructure }
 
 internal fun visibleParameter(spec: SliderSpec,a: TrioAppearance): Boolean {
+    if (spec.part == TrioZones.Part.VALUE) return when (spec.titleRes(a)) {
+        R.string.value_end_size_title -> a.ring
+        R.string.value_centre_size_title -> !a.duoMode
+        else -> true
+    }
     if(spec.part!=TrioZones.Part.MOBILE)return true
     val id=spec.titleRes(a)
     val paired=a.slotted&&!a.signalOutOfRing&&a.hasRingPart(Prefs.PART_SIM_PAIR)
@@ -1134,7 +1165,7 @@ internal fun PartSettingsSheet(
 
                 }
 
-                    if (part == TrioSettingsPart.Battery) {
+                    if (part == TrioSettingsPart.Battery || part == TrioSettingsPart.Value && a.lowShowsValue) {
                         IntSlider(
                             value = settings.lowThreshold,
                             min = Prefs.MIN_LOW_THRESHOLD,
@@ -1146,7 +1177,7 @@ internal fun PartSettingsSheet(
                                 Prefs.MIN_LOW_THRESHOLD,
                                 Prefs.MAX_LOW_THRESHOLD,
                             ),
-                            enabled = a.glyph && a.roleColors,
+                            enabled = a.glyph && (a.roleColors || a.lowShowsValue),
                             onValueChange = { value -> update { it.setLowThreshold(value) } },
                         )
                     }
