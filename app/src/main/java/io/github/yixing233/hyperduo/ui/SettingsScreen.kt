@@ -100,6 +100,7 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
@@ -357,6 +358,8 @@ fun SettingsScreen(repository: SettingsRepository) {
     // that scroll out of view, and a download in flight must survive the user
     // flicking over to another tab and back.
     val context = LocalContext.current
+    // A file operation may outlive the locale in which the picker was opened.
+    val messageResources by rememberUpdatedState(LocalResources.current)
     val updater = remember(context) { UpdateController(context.applicationContext) }
     DisposableEffect(updater) { onDispose { updater.dispose() } }
 
@@ -429,7 +432,7 @@ fun SettingsScreen(repository: SettingsRepository) {
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
-                showMessage(context.getString(failure))
+                showMessage(messageResources.getString(failure))
             } finally {
                 fileBusy = false
             }
@@ -444,7 +447,7 @@ fun SettingsScreen(repository: SettingsRepository) {
             fileTask(R.string.backup_write_error, {
                 val bytes = snapshot.getOrThrow().encode().encodeToByteArray()
                 checkNotNull(resolver.openOutputStream(uri, "wt")).use { it.write(bytes) }
-            }) { showMessage(context.getString(R.string.backup_exported)) }
+            }) { showMessage(messageResources.getString(R.string.backup_exported)) }
         }
     }
     val importPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -461,7 +464,6 @@ fun SettingsScreen(repository: SettingsRepository) {
     // that was never written would leave the status bar loading nothing. So the
     // copy runs first, and the setting is only written once it succeeded.
     var installingFont by remember { mutableStateOf(false) }
-    val fontContext = LocalContext.current
 
     fun changeFont(path: String, owner: Int = settingsState.value.trioStyle) {
         val unused = repository.setFontPath(path, owner)
@@ -481,16 +483,16 @@ fun SettingsScreen(repository: SettingsRepository) {
         val owner = settingsState.value.trioStyle
         installingFont = true
         scope.launch {
-            when (val result = FontInstaller.install(fontContext, uri)) {
+            when (val result = FontInstaller.install(context, uri)) {
                 is FontInstaller.Result.Installed -> {
                     changeFont(result.path, owner)
-                    showMessage(fontContext.getString(R.string.font_applied, result.name))
+                    showMessage(messageResources.getString(R.string.font_applied, result.name))
                 }
                 FontInstaller.Result.NotAFont ->
-                    showMessage(fontContext.getString(R.string.font_not_a_font))
+                    showMessage(messageResources.getString(R.string.font_not_a_font))
                 is FontInstaller.Result.Failed -> {
                     android.util.Log.w("HyperDuo", "font install failed: " + result.detail)
-                    showMessage(fontContext.getString(R.string.font_failed))
+                    showMessage(messageResources.getString(R.string.font_failed))
                 }
             }
             installingFont = false
@@ -738,9 +740,9 @@ fun SettingsScreen(repository: SettingsRepository) {
                     pendingImport?.let { profiles ->
                         pendingImport = null
                         if (runCatching { update { it.restore(profiles) } }.isSuccess) {
-                            showMessage(context.getString(R.string.backup_imported))
+                            showMessage(messageResources.getString(R.string.backup_imported))
                         } else {
-                            showMessage(context.getString(R.string.backup_apply_error))
+                            showMessage(messageResources.getString(R.string.backup_apply_error))
                         }
                     }
                 },

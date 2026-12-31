@@ -453,7 +453,7 @@ final class TrioState {
                 return;
             }
             final int dataSubId = SubscriptionManager.getDefaultDataSubscriptionId();
-            final List<SubscriptionInfo> infos = subs.getActiveSubscriptionInfoList();
+            final List<SubscriptionInfo> infos = ColorOsRadio.activeSubscriptions(context, subs);
             if (infos != null) {
                 for (int i = 0; i < infos.size(); i++) {
                     final SubscriptionInfo info = infos.get(i);

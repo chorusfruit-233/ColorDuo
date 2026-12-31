@@ -1,12 +1,15 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 package io.github.yixing233.hyperduo;
 
+import android.Manifest;
 import android.content.Context;
+import android.os.Build;
 import android.provider.Settings;
 import android.telephony.ServiceState;
 import android.telephony.SubscriptionInfo;
 import android.telephony.SubscriptionManager;
 import android.telephony.TelephonyManager;
+import androidx.annotation.RequiresPermission;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -81,6 +84,30 @@ final class ColorOsRadio {
                 new DuoPolicy.Radio[] {DuoPolicy.Radio.UNKNOWN, DuoPolicy.Radio.UNKNOWN}, DuoPolicy.Radio.UNKNOWN);
     }
 
+    /** Missing access is unknown, distinct from a successful query returning no SIMs. */
+    @RequiresPermission(value = Manifest.permission.READ_PHONE_STATE, conditional = true)
+    static List<SubscriptionInfo> activeSubscriptions(Context host, SubscriptionManager manager) {
+        if (!SystemUiPermissions.phoneState(host)) return null;
+        try {
+            return manager.getActiveSubscriptionInfoList();
+        } catch (SecurityException denied) {
+            return null;
+        }
+    }
+
+    // Called only after a successful subscription read. Older releases may require
+    // location access. On newer ones ask explicitly for a location-free snapshot.
+    @RequiresPermission(allOf = {Manifest.permission.READ_PHONE_STATE,
+            Manifest.permission.ACCESS_COARSE_LOCATION}, conditional = true)
+    private static ServiceState serviceState(Context host, TelephonyManager line) {
+        if (Build.VERSION.SDK_INT >= 33) {
+            return line.getServiceState(TelephonyManager.INCLUDE_LOCATION_DATA_NONE);
+        }
+        if (!SystemUiPermissions.has(host, Manifest.permission.ACCESS_COARSE_LOCATION)
+                && !SystemUiPermissions.has(host, Manifest.permission.ACCESS_FINE_LOCATION)) return null;
+        return line.getServiceState();
+    }
+
     private static Sample read(Context context) {
         try {
             if (Settings.Global.getInt(context.getContentResolver(), Settings.Global.AIRPLANE_MODE_ON, 0) != 0) {
@@ -89,7 +116,7 @@ final class ColorOsRadio {
             SubscriptionManager manager = context.getSystemService(SubscriptionManager.class);
             TelephonyManager telephony = context.getSystemService(TelephonyManager.class);
             if (manager == null || telephony == null) return unknown();
-            List<SubscriptionInfo> active = manager.getActiveSubscriptionInfoList();
+            List<SubscriptionInfo> active = activeSubscriptions(context, manager);
             if (active == null) return unknown();
             List<SubscriptionInfo> subscriptions = new ArrayList<>(active);
             int dataId = SubscriptionManager.getDefaultDataSubscriptionId();
@@ -102,7 +129,7 @@ final class ColorOsRadio {
                 if (slot < 0 || slot >= services.length) continue;
                 if (info.getSubscriptionId() == dataId) dataSlot = slot;
                 try {
-                    ServiceState service = telephony.createForSubscriptionId(info.getSubscriptionId()).getServiceState();
+                    ServiceState service = serviceState(context, telephony.createForSubscriptionId(info.getSubscriptionId()));
                     if (service != null) {
                         Object data = Refl.callByName(service, "getDataRegistrationState");
                         if (!(data instanceof Number)) data = Refl.callByName(service, "getDataRegState");
@@ -152,9 +179,11 @@ final class ColorOsRadio {
         return known;
     }
 
+    @SuppressWarnings("deprecation") // getPhoneCount is the only option on Android 10.
     private static Boolean simPresent(TelephonyManager telephony) {
         boolean unknown = false;
-        int modems = Math.max(1, Math.min(2, telephony.getActiveModemCount()));
+        int count = Build.VERSION.SDK_INT >= 30 ? telephony.getActiveModemCount() : telephony.getPhoneCount();
+        int modems = Math.max(1, Math.min(2, count));
         for (int slot = 0; slot < modems; slot++) {
             int state = telephony.getSimState(slot);
             if (state == TelephonyManager.SIM_STATE_UNKNOWN) unknown = true;

@@ -14,6 +14,12 @@
          and on MIUI they must first flip "install unknown apps" for this app. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
+    <!-- Only a sender signed with this module's certificate may reload the SystemUI hooks. -->
+    <permission
+        android:name="${applicationId}.permission.RELOAD_SETTINGS"
+        android:protectionLevel="signature" />
+    <uses-permission android:name="${applicationId}.permission.RELOAD_SETTINGS" />
+
     <!-- miuix-blur declares android:minSdkVersion="33" because its effects need
          RuntimeShader. We keep 29: every effect in the library is gated on
          isRuntimeShaderSupported() at runtime and silently falls back to plain

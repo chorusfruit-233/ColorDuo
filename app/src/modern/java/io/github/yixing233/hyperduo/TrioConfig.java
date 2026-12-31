@@ -13,9 +13,7 @@ package io.github.yixing233.hyperduo;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
-import android.content.IntentFilter;
 import android.content.SharedPreferences;
-import android.os.Build;
 import android.os.Bundle;
 
 import java.util.ArrayList;
@@ -229,20 +227,11 @@ public final class TrioConfig {
                     onReloadBroadcast(intent);
                 }
             };
-            final IntentFilter filter = new IntentFilter(Prefs.ACTION_RELOAD);
-            if (Build.VERSION.SDK_INT >= 33) {
-                // The sender is a different app, so the receiver has to be
-                // exported. That does mean any app can forge this intent; the
-                // worst it can do is change how this user's own status bar is
-                // drawn, which is the same thing the settings app is allowed to
-                // do, so no further guard is warranted here.
-                target.registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED);
-            } else {
-                target.registerReceiver(receiver, filter);
-            }
+            ReloadReceiver.register(target, receiver);
             TrioHooks.log(TrioHooks.LOG_INFO, "reload receiver registered");
             // ColorDuo reload lifecycle.
-            ColorOsReload.watch(target, receiver, filter);
+            ColorOsReload.watch(() -> target.unregisterReceiver(receiver),
+                    () -> ReloadReceiver.register(target, receiver));
             // End ColorDuo reload lifecycle.
         } catch (Throwable t) {
             sReceiverInstalled = false;

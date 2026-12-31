@@ -1,12 +1,15 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 package io.github.yixing233.hyperduo;
 
+import android.Manifest;
 import android.content.Context;
 import android.os.Build;
 import android.telephony.SubscriptionInfo;
 import android.telephony.TelephonyCallback;
 import android.telephony.TelephonyDisplayInfo;
 import android.telephony.TelephonyManager;
+import androidx.annotation.RequiresApi;
+import androidx.annotation.RequiresPermission;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -32,15 +35,14 @@ final class ColorOsNetworkType {
             LINES.put(id, line);
             if (Build.VERSION.SDK_INT >= 31) {
                 try {
-                    line.callback = new DisplayCallback(line);
-                    TelephonyCallback callback = line.callback;
+                    TelephonyCallback callback = new DisplayCallback(line);
                     Executor executor = context.getMainExecutor();
                     line.manager.registerTelephonyCallback(executor, callback);
                     line.registration = ColorOsReload.watch(
                             () -> line.manager.unregisterTelephonyCallback(callback),
                             () -> line.manager.registerTelephonyCallback(executor, callback));
                 } catch (RuntimeException unavailable) {
-                    line.callback = null;
+                    // A ROM may only offer the polled network types.
                 }
             }
         }
@@ -49,13 +51,18 @@ final class ColorOsNetworkType {
         }
     }
 
-    static String read(int subscriptionId) {
+    @RequiresPermission(anyOf = {Manifest.permission.READ_PHONE_STATE,
+            Manifest.permission.READ_BASIC_PHONE_STATE}, conditional = true)
+    static String read(Context host, int subscriptionId) {
         Line line = LINES.get(subscriptionId);
         if (line == null) return "";
         int data = 0;
         int voice = 0;
-        try { data = line.manager.getDataNetworkType(); } catch (RuntimeException unavailable) { }
-        try { voice = line.manager.getVoiceNetworkType(); } catch (RuntimeException unavailable) { }
+        if (SystemUiPermissions.networkType(host)) {
+            // AppOps or an individual line can still reject a call. Keep the other fallback.
+            try { data = line.manager.getDataNetworkType(); } catch (RuntimeException unavailable) { }
+            try { voice = line.manager.getVoiceNetworkType(); } catch (RuntimeException unavailable) { }
+        }
         // A display callback carries NSA/advanced overrides which raw LTE cannot express.
         // Never revive its old label after an explicit UNKNOWN update.
         return ColorOsPolicy.radioType(line.network, line.override, data, voice);
@@ -68,20 +75,18 @@ final class ColorOsNetworkType {
 
     private static final class Line {
         final TelephonyManager manager;
-        TelephonyCallback callback;
         ColorOsReload.Registration registration;
         int network;
         int override;
         Line(TelephonyManager manager) { this.manager = manager; }
         void close() {
+            // Only the API 31+ registration above owns a framework callback.
             if (registration != null) registration.release();
-            else if (callback != null) manager.unregisterTelephonyCallback(callback);
             registration = null;
-            callback = null;
         }
     }
 
-    @android.annotation.TargetApi(31)
+    @RequiresApi(31)
     private static final class DisplayCallback extends TelephonyCallback
             implements TelephonyCallback.DisplayInfoListener {
         private final Line line;

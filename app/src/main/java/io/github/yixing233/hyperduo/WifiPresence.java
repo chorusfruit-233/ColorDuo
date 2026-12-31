@@ -10,6 +10,7 @@
 
 package io.github.yixing233.hyperduo;
 
+import android.Manifest;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -25,6 +26,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.net.wifi.WifiManager;
 import android.os.Build;
+import androidx.annotation.RequiresPermission;
 
 /** Event-driven Wi-Fi presence, independent of the icons that we hide ourselves. */
 final class WifiPresence {
@@ -36,7 +38,7 @@ final class WifiPresence {
     // End ColorDuo reload lifecycle.
     private static Runnable pendingRefresh;
     private static boolean watchdogStarted;
-    private static boolean routeRegistered;
+    private static boolean routeRegistered, wifiRegistered;
 
     private WifiPresence() {}
 
@@ -54,9 +56,8 @@ final class WifiPresence {
                 InternetRoute.current());
     }
 
-    private static void observeRoute(Context context, ConnectivityManager manager) {
-        InternetRoute.refresh(manager);
-        if (manager == null || routeRegistered) return;
+    @RequiresPermission(Manifest.permission.ACCESS_NETWORK_STATE)
+    private static boolean observeNetwork(Context context, ConnectivityManager manager, boolean wifiOnly) {
         try {
             ConnectivityManager.NetworkCallback callback = new ConnectivityManager.NetworkCallback() {
                 @Override public void onAvailable(Network network) { scheduleRefresh(context); }
@@ -65,15 +66,15 @@ final class WifiPresence {
                     scheduleRefresh(context);
                 }
             };
-            manager.registerDefaultNetworkCallback(callback);
-            // ColorDuo reload lifecycle.
-            ColorOsReload.watch(() -> manager.unregisterNetworkCallback(callback),
-                    () -> manager.registerDefaultNetworkCallback(callback));
-            // End ColorDuo reload lifecycle.
-            routeRegistered = true;
-        } catch (RuntimeException unavailable) { /* watchdog still refreshes the default route */ }
+            NetworkRequest request = wifiOnly ? new NetworkRequest.Builder()
+                    .addTransportType(NetworkCapabilities.TRANSPORT_WIFI).build() : null;
+            ColorOsReload.registerNetwork(manager, callback, request);
+            return true;
+        } catch (RuntimeException unavailable) {
+            // Permission can change after the UID check. The watchdog can retry later.
+            return false;
+        }
     }
-
 
     static synchronized void start(final Context context) {
         // ColorDuo reload lifecycle.
@@ -122,19 +123,6 @@ final class WifiPresence {
             ColorOsReload.watch(context, receiver, filter);
             // End ColorDuo reload lifecycle.
             refresh(context);
-            final ConnectivityManager cm = context.getSystemService(ConnectivityManager.class);
-            if (cm != null) {
-                ConnectivityManager.NetworkCallback callback = new ConnectivityManager.NetworkCallback() {
-                            @Override public void onAvailable(Network network) { scheduleRefresh(context); }
-                            @Override public void onLost(Network network) { scheduleRefresh(context); }
-                            @Override public void onCapabilitiesChanged(Network network,
-                                    NetworkCapabilities capabilities) { scheduleRefresh(context); }
-                        };
-                NetworkRequest request = new NetworkRequest.Builder()
-                        .addTransportType(NetworkCapabilities.TRANSPORT_WIFI).build();
-                cm.registerNetworkCallback(request, callback);
-                ColorOsReload.watch(cm, callback, request);
-            }
         } catch (RuntimeException ignored) {
             // Unknown remains on the existing ROM-compatible icon fallback.
         }
@@ -159,13 +147,19 @@ final class WifiPresence {
     }
 
     @SuppressWarnings("deprecation")
+    @RequiresPermission(value = Manifest.permission.ACCESS_NETWORK_STATE, conditional = true)
     private static void refresh(Context context) {
         // ColorDuo reload lifecycle.
         if (ColorOsReload.retiring) return;
         // End ColorDuo reload lifecycle.
         try {
-            final ConnectivityManager routeManager = context.getSystemService(ConnectivityManager.class);
-            observeRoute(context, routeManager);
+            final ConnectivityManager connectivity = SystemUiPermissions.has(context, Manifest.permission.ACCESS_NETWORK_STATE)
+                    ? context.getSystemService(ConnectivityManager.class) : null;
+            InternetRoute.refresh(connectivity);
+            if (connectivity != null) {
+                if (!routeRegistered) routeRegistered = observeNetwork(context, connectivity, false);
+                if (!wifiRegistered) wifiRegistered = observeNetwork(context, connectivity, true);
+            }
             final WifiManager wifi = context.getSystemService(WifiManager.class);
             if (wifi == null) return;
             final boolean enabled = wifi.isWifiEnabled();
@@ -178,7 +172,6 @@ final class WifiPresence {
             WifiInfo info = null;
             try { info = wifi.getConnectionInfo(); }
             catch (RuntimeException ignored) { /* try NetworkCapabilities below */ }
-            final ConnectivityManager connectivity = context.getSystemService(ConnectivityManager.class);
             boolean wifiNetwork = false;
             boolean networksKnown = false;
             WifiInfo primaryInfo = null;
@@ -225,7 +218,7 @@ final class WifiPresence {
             if (next == null) return;
             final int before = TrioState.sWifiLevel;
             publish(next);
-            publishStandard(next && info != null ? WifiStandard.label(info.getWifiStandard(),
+            publishStandard(Build.VERSION.SDK_INT >= 30 && next && info != null ? WifiStandard.label(info.getWifiStandard(),
                     info.getFrequency()) : "");
             if (!next) {
                 TrioState.sWifiLevel = -1;

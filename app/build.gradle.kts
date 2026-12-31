@@ -86,10 +86,6 @@ android {
             merges += "META-INF/xposed/*"
         }
     }
-
-    lint {
-        abortOnError = false
-    }
 }
 
 kotlin {

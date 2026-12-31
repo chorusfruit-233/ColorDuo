@@ -4,8 +4,6 @@ package io.github.yixing233.hyperduo;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
-import android.content.IntentFilter;
-import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.HandlerThread;
@@ -47,9 +45,7 @@ public final class TrioConfig {
             BroadcastReceiver receiver = new BroadcastReceiver() {
                 @Override public void onReceive(Context c, Intent intent) { requestRead(); }
             };
-            if (Build.VERSION.SDK_INT >= 33) context.registerReceiver(receiver,
-                    new IntentFilter(Prefs.ACTION_RELOAD), Context.RECEIVER_EXPORTED);
-            else context.registerReceiver(receiver, new IntentFilter(Prefs.ACTION_RELOAD));
+            ReloadReceiver.register(context, receiver);
         } catch (RuntimeException error) {
             TrioHooks.log(TrioHooks.LOG_WARN, "legacy settings receiver unavailable; polling remains active: " + error);
         }

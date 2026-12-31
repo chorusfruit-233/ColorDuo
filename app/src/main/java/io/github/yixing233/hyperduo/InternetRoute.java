@@ -1,9 +1,11 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 package io.github.yixing233.hyperduo;
 
+import android.Manifest;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
+import androidx.annotation.RequiresPermission;
 
 /** Cached default Internet transport. A connected secondary Wi-Fi is not the route. */
 final class InternetRoute {
@@ -24,6 +26,8 @@ final class InternetRoute {
         return associated && route==Path.WIFI;
     }
 
+    /** A null manager means the host cannot inspect routes. Drop any stale route. */
+    @RequiresPermission(value = Manifest.permission.ACCESS_NETWORK_STATE, conditional = true)
     static void refresh(ConnectivityManager manager) {
         Path next=Path.UNKNOWN;
         if(manager!=null) try {
@@ -36,6 +40,7 @@ final class InternetRoute {
         }
     }
 
+    @RequiresPermission(Manifest.permission.ACCESS_NETWORK_STATE)
     private static Path read(ConnectivityManager manager, NetworkCapabilities caps) {
         if(caps==null) return Path.UNKNOWN;
         // Android's VPN capabilities often already include the physical transport.

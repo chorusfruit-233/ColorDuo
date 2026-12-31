@@ -5,6 +5,8 @@ import subprocess
 import re
 import tempfile
 
+from permission_fixtures import PERMISSION_STUBS, RECEIVER_STUBS
+
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / 'app/src/main/java/io/github/yixing233/hyperduo'
 hooks = (SOURCE / 'ColorOsHooks.java').read_text()
@@ -14,7 +16,9 @@ def production_method(name):
     return match.group()
 lifecycle = '\n'.join(production_method(name) for name in ['prepareReload', 'stopWorkers', 'cancelReload'])
 files = {
-'android/annotation/TargetApi.java': 'package android.annotation; public @interface TargetApi { int value(); }',
+    **PERMISSION_STUBS,
+    **RECEIVER_STUBS,
+'androidx/annotation/RequiresApi.java': 'package androidx.annotation; public @interface RequiresApi { int value(); }',
 'android/os/Build.java': 'package android.os; public class Build { public static class VERSION { public static int SDK_INT=37; } }',
 'android/os/HandlerThread.java': 'package android.os; public class HandlerThread extends Thread {public boolean quit(){interrupt();return true;} }',
 'android/os/Bundle.java': 'package android.os; public class Bundle {}',
@@ -28,7 +32,7 @@ files = {
 'android/content/BroadcastReceiver.java': 'package android.content; public class BroadcastReceiver {}',
 'android/content/SharedPreferences.java': '''package android.content; public interface SharedPreferences {
  interface OnSharedPreferenceChangeListener {} default void registerOnSharedPreferenceChangeListener(OnSharedPreferenceChangeListener l){} void unregisterOnSharedPreferenceChangeListener(OnSharedPreferenceChangeListener l); }''',
-'android/content/Context.java': '''package android.content; public class Context {
+'android/content/Context.java': '''package android.content; public class Context extends PermissionContext {
  public static final int RECEIVER_EXPORTED=2; public void registerReceiver(BroadcastReceiver r,IntentFilter f){} public void registerReceiver(BroadcastReceiver r,IntentFilter f,int flags){}
  public int removed; public android.telephony.TelephonyManager manager=new android.telephony.TelephonyManager();
  public <T>T getSystemService(Class<T> c){return c.cast(manager);}
@@ -36,7 +40,8 @@ files = {
  public void unregisterReceiver(BroadcastReceiver r){removed++;} }''',
 'android/net/NetworkRequest.java': 'package android.net; public class NetworkRequest {}',
 'android/net/ConnectivityManager.java': '''package android.net; public class ConnectivityManager {
- public int removed; public void registerNetworkCallback(NetworkRequest r,NetworkCallback c){} public static class NetworkCallback {} public void unregisterNetworkCallback(NetworkCallback c){removed++;} }''',
+ public int removed; public void registerDefaultNetworkCallback(NetworkCallback c){}
+ public void registerNetworkCallback(NetworkRequest r,NetworkCallback c){} public static class NetworkCallback {} public void unregisterNetworkCallback(NetworkCallback c){removed++;} }''',
 'android/telephony/SubscriptionInfo.java': '''package android.telephony; public record SubscriptionInfo(int id) {public int getSubscriptionId(){return id;} }''',
 'android/telephony/TelephonyCallback.java': '''package android.telephony; public class TelephonyCallback {
  public interface DisplayInfoListener {void onDisplayInfoChanged(TelephonyDisplayInfo info);} }''',
@@ -44,12 +49,14 @@ files = {
  public int getNetworkType(){return network;} public int getOverrideNetworkType(){return override;} }''',
 'android/telephony/TelephonyManager.java': '''package android.telephony; public class TelephonyManager {
  public final java.util.Map<Integer,TelephonyManager> lines=new java.util.HashMap<>();
- public int data,voice,registered,removed; public boolean deny; public TelephonyCallback callback;
+ public int data,voice,registered,removed,queries; public boolean deny; public TelephonyCallback callback;
  public TelephonyManager createForSubscriptionId(int id){return lines.computeIfAbsent(id,i->new TelephonyManager());}
  public void registerTelephonyCallback(java.util.concurrent.Executor e,TelephonyCallback c){
+  if(android.os.Build.VERSION.SDK_INT<31)throw new AssertionError("registered callback before Android 12");
   if(deny)throw new SecurityException(); callback=c;registered++; }
  public void unregisterTelephonyCallback(TelephonyCallback c){if(c!=callback)throw new AssertionError();removed++;callback=null;}
- public int getDataNetworkType(){return data;} public int getVoiceNetworkType(){return voice;}
+ public int getDataNetworkType(){queries++;if(deny)throw new SecurityException();return data;}
+ public int getVoiceNetworkType(){queries++;return voice;}
  public void emit(int n,int o){((TelephonyCallback.DisplayInfoListener)callback).onDisplayInfoChanged(new TelephonyDisplayInfo(n,o));} }''',
 'io/github/libxposed/api/XposedModuleInterface.java': '''package io.github.libxposed.api; public interface XposedModuleInterface {
  interface PackageReadyParam {String getPackageName();ClassLoader getClassLoader();}
@@ -95,22 +102,38 @@ public class ReloadTest {
  }
  public static void main(String[] args){
   Context c=new Context();var a=c.manager.createForSubscriptionId(11);var b=c.manager.createForSubscriptionId(22);
+  Build.VERSION.SDK_INT=29;
+  var older=c.manager.createForSubscriptionId(8);older.data=13;
+  ColorOsNetworkType.sync(c,List.of(new SubscriptionInfo(8)));
+  check(ColorOsNetworkType.read(c,8).equals("4G")&&older.registered==0,"old Android uses polling only");
+  ColorOsNetworkType.stop();
+  check(older.removed==0,"no callback cleanup on old Android");
+  Build.VERSION.SDK_INT=37;
   a.data=13;b.data=20;
   ColorOsNetworkType.sync(c,List.of(new SubscriptionInfo(11),new SubscriptionInfo(22)));
   check(a.registered==1&&b.registered==1,"one listener per physical subscription");
+  c.permissions.clear();
+  check(ColorOsNetworkType.read(c,11).isEmpty()&&a.queries==0,"no raw phone calls without permission");
+  c.permissions.add(android.Manifest.permission.READ_BASIC_PHONE_STATE);
+  check(ColorOsNetworkType.read(c,11).equals("4G")&&a.queries==2,"basic state access suffices for the RAT");
+  c.permissions.clear();
+  c.permissions.add(android.Manifest.permission.READ_PHONE_STATE);
+  a.deny=true;a.voice=13;
+  check(ColorOsNetworkType.read(c,11).equals("4G"),"denied data read preserves the voice fallback");
+  a.deny=false;
   ColorOsNetworkType.sync(c,List.of(new SubscriptionInfo(11),new SubscriptionInfo(22)));
   check(a.registered==1,"repaint does not duplicate listeners");
-  a.emit(13,3);check(ColorOsNetworkType.read(11).equals("5G"),"NSA label independent of native visibility");
-  check(ColorOsNetworkType.read(22).equals("5G"),"data SIM switch reads the selected line");
-  a.emit(0,0);a.data=0;a.voice=13;check(ColorOsNetworkType.read(11).equals("4G"),"data off retains voice RAT");
-  a.voice=0;check(ColorOsNetworkType.read(11).isEmpty(),"explicit unknown clears previous 5G");
+  a.emit(13,3);check(ColorOsNetworkType.read(c,11).equals("5G"),"NSA label independent of native visibility");
+  check(ColorOsNetworkType.read(c,22).equals("5G"),"data SIM switch reads the selected line");
+  a.emit(0,0);a.data=0;a.voice=13;check(ColorOsNetworkType.read(c,11).equals("4G"),"data off retains voice RAT");
+  a.voice=0;check(ColorOsNetworkType.read(c,11).isEmpty(),"explicit unknown clears previous 5G");
   ColorOsNetworkType.sync(c,List.of(new SubscriptionInfo(22)));
   check(a.removed==1,"removed SIM listener released");
   var callback=b.callback;
   var cm=new android.net.ConnectivityManager();var h=new Handler(Looper.getMainLooper());
   int[] prefs={0};ColorOsReload.watch(h);ColorOsReload.watch(c,new BroadcastReceiver(),new IntentFilter());
   ColorOsReload.watch(l->prefs[0]++,new SharedPreferences.OnSharedPreferenceChangeListener(){});
-  ColorOsReload.watch(cm,new android.net.ConnectivityManager.NetworkCallback(),new android.net.NetworkRequest());
+  ColorOsReload.registerNetwork(cm,new android.net.ConnectivityManager.NetworkCallback(),new android.net.NetworkRequest());
   var module=new HyperDuoModule();var state=new State();
   check(!module.onHotReloading(state),"uninstalled adapter refuses reload");
   ClassLoader loader=ReloadTest.class.getClassLoader();
@@ -179,7 +202,7 @@ with tempfile.TemporaryDirectory(prefix='colorduo-reload-') as d:
     sources=[]
     for name,content in files.items():
         p=root/name;p.parent.mkdir(parents=True,exist_ok=True);p.write_text(content,encoding='utf-8');sources.append(str(p))
-    sources += [str(SOURCE/n) for n in ['ColorOsPolicy.java','ColorOsNetworkType.java','ColorOsSignalFlows.java','ColorOsReload.java','Refl.java','ColorOsCharger.java']]
+    sources += [str(SOURCE/n) for n in ['SystemUiPermissions.java','ColorOsPolicy.java','ColorOsNetworkType.java','ColorOsSignalFlows.java','ColorOsReload.java','Refl.java','ColorOsCharger.java']]
     sources.append(str(ROOT/'app/src/modern/java/io/github/yixing233/hyperduo/HyperDuoModule.java'))
     subprocess.run(['javac','-encoding','UTF-8','-d',str(root),*sources],check=True)
     subprocess.run(['java','-cp',str(root),'io.github.yixing233.hyperduo.ReloadTest'],check=True)

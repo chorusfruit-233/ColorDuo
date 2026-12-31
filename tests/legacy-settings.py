@@ -3,8 +3,19 @@
 from pathlib import Path
 import subprocess
 import tempfile
+import xml.etree.ElementTree as ET
 
 ROOT=Path(__file__).resolve().parents[1]
+manifest=ET.parse(ROOT/'app/src/main/AndroidManifest.xml')
+android='{http://schemas.android.com/apk/res/android}'
+reload_permission='${applicationId}.permission.RELOAD_SETTINGS'
+requested={e.get(android+'name') for e in manifest.findall('uses-permission')}
+assert reload_permission in requested
+assert any(e.get(android+'name')==reload_permission and e.get(android+'protectionLevel')=='signature'
+           for e in manifest.findall('permission'))
+assert requested.isdisjoint({'android.permission.'+name for name in (
+    'READ_PHONE_STATE','READ_BASIC_PHONE_STATE','READ_PRIVILEGED_PHONE_STATE',
+    'ACCESS_FINE_LOCATION','ACCESS_COARSE_LOCATION','ACCESS_NETWORK_STATE','ACCESS_WIFI_STATE')})
 files={
 'android/content/SharedPreferences.java': '''package android.content;import java.util.*;
 public interface SharedPreferences {
@@ -23,7 +34,16 @@ public interface SharedPreferences {
 'android/os/Handler.java':'''package android.os;public class Handler {final Looper looper;public Handler(Looper l){looper=l;}public boolean post(Runnable r){Looper prior=Looper.running;Looper.running=looper;try{r.run();}finally{Looper.running=prior;}return true;}public boolean postDelayed(Runnable r,long ms){return true;}}''',
 'android/os/HandlerThread.java':'package android.os;public class HandlerThread {public HandlerThread(String n,int p){}public void start(){}public Looper getLooper(){return new Looper();}}',
 'android/content/Intent.java':'package android.content;import android.os.Bundle;public class Intent {public Bundle extras=new Bundle();public Bundle getExtras(){return extras;}}',
-'android/content/IntentFilter.java':'package android.content;public class IntentFilter {public IntentFilter(String a){}}',
+'android/content/IntentFilter.java':'package android.content;public class IntentFilter {public final String action;public IntentFilter(String a){action=a;}}',
+'androidx/core/content/ContextCompat.java':'''package androidx.core.content;
+import android.content.*;
+public final class ContextCompat {
+ public static final int RECEIVER_EXPORTED=2;
+ public static String permission,action;public static int flags;
+ public static Intent registerReceiver(Context c,BroadcastReceiver r,IntentFilter f,String required,android.os.Handler h,int export){
+  permission=required;action=f.action;flags=export;c.registerReceiver(r,f,export);return null;
+ }
+}''',
 'android/content/BroadcastReceiver.java':'package android.content;public abstract class BroadcastReceiver {public abstract void onReceive(Context c,Intent i);}',
 'android/content/ContentValues.java':'package android.content;public class ContentValues {}',
 'android/database/Cursor.java':'package android.database;public interface Cursor {}',
@@ -73,6 +93,7 @@ public class TrioSettings {boolean enabled,debugLog;int signalTrackAlpha;
 'io/github/yixing233/hyperduo/SettingsPlatformTest.java':r'''
 package io.github.yixing233.hyperduo;
 import android.content.*;import android.os.*;import java.util.*;
+import androidx.core.content.ContextCompat;
 public class SettingsPlatformTest {
  static int checks;static void check(boolean ok,String why){checks++;if(!ok)throw new AssertionError(why);}
  public static void main(String[] args){
@@ -103,6 +124,8 @@ public class SettingsPlatformTest {
   TrioConfig.install(new HookRuntime(){public int getApiVersion(){return 93;}public void log(int p,String t,String s){}public void hook(java.lang.reflect.Executable m,String id,Step b,Step a){}});
   int[] changes={0};TrioConfig.addListener(()->{check(Looper.running==Looper.MAIN,"view notification runs on main");changes[0]++;});
   TrioConfig.installReceiver(context);
+  check((BuildConfig.APPLICATION_ID+".permission.RELOAD_SETTINGS").equals(ContextCompat.permission),"only signed senders may trigger a settings reload");
+  check(Prefs.ACTION_RELOAD.equals(ContextCompat.action)&&ContextCompat.flags==ContextCompat.RECEIVER_EXPORTED,"SystemUI receives reloads from the settings app UID");
   check(ContentResolver.background&&TrioConfig.get().enabled&&TrioConfig.get().signalTrackAlpha==180,"boot reads persisted snapshot off the UI thread");
   int before=changes[0];Intent forged=new Intent();forged.extras.putBoolean("enabled",false);forged.extras.putInt("signal_track_alpha",0);
   Context.receiver.onReceive(context,forged);
@@ -128,7 +151,7 @@ with tempfile.TemporaryDirectory(prefix='colorduo-legacy-settings-') as tmp:
     for name,content in files.items():
         p=tmp/name;p.parent.mkdir(parents=True,exist_ok=True);p.write_text(content)
     sources=[str(p) for p in tmp.rglob('*.java')]
-    for flavor,names in [('main',['SettingsStore','HookRuntime']),('legacy',['LegacySettings','LegacySettingsProvider','TrioConfig'])]:
+    for flavor,names in [('main',['SettingsStore','HookRuntime','ReloadReceiver']),('legacy',['LegacySettings','LegacySettingsProvider','TrioConfig'])]:
         sources += [str(ROOT/f'app/src/{flavor}/java/io/github/yixing233/hyperduo/{name}.java') for name in names]
     subprocess.run(['javac','-encoding','UTF-8','-d',str(tmp),*sources],check=True)
     subprocess.run(['java','-cp',str(tmp),'io.github.yixing233.hyperduo.SettingsPlatformTest'],check=True)

@@ -6,12 +6,17 @@ import re
 import subprocess
 import tempfile
 
+from permission_fixtures import PERMISSION_STUBS
+
 ROOT = Path(__file__).resolve().parent.parent
 SOURCE = ROOT / "app/src/main/java/io/github/yixing233/hyperduo"
 sources = {
+    **PERMISSION_STUBS,
+    "android/os/Build.java": """package android.os;
+public class Build { public static class VERSION { public static int SDK_INT=37; } }""",
     "android/content/Context.java": """
 package android.content;
-public class Context {
+public class Context extends PermissionContext {
     public int airplane;
     public android.telephony.SubscriptionManager subs = new android.telephony.SubscriptionManager();
     public android.telephony.TelephonyManager phone = new android.telephony.TelephonyManager();
@@ -89,12 +94,27 @@ public class TelephonyManager {
     public java.util.Map<Integer, TelephonyManager> lines = new java.util.HashMap<>();
     public ServiceState service;
     public int[] sims = {1, 1};
-    public int getActiveModemCount() { return sims.length; }
+    public int getActiveModemCount() {
+        if (android.os.Build.VERSION.SDK_INT < 30) throw new AssertionError("API 30 modem count on Android 10");
+        return sims.length;
+    }
+    public int getPhoneCount() { return sims.length; }
     public int getSimState(int slot) { return sims[slot]; }
     public TelephonyManager createForSubscriptionId(int id) {
         return lines.computeIfAbsent(id, ignored -> new TelephonyManager());
     }
-    public ServiceState getServiceState() { return service; }
+    public static final int INCLUDE_LOCATION_DATA_NONE=0;
+    public boolean denyState;
+    public ServiceState getServiceState() {
+        if (android.os.Build.VERSION.SDK_INT >= 33) throw new AssertionError("unnecessary location request");
+        return service;
+    }
+    public ServiceState getServiceState(int location) {
+        if (android.os.Build.VERSION.SDK_INT < 33 || location != INCLUDE_LOCATION_DATA_NONE)
+            throw new AssertionError("wrong location flags or SDK");
+        if (denyState) throw new SecurityException("AppOps");
+        return service;
+    }
 }
 """,
     "io/github/yixing233/hyperduo/DuoPolicyTest.java": """
@@ -143,6 +163,32 @@ public final class DuoPolicyTest {
         check(!foldMobile(false, 2, Radio.AVAILABLE, true), "hand-back always releases ownership");
         check((pausedColor(0xccffffff) >>> 24) == 0xcc, "paused style preserves native alpha");
 
+        Context restricted = new Context();
+        restricted.permissions.clear();
+        check(sample(restricted).radio == Radio.UNKNOWN && restricted.subs.queries == 0,
+              "denied host must not query subscriptions or report a missing SIM");
+        restricted.permissions.add("android.permission.READ_BASIC_PHONE_STATE");
+        check(sample(restricted).radio == Radio.UNKNOWN && restricted.subs.queries == 0,
+              "basic access cannot read subscriptions");
+        restricted.permissions.add("android.permission.READ_PRIVILEGED_PHONE_STATE");
+        check(sample(restricted).radio == Radio.NO_SIM, "privileged SystemUI can inspect subscriptions");
+        restricted.checkFails = true;
+        check(sample(restricted).radio == Radio.UNKNOWN, "permission service failure remains unknown");
+
+        Context older = new Context();
+        android.os.Build.VERSION.SDK_INT = 29;
+        older.phone.sims[1] = 5;
+        check(sample(older).radio == Radio.NO_SERVICE, "Android 10 checks the second modem too");
+        older.subs.active = List.of(new SubscriptionInfo(22, 1));
+        older.phone.createForSubscriptionId(22).service = new ServiceState(0,0,false);
+        check(sample(older).radio == Radio.UNKNOWN, "no location access on the legacy service API");
+        older.permissions.add("android.permission.ACCESS_FINE_LOCATION");
+        check(sample(older).radio == Radio.AVAILABLE, "legacy service state with host permission");
+        android.os.Build.VERSION.SDK_INT = 33;
+        older.permissions.remove("android.permission.ACCESS_FINE_LOCATION");
+        check(sample(older).radio == Radio.AVAILABLE, "Android 13+ needs no location data");
+        android.os.Build.VERSION.SDK_INT = 37;
+
         Context c = new Context();
         check(sample(c).radio == Radio.NO_SIM, "empty subscriptions plus absent SIMs");
         c.phone.sims[0] = 0;
@@ -157,6 +203,11 @@ public final class DuoPolicyTest {
         c.subs.active = List.of(new SubscriptionInfo(11,0), new SubscriptionInfo(22,1));
         c.phone.createForSubscriptionId(11).service = new ServiceState(0,0,false);
         c.phone.createForSubscriptionId(22).service = new ServiceState(1,1,false);
+        c.phone.createForSubscriptionId(22).denyState = true;
+        ColorOsRadio.Sample partiallyDenied = sample(c);
+        check(partiallyDenied.services[1] == Radio.UNKNOWN && partiallyDenied.services[0] == Radio.AVAILABLE,
+              "permission loss on one line does not discard the other line");
+        c.phone.createForSubscriptionId(22).denyState = false;
         ColorOsRadio.Sample selected = sample(c);
         check(selected.dataSlot == 1 && selected.reportedRadio == Radio.NO_SERVICE && selected.radio == Radio.REGISTERING,
               "working secondary cannot conceal no service on selected data line");
@@ -433,7 +484,7 @@ with tempfile.TemporaryDirectory(prefix="colorduo-duo-") as directory:
         files.append(str(path))
     compiler = ["javac"] if shutil.which("javac") else ["java", "-m", "jdk.compiler/com.sun.tools.javac.Main"]
     subprocess.run(compiler + ["-encoding", "UTF-8", "-d", str(root)]
-                   + [str(SOURCE / name) for name in ("DuoPolicy.java", "ColorOsRadio.java", "ColorOsPolicy.java", "Refl.java", "OutRingLayout.java")]
+                   + [str(SOURCE / name) for name in ("DuoPolicy.java", "SystemUiPermissions.java", "ColorOsRadio.java", "ColorOsPolicy.java", "Refl.java", "OutRingLayout.java")]
                    + files, check=True)
     subprocess.run(["java", "-cp", str(root), "io.github.yixing233.hyperduo.DuoPolicyTest"], check=True)
     subprocess.run(["java", "-cp", str(root), "io.github.yixing233.hyperduo.DuoNoticeTest"], check=True)

@@ -1,15 +1,17 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 package io.github.yixing233.hyperduo;
 
+import android.Manifest;
 import android.os.Handler;
 import android.os.Looper;
 import android.content.Context;
 import android.content.BroadcastReceiver;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
-import android.os.Build;
 import android.net.ConnectivityManager;
 import android.net.NetworkRequest;
+import androidx.annotation.RequiresPermission;
+import androidx.core.content.ContextCompat;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Callable;
@@ -47,10 +49,8 @@ final class ColorOsReload {
     }
 
     static void watch(Context context, BroadcastReceiver receiver, IntentFilter filter) {
-        watch(() -> context.unregisterReceiver(receiver), () -> {
-            if (Build.VERSION.SDK_INT >= 33) context.registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED);
-            else context.registerReceiver(receiver, filter);
-        });
+        watch(() -> context.unregisterReceiver(receiver),
+                () -> ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_EXPORTED));
     }
 
     static synchronized void watch(SharedPreferences prefs,
@@ -59,10 +59,16 @@ final class ColorOsReload {
                 () -> prefs.registerOnSharedPreferenceChangeListener(listener));
     }
 
-    static void watch(ConnectivityManager manager, ConnectivityManager.NetworkCallback callback,
-                      NetworkRequest request) {
-        watch(() -> manager.unregisterNetworkCallback(callback),
-                () -> manager.registerNetworkCallback(request, callback));
+    /** A null request follows the default network. Rollback must use the same registration. */
+    @RequiresPermission(Manifest.permission.ACCESS_NETWORK_STATE)
+    static void registerNetwork(ConnectivityManager manager, ConnectivityManager.NetworkCallback callback,
+                                NetworkRequest request) {
+        Runnable open = () -> {
+            if (request == null) manager.registerDefaultNetworkCallback(callback);
+            else manager.registerNetworkCallback(request, callback);
+        };
+        open.run();
+        watch(() -> manager.unregisterNetworkCallback(callback), open);
     }
 
     static synchronized void closeCallbacks() {

@@ -1679,7 +1679,7 @@ final class ColorOsHooks {
                         String nativeType = mobile == null || (!data.isEmpty() && !debug) ? ""
                                 : mobile.networkType("", meter.getResources()::getResourceEntryName, debug);
                         String label = data.isEmpty() ? nativeType : data;
-                        state.slotTypes[slot] = label.isEmpty() ? ColorOsNetworkType.read(id) : label;
+                        state.slotTypes[slot] = label.isEmpty() ? ColorOsNetworkType.read(context, id) : label;
                         if (debug && primary) typeDetails = " source=" + (!data.isEmpty() ? "data"
                                 : !nativeType.isEmpty() ? "system" : "telephony")
                                 + (mobile == null ? "" : mobile.typeDetails);
