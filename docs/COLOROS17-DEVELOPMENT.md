@@ -10,8 +10,8 @@
 | 仓库 | `chorusfruit-233/ColorDuo` |
 | 应用 ID | `io.github.chorusfruit_233.colorduo` |
 | 源码 namespace | `io.github.yixing233.hyperduo`，沿用共享源码的命名 |
-| 当前版本 | `0.4.2` / `10067` |
-| compileSdk / targetSdk / minSdk | 37 / 36 / 29 |
+| 版本号 | 正式构建由发布工作流指定，开发构建使用 `app/build.gradle.kts` 的默认值 |
+| compileSdk / targetSdk / minSdk | 37.2 / 37 / 29 |
 | 框架 API | modern：libxposed 102；legacy：传统 API 82 |
 | 作用域 | `com.android.systemui` |
 
@@ -19,10 +19,10 @@
 
 ## 构建
 
-准备完整 JDK 21、Android SDK Platform `37.0`、Build Tools `37.0.0`，并通过 `ANDROID_HOME` 或本机 `local.properties` 指定 SDK。仓库已提供 Gradle Wrapper 9.8.0。
+准备完整 JDK 21、Android SDK Platform `37.2`、Build Tools `37.0.0`，并通过 `ANDROID_HOME` 或本机 `local.properties` 指定 SDK。仓库已提供 Gradle Wrapper 9.9.4。
 
 ```sh
-./gradlew --no-daemon :app:testModernDebugUnitTest :app:testLegacyDebugUnitTest :app:assembleModernDebug :app:assembleLegacyDebug
+./gradlew --no-daemon :app:lintModernDebug :app:lintLegacyDebug :app:testModernDebugUnitTest :app:testLegacyDebugUnitTest :app:assembleModernDebug :app:assembleLegacyDebug
 ```
 
 Windows 可使用 `gradlew.bat --no-daemon :app:assembleDebug`。首次构建需要联网下载依赖，`.tools/maven` 中保留了 libxposed 102 和传统 Xposed API 82 的编译依赖。
@@ -74,7 +74,7 @@ python3 tests/release-artifacts.py
 python3 tests/module-publish.py
 python3 tests/hook-runtimes.py
 python3 tests/legacy-settings.py
-./gradlew --no-daemon :app:testModernDebugUnitTest :app:testLegacyDebugUnitTest :app:assembleModernDebug :app:assembleLegacyDebug
+./gradlew --no-daemon :app:lintModernDebug :app:lintLegacyDebug :app:testModernDebugUnitTest :app:testLegacyDebugUnitTest :app:assembleModernDebug :app:assembleLegacyDebug
 ```
 
 离线检查覆盖未演进的继承源码、Duo 状态与电话服务采样、原生模型与图标交接、配置和实际绘图、整包功率、多页面宿主恢复，以及两组发布检查。警告布局检查执行生产空间分配和可见性方法，覆盖窄宽度、零宽度、重排序及恢复。跨页面检查执行生产 Host 接管、恢复与读数挂载；不模拟真实 GPU、SystemUI 动画或 ROM 生命周期。Python 检查需要 Python 3，Java 检查使用 JDK 21。
