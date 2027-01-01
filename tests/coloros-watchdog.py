@@ -15,7 +15,7 @@ package io.github.yixing233.hyperduo;
 import java.util.*;
 
 class ColorOsHooks {
-    static final Object context = new Object();
+    static final java.lang.ref.WeakReference<Object> appContext = new java.lang.ref.WeakReference<>(new Object());
     static final Queue MAIN = new Queue();
     static int nativeLevel = 4, renderedLevel = 4, refreshes;
     static void refreshHosts() { renderedLevel = nativeLevel; refreshes++; }

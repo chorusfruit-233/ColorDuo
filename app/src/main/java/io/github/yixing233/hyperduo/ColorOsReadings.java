@@ -29,9 +29,13 @@ final class ColorOsReadings extends ViewGroup {
 
     boolean hasVisibleRadioNotice() { return radioNotice && radioNoticeVisible; }
 
+    public ColorOsReadings(Context context) {
+        this(context, null);
+    }
+
     ColorOsReadings(Context context, TrioState state) {
         super(context);
-        this.state = state;
+        this.state = state != null ? state : new TrioState(this);
         signal = new Signal(context);
         perf = new TrioHooks.PerfLabel(context);
         type = new TrioHooks.OutTypeLabel(context);

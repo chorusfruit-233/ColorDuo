@@ -12,6 +12,7 @@ package io.github.yixing233.hyperduo;
 
 import android.content.BroadcastReceiver;
 import android.content.Context;
+import java.lang.ref.WeakReference;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.os.BatteryManager;
@@ -54,7 +55,7 @@ final class BatteryPresence {
     static { ColorOsReload.watch(MAIN); }
     // End ColorDuo reload lifecycle.
     private static Runnable pendingRefresh;
-    private static Context samplingContext;
+    private static volatile WeakReference<Context> samplingContext = new WeakReference<>(null);
     private static long nextSampleAt,scheduledAt=-1,lastInterval;
     private static int lastDemand=-1;
     // Only the main thread inspects views. Workers consume the resulting demand flag.
@@ -83,7 +84,7 @@ final class BatteryPresence {
     static void refreshNow() {
         if(ColorOsReload.retiring)return;
         if(Looper.myLooper()!=Looper.getMainLooper()){MAIN.post(BatteryPresence::refreshNow);return;}
-        Context context=samplingContext;
+        Context context = samplingContext.get();
         if(!PowerSampling.active(context)) {
             schedule(-1);nextSampleAt=0;lastDemand=-1;powerHoldPlug=0;
             shadeVisible = false;
@@ -126,7 +127,7 @@ final class BatteryPresence {
     // Called on the main thread after an asynchronous charger cache miss. The
     // regular worker rechecks plug/status and the sample's age before publishing.
     static void onChargerReady() {
-        Context context = samplingContext;
+        Context context = samplingContext.get();
         TrioAppearance a = TrioConfig.appearance();
         if (PowerSampling.active(context) && (wantsPower(a) || wantsElectric(a, Prefs.READING_CURRENT)
                 || wantsElectric(a, Prefs.READING_VOLTAGE))) refresh(context);
@@ -134,14 +135,16 @@ final class BatteryPresence {
 
     private BatteryPresence() {}
 
-    static synchronized void start(final Context context) {
+    static synchronized void start(Context supplied) {
         // ColorDuo reload lifecycle.
         if (ColorOsReload.retiring) return;
         // End ColorDuo reload lifecycle.
+        final Context context = supplied.getApplicationContext();
+        if (context == null) return;
         if (!watchdogStarted) {
             watchdogStarted=true;
-            Context app=context.getApplicationContext();samplingContext=app==null?context:app;
-            PowerSampling.watch(samplingContext,BatteryPresence::refreshNow);
+            samplingContext = new WeakReference<>(context);
+            PowerSampling.watch(context, BatteryPresence::refreshNow);
             MAIN.post(BatteryPresence::refreshNow);
         }
         if (registered) return;
@@ -152,7 +155,7 @@ final class BatteryPresence {
             public void onReceive(Context ignored, Intent intent) {
                 if (Intent.ACTION_USER_PRESENT.equals(intent.getAction())) {
                     // The display can already be interactive on the lock screen.
-                    if (ColorOsHooks.isInstalled() && PowerSampling.active(samplingContext)
+                    if (ColorOsHooks.isInstalled() && PowerSampling.active(context)
                             && wantsPower(TrioConfig.appearance())) {
                         beginPowerWakeWindow();
                         nextSampleAt = 0;

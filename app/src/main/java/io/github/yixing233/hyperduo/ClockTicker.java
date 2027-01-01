@@ -12,6 +12,7 @@ package io.github.yixing233.hyperduo;
 
 import android.content.BroadcastReceiver;
 import android.content.Context;
+import java.lang.ref.WeakReference;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.os.Build;
@@ -28,7 +29,7 @@ import java.util.TimeZone;
 final class ClockTicker {
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private static final Runnable TICK = () -> { scheduledAt = -1; refreshNow(); };
-    private static Context context;
+    private static volatile WeakReference<Context> appContext = new WeakReference<>(null);
     private static long scheduledAt = -1, lastBucket = Long.MIN_VALUE, lastInterval;
     private static String formatKey;
     private static java.text.DateFormat formatter;
@@ -38,9 +39,10 @@ final class ClockTicker {
     private ClockTicker() {}
 
     static synchronized void start(Context value) {
-        if (value == null || context != null || ColorOsReload.retiring) return;
-        Context app = value.getApplicationContext();
-        context = app == null ? value : app;
+        if (value == null || appContext.get() != null || ColorOsReload.retiring) return;
+        Context context = value.getApplicationContext();
+        if (context == null) return;
+        appContext = new WeakReference<>(context);
         PowerSampling.watch(context, ClockTicker::refreshNow);
         ColorOsReload.watch(ClockTicker::pause, ClockTicker::refreshNow);
         IntentFilter filter = new IntentFilter();
@@ -74,13 +76,14 @@ final class ClockTicker {
         try {
             refreshAt(System.currentTimeMillis());
         } catch (RuntimeException unavailable) {
-            if (context != null && usesClock(TrioConfig.appearance()))
+            if (appContext.get() != null && usesClock(TrioConfig.appearance()))
                 schedule(SystemClock.uptimeMillis() + 60_000L);
         }
     }
 
     /** Wall time drives the display; uptime only drives the Handler deadline. */
     private static void refreshAt(long now) {
+        Context context = appContext.get();
         TrioAppearance a = TrioConfig.appearance();
         if (context == null || ColorOsReload.retiring || !usesClock(a)) {
             pause();

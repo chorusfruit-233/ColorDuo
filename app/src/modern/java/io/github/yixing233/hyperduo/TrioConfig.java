@@ -217,8 +217,8 @@ public final class TrioConfig {
         // receiver registered on one of those dies with it. The application context
         // lives as long as the process, which is what the one-shot registration
         // below assumes; fall back to what we were handed if it is unavailable.
-        final Context app = context.getApplicationContext();
-        final Context target = (app != null) ? app : context;
+        final Context target = context.getApplicationContext();
+        if (target == null) return;
         sReceiverInstalled = true;
         try {
             final BroadcastReceiver receiver = new BroadcastReceiver() {

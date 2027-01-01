@@ -87,11 +87,11 @@ final class ColorOsHooks {
     private static final Runnable HOST_WATCHDOG=()->{
         hostWatchdogQueued=false;
         if(ColorOsReload.retiring)return;
-        if(PowerSampling.active(ColorOsHooks.context))refreshHosts();
+        if(PowerSampling.active(ColorOsHooks.appContext.get()))refreshHosts();
         syncHostWatchdog();
     };
     private static void syncHostWatchdog() {
-        if(!PowerSampling.active(context)) {
+        if(!PowerSampling.active(appContext.get())) {
             MAIN.removeCallbacks(HOST_WATCHDOG);hostWatchdogQueued=false;return;
         }
         // Native signal StateFlows stay collected while their views are hidden, but
@@ -111,7 +111,7 @@ final class ColorOsHooks {
     private static Class<?> meterClass;
     private static Class<?> phoneBarClass;
     private static Class<?> statusIconsClass;
-    private static Context context;
+    private static volatile WeakReference<Context> appContext = new WeakReference<>(null);
     private static ColorOsDoze doze;
     private static String lastBatterySample;
     private static String lastBatterySource;
@@ -164,7 +164,7 @@ final class ColorOsHooks {
     static Map<String, Object> snapshotForReload() {
         Map<String, Object> saved = new HashMap<>();
         saved.put("settings", TrioConfig.get().toBundle());
-        saved.put("context", context);
+        saved.put("context", appContext.get());
         saved.put("wifi", wifiFlow);
         saved.put("alerts", ColorOsAlerts.snapshot());
         saved.put("wifiSample", new Object[] {renderedWifi.connected, renderedWifi.level,
@@ -1103,9 +1103,11 @@ final class ColorOsHooks {
     }
 
     private static void start(Context supplied) {
+        Context context = appContext.get();
         if (context == null) {
-            Context app = supplied.getApplicationContext();
-            context = app == null ? supplied : app;
+            context = supplied.getApplicationContext();
+            if (context == null) return;
+            appContext = new WeakReference<>(context);
             TrioConfig.installReceiver(context);
             TrioState.attachContext(context);
             doze.watch(context, ColorOsHooks::invalidateHosts);
@@ -1268,12 +1270,12 @@ final class ColorOsHooks {
         }
 
         private int resourceId(String name, String type) {
-            Object resources=meter.getResources();
+            android.content.res.Resources resources = meter.getResources();
             if(resourceOwner!=resources){resourceOwner=resources;resourceIds.clear();}
             String key="id".equals(type)?name:type+"/"+name;
             Integer cached=resourceIds.get(key);
             if(cached!=null)return cached;
-            int id=meter.getResources().getIdentifier(name,type,"com.android.systemui");
+            int id = SystemUiResources.resolve(resources, type, name);
             // Do not cache absence: a later resource/binder initialization may reveal it.
             if(id!=0)resourceIds.put(key,id);
             return id;
@@ -1607,6 +1609,8 @@ final class ColorOsHooks {
             state.mobileLevel = -1;
             state.mobileType = "";
             typeDetails = "";
+            Context context = appContext.get();
+            if (context == null) context = meter.getContext();
             ColorOsRadio.Sample radio = RADIO_SAMPLER.sample(context, now);
             ColorOsNetworkType.sync(context, radio.subscriptions);
             // Reading StateFlow.value alone does not keep WhileSubscribed models live.

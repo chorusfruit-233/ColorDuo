@@ -232,14 +232,14 @@ final class TrioHooks {
             Collections.synchronizedList(new ArrayList<TrioState>());
 
     /** The status bar's icon container, kept for {@link #resources()}. */
-    private static volatile Object sStatusIconContainer;
+    private static volatile WeakReference<Object> sStatusIconContainer = new WeakReference<>(null);
     /**
      * The status bar view itself ({@code MiuiPhoneStatusBarView}), the row the
      * glyph shares with the clock, the notification icons and the system icons.
      * Kept so {@link #invalidateHosts()} can ask that one row to lay out again
      * instead of the keyguard's and the control centre's copies of it.
      */
-    private static volatile View sStatusBarView;
+    private static volatile WeakReference<View> sStatusBarView = new WeakReference<>(null);
 
     /** {@code MiuiStatusBatteryContainer}, resolved once. */
     private static volatile Class<?> sBatteryContainerClass;
@@ -337,12 +337,10 @@ final class TrioHooks {
     /**
      * The status bar's own clock, once the bar has been inflated.
      *
-     * <p>Held as a strong reference on purpose, unlike the host and container
-     * maps: there is one status bar and one clock for the life of the process, so
-     * this cannot pin a discarded view - and the visibility has to be re-asserted
-     * on a layout path that must not go looking for the clock every frame.
+     * The active view tree owns the clock. A reinflated bar must not keep the
+     * previous window alive just to re-assert clock visibility.
      */
-    private static volatile View sStatusClock;
+    private static volatile WeakReference<View> sStatusClock = new WeakReference<>(null);
     /** {@code MiuiClock.setMultiTaskVisibility(int)}, resolved once. */
     private static volatile Method sClockSetter;
     /** Whether the clock currently carries the module's hiding. */
@@ -562,7 +560,7 @@ final class TrioHooks {
         for (int i = 0; i < containers.size(); i++) {
             foldAndSettle(containers.get(i));
         }
-        foldAndSettle(sStatusIconContainer);
+        foldAndSettle(sStatusIconContainer.get());
     }
 
     private static void foldAndSettle(Object container) {
@@ -850,11 +848,11 @@ final class TrioHooks {
                         final Object self = chain.getThisObject();
                         final Object icons = Refl.get(iconsField, self);
                         if (icons instanceof View) {
-                            sStatusIconContainer = icons;
+                            sStatusIconContainer = new WeakReference<>(icons);
                             syncSlots(icons);
                         }
                         if (self instanceof View) {
-                            sStatusBarView = (View) self;
+                            sStatusBarView = new WeakReference<>((View) self);
                             // The only hook callback that runs early enough on a
                             // real SystemUI context. TrioConfig ignores repeat
                             // calls, so this stays a one-shot.
@@ -1290,7 +1288,7 @@ final class TrioHooks {
                     @Override
                     public Object intercept(HookRuntime.Chain chain) throws Throwable {
                         final Object result = chain.proceed();
-                        syncSlots(sStatusIconContainer);
+                        syncSlots(sStatusIconContainer.get());
                         return result;
                     }
                 });
@@ -1972,8 +1970,8 @@ final class TrioHooks {
                         if (clock == null) {
                             return;
                         }
-                        if (sStatusClock != clock) {
-                            sStatusClock = clock;
+                        if (sStatusClock.get() != clock) {
+                            sStatusClock = new WeakReference<>(clock);
                             sClockHidden = false;
                         }
                         applyClockVisibility();
@@ -2017,7 +2015,7 @@ final class TrioHooks {
      * clock on its own schedule and every re-show has to be answered.
      */
     static void applyClockVisibility() {
-        final View clock = sStatusClock;
+        final View clock = sStatusClock.get();
         final Method setter = sClockSetter;
         if (clock == null || setter == null) {
             return;
@@ -2537,9 +2535,8 @@ final class TrioHooks {
         if (res == null) {
             return;
         }
-        final String pkg = "com.android.systemui";
         for (int i = 0; i < NATIVE_TYPE_IDS.length; i++) {
-            final Integer id = nativeTypeId(res, pkg, NATIVE_TYPE_IDS[i]);
+            final Integer id = nativeTypeId(res, NATIVE_TYPE_IDS[i]);
             if (id == null) {
                 continue;
             }
@@ -2572,9 +2569,9 @@ final class TrioHooks {
         }
     }
 
-    /** Cached {@code getIdentifier} for one of the native type-view names. */
+    /** Cached resource ID for a native type view. */
     private static Integer nativeTypeId(android.content.res.Resources res,
-                                        String pkg, String name) {
+                                        String name) {
         synchronized (NATIVE_TYPE_VIEW_IDS) {
             final Integer cached = NATIVE_TYPE_VIEW_IDS.get(name);
             if (cached != null) {
@@ -2582,7 +2579,7 @@ final class TrioHooks {
             }
             final int id;
             try {
-                id = res.getIdentifier(name, "id", pkg);
+                id = SystemUiResources.resolve(res, "id", name);
             } catch (Throwable t) {
                 NATIVE_TYPE_VIEW_IDS.put(name, Integer.valueOf(0));
                 return null;
@@ -2684,7 +2681,7 @@ final class TrioHooks {
      * ancestor that only the status bar (and the keyguard sharing it) has.
      */
     private static boolean isStatusBarContainer(View container) {
-        if (container == sStatusIconContainer) {
+        if (container == sStatusIconContainer.get()) {
             return true;
         }
         for (ViewParent p = container.getParent(); p != null;
@@ -3065,7 +3062,7 @@ final class TrioHooks {
         // left the tree since the last pass, and MIUI re-derives the width it
         // gives the row, so the readings have to be measured against the new
         // one rather than the one they were placed in.
-        final View bar = sStatusBarView;
+        final View bar = sStatusBarView.get();
         if (bar != null) {
             bar.post(new Runnable() {
                 @Override
@@ -5221,7 +5218,7 @@ final class TrioHooks {
 
     /** Resources handle for resolving signal icon entry names. */
     private static android.content.res.Resources resources() {
-        final Object container = sStatusIconContainer;
+        final Object container = sStatusIconContainer.get();
         if (container instanceof View) {
             try {
                 return ((View) container).getResources();

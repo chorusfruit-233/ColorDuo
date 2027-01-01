@@ -33,11 +33,11 @@ $hooks = [IO.File]::ReadAllText((Join-Path $SourceDirectory 'TrioHooks.java'))
 $refresh = Read-Method $state 'void refresh()'
 $poll = Read-Method $state 'private static void sampleSimsIfDue()'
 $foreground = Read-Method $state 'int foreground()'
-$meter = Read-Method $hooks 'private static int hookMeterTint(XposedModule module, ClassLoader cl)'
-$iconTint = Read-Method $hooks 'private static int hookIconTint(XposedModule module, ClassLoader cl)'
+$meter = Read-Method $hooks 'private static int hookMeterTint(HookRuntime module, ClassLoader cl)'
+$iconTint = Read-Method $hooks 'private static int hookIconTint(HookRuntime module, ClassLoader cl)'
 $rowInk = Read-Method $hooks 'static int rowInk(View row)'
 $clockVisibility = Read-Method $hooks 'static void applyClockVisibility()'
-foreach ($name in @('TrioZones.java','TrioTint.java','OutRingLayout.java')) {
+foreach ($name in @('TrioZones.java','TrioTint.java','OutRingLayout.java','ChargeSpeed.java')) {
     Write-Source "io/github/yixing233/hyperduo/$name" ([IO.File]::ReadAllText((Join-Path $SourceDirectory $name)))
 }
 foreach ($name in @('Prefs.java','TrioSettings.java','TrioAppearance.java','TrioGeometry.java')) {
@@ -158,7 +158,7 @@ Write-Source "$pkg/TrioRenderer.java" @'
 package io.github.yixing233.hyperduo;
 final class TrioRenderer {
  static void drawState(android.graphics.Canvas c,int w,int h,TrioState s,TrioSettings cfg){}
- static boolean designTransform(float w,float h,TrioAppearance a,float[] t){throw new AssertionError("not a geometry test");}
+ static boolean designTransform(float w,float h,TrioAppearance a,float[] t,boolean outside){throw new AssertionError("not a geometry test");}
 }
 '@
 Write-Source "$pkg/Refl.java" @'
@@ -173,7 +173,9 @@ Write-Source "$pkg/TrioState.java" @"
 package io.github.yixing233.hyperduo;
 import android.view.View;
 import android.os.SystemClock;
+final class WifiPresence { static boolean forDisplay(boolean connected){return connected;} }
 final class TrioState {
+ ChargeSpeed chargingSpeed; String wifiStandard; static String sWifiStandard=""; int dataSlot;
  final View host; TrioState(View v){host=v;}
  int level=79,wifiLevel=-1,mobileLevel=-1,sims; int[] slotLevels={-1,-1};
  boolean charging,quickCharging,low,powerSave,performanceMode,useTint,wifiPresent,islandHideBattery;
@@ -182,7 +184,7 @@ final class TrioState {
  static int sWifiLevel=-1,sMobileLevel=-1,sDataSlot=0; static boolean sWifiPresent,sIslandHideBattery;
  static String sMobileType=""; static int[] sSlotLevels={-1,-1}; static int nextLevel=2,polls;
  static long sSimsDueAt; static final long SIMS_INTERVAL_MS=2000; static final int SIM_SLOTS=2,DEFAULT_FOREGROUND=0xFF000000;
- static Object sContext;
+ static java.lang.ref.WeakReference<Object> sContext=new java.lang.ref.WeakReference<>(null);
  static void ensureFields(Class<?> c){} static void resolvePending(Object r){} static Object resourcesOf(View v){return null;}
  static void sampleSims(Object c){polls++;sSlotLevels=new int[]{nextLevel,-1};}
  void noteTint(int ink){} boolean nightMode(){return false;}
@@ -196,8 +198,7 @@ package io.github.yixing233.hyperduo;
 import android.view.*;
 import java.util.*;
 import java.lang.reflect.Method;
-final class XposedModule {}
-final class XposedInterface {
+final class HookRuntime {
  interface Hooker {Object intercept(Chain c) throws Throwable;}
  interface Chain {Object proceed();Object getThisObject();Object getArg(int i);default List<Object> getArgs(){return Collections.emptyList();}}
 }
@@ -205,12 +206,12 @@ final class TrioHooks {
  static final int LOG_INFO=1,LOG_WARN=2;
  static final Map<View,Integer> ROW_INK=new WeakHashMap<>();
  static final Map<View,TrioTint.Inputs> ROW_TINTS=new WeakHashMap<>();
- static final Map<String,XposedInterface.Hooker> hooks=new HashMap<>();
- static XposedInterface.Hooker tintHook;
- static XposedModule sModule=new XposedModule();
- static View sStatusClock; static java.lang.reflect.Method sClockSetter; static boolean sClockHidden;
+ static final Map<String,HookRuntime.Hooker> hooks=new HashMap<>();
+ static HookRuntime.Hooker tintHook;
+ static HookRuntime sModule=new HookRuntime();
+ static java.lang.ref.WeakReference<View> sStatusClock=new java.lang.ref.WeakReference<>(null); static java.lang.reflect.Method sClockSetter; static boolean sClockHidden;
  static boolean covered,island; static View bar;
- static void log(int level,String msg){} static void log(XposedModule m,String msg){}
+ static void log(int level,String msg){} static void log(HookRuntime m,String msg){}
  static void nudgeHosts(){} static void invalidateHosts(){}
  static Object statusIconContainer(){return null;} static View statusBarView(){return bar;}
  static boolean isStatusBarHost(View v){return true;}
@@ -219,7 +220,7 @@ final class TrioHooks {
  static View rowOf(View v){return batteryContainerOf(v);}
  static View hostIn(ViewGroup row){return row.host;}
  static void applyOutRingInk(ViewGroup row,int ink){row.ink=ink;}
- static int hook(XposedModule m,Object method,String name,XposedInterface.Hooker h){hooks.put(name,h);if(name.equals("hyperduo-meter-tint"))tintHook=h;return 1;}
+ static int hook(HookRuntime m,Object method,String name,HookRuntime.Hooker h){hooks.put(name,h);if(name.equals("hyperduo-meter-tint"))tintHook=h;return 1;}
  $rowInk
  $meter
  $iconTint
@@ -228,16 +229,16 @@ final class TrioHooks {
   tint(meter,new ArrayList<>(),intensity,useTint,tint);
  }
  static void tint(View meter,ArrayList<android.graphics.Rect> areas,float intensity,boolean useTint,int tint)throws Throwable {
-  if(tintHook==null)hookMeterTint(new XposedModule(),TrioHooks.class.getClassLoader());
+  if(tintHook==null)hookMeterTint(new HookRuntime(),TrioHooks.class.getClassLoader());
   Object[] args={areas,intensity,tint,0xFFFFFFFF,0xFF000000,useTint};
-  tintHook.intercept(new XposedInterface.Chain(){
+  tintHook.intercept(new HookRuntime.Chain(){
    public Object proceed(){return null;} public Object getThisObject(){return meter;} public Object getArg(int i){return args[i];}
   });
  }
  static void iconTint(View icon,ArrayList<android.graphics.Rect> areas,int colour)throws Throwable {
-  hookIconTint(new XposedModule(),TrioHooks.class.getClassLoader());
+  hookIconTint(new HookRuntime(),TrioHooks.class.getClassLoader());
   List<Object> args=Arrays.asList(areas,0.5f,colour);
-  hooks.get("hyperduo-tint-dark").intercept(new XposedInterface.Chain(){
+  hooks.get("hyperduo-tint-dark").intercept(new HookRuntime.Chain(){
    public Object proceed(){return null;}public Object getThisObject(){return icon;}
    public Object getArg(int i){return args.get(i);}public List<Object> getArgs(){return args;}
   });
@@ -314,6 +315,15 @@ public class IssueRegressionTest {
   ok("area below the bar does not tint",TrioHooks.rowInk(cr)==0xFFFFFFFF);
  }
  static void wifi() {
+  for(boolean enabled:new boolean[]{false,true})for(boolean connected:new boolean[]{false,true}){
+   TrioSettings config=TrioSettings.defaults();config.typeHideOnWifi=enabled;
+   TrioAppearance appearance=TrioAppearance.of(config);
+   boolean hide=enabled && connected;
+   ok("type suppression follows the setting and active connection",
+      appearance.hidesTypeForWifi(connected)==hide);
+   ok("the inner label and outside strip use the same Wi-Fi policy",
+      appearance.visibleMobileType("5G",connected).equals(hide?"":"5G"));
+  }
   // A fresh install starts blank, so this places the arcs explicitly - the point of the
   // case is the READING, not the default layout.
   TrioSettings s=TrioSettings.defaults();s.showValue=false;s.mobileTypeMode=Prefs.MOBILE_TYPE_OFF;s.dualSim=false;
@@ -328,11 +338,11 @@ public class IssueRegressionTest {
    TrioSettings s=TrioSettings.defaults();s.trioStyle=style;s.showValue=false;s.valueCentred=true;
    s.dualSim=false;s.mobileTypeMode=Prefs.MOBILE_TYPE_IN_RING;
    for(TrioZones.Zone zone:TrioZones.Zone.values()) {
-   // LEFT is the capsule's fourth cell; the ring and the rectangle have three.
-   // Asserting a clear on a cell an arrangement does not have would be asserting
-   // a shape it was never given, so the suite skips it there.
-   if(zone==TrioZones.Zone.LEFT && style!=Prefs.STYLE_CAPSULE) { continue; }
     TrioZones.Assignment a=TrioZones.assign(zone,style==Prefs.STYLE_RECT,null,s,2);
+    if(zone==TrioZones.Zone.LEFT || zone==TrioZones.Zone.MIDDLE) {
+     ok("capsule cell unavailable "+style+"/"+zone,a==null);
+     continue;
+    }
     ok("zone can be cleared "+style+"/"+zone,a!=null);
     for(boolean charging:new boolean[]{false,true})for(int wifi:new int[]{-1,3}) {
      ok("cleared zone stays empty "+style+"/"+zone+"/"+charging+"/"+wifi,
@@ -404,7 +414,7 @@ public class IssueRegressionTest {
   public void setMultiTaskVisibility(int visibility){calls++;if(fail){fail=false;throw new IllegalStateException("transient clock setter failure");}value=visibility;}
  }
  static void clock()throws Exception {
-  NativeClock clock=new NativeClock();TrioHooks.sStatusClock=clock;
+  NativeClock clock=new NativeClock();TrioHooks.sStatusClock=new java.lang.ref.WeakReference<>(clock);
   TrioHooks.sClockSetter=NativeClock.class.getDeclaredMethod("setMultiTaskVisibility",int.class);
   TrioHooks.sClockSetter.setAccessible(true);TrioHooks.sClockHidden=false;
   TrioConfig.settings=TrioSettings.defaults();TrioConfig.settings.trioStyle=Prefs.STYLE_CAPSULE;
@@ -736,11 +746,17 @@ public class IssueRegressionTest {
    ok("positional rule drops from the end",positional.dropped[2]);
    // An explicit priority that names slot 0 first must sacrifice slot 0 instead, whatever
    // position it occupies - that is the separation the setting exists for.
-   OutRingLayout.Plan priority=OutRingLayout.solve(30,0,0,0,40,widths,heights,gaps,0,
+   // Two 40px slots and their gaps fit exactly in 90px.
+   OutRingLayout.Plan priority=OutRingLayout.solve(90,0,0,0,40,widths,heights,gaps,0,
       new int[]{0,1,2});
    ok("an explicit priority wins over the position",priority.dropped[0]);
    ok("and it drops exactly one before giving up",
       priority.dropped[0] && !priority.dropped[1] && !priority.dropped[2]);
+   OutRingLayout.Plan tight=OutRingLayout.solve(30,0,0,0,40,widths,heights,gaps,0,
+      new int[]{0,1,2});
+   ok("a narrower strip keeps the final slot and scales it to fit",
+      tight.dropped[0] && tight.dropped[1] && !tight.dropped[2]
+         && Math.abs(45f*tight.scale-30f)<0.01f);
    // A partial order still terminates: everything it names is gone, so the fallback takes
    // over rather than looping forever.
    OutRingLayout.Plan partial=OutRingLayout.solve(1,0,0,0,40,widths,heights,gaps,0,
@@ -851,13 +867,13 @@ public class IssueRegressionTest {
    ok("clearing the top opening removes its row",
       !TrioAppearance.of(emptied).capsule(79,false,-1,"5GA",2).dotsIn(TrioZones.Zone.TOP));
   }
-  // 4. The capsule is slot-driven for the rows but still refuses what it cannot draw: the
-  // clock is fixed in its own column and is not a placement.
+  // 4. The capsule clock is now a movable component.
   {
    TrioSettings s=TrioSettings.defaults();
    s.trioStyle=Prefs.STYLE_CAPSULE;
-   ok("the capsule still refuses to place the clock",
-      TrioZones.assign(TrioZones.Zone.TOP,false,TrioZones.Part.CLOCK,s,2)==null);
+   TrioZones.Assignment placed=TrioZones.assign(TrioZones.Zone.TOP,false,TrioZones.Part.CLOCK,s,2);
+   ok("the capsule places the clock in the selected opening",
+      placed!=null && placed.settings.ringZones[TrioZones.Zone.TOP.ordinal()][0]==Prefs.PART_CLOCK);
    ok("the capsule answers hasSlots",TrioZones.hasSlots(s));
    TrioSettings rect=s.copy();rect.trioStyle=Prefs.STYLE_RECT;
    ok("the rectangle has no bands",!TrioZones.hasSlots(rect));
@@ -1525,8 +1541,8 @@ $rend = [IO.File]::ReadAllText((Join-Path $trio 'TrioRenderer.java'))
 if ($rend -match 'typeHideOnWifi && wifiLevel') {
     throw 'the suppression tests the signal level again, so a weak link brings the label back'
 }
-if ($appea -notmatch 'typeHideOnWifi \|\| !wifiConnected') {
-    throw 'the arrangement rule no longer gates on the switch and the connection'
+if ($rend -notmatch 'appearance\.visibleMobileType\(mobileType, wifiConnected\)') {
+    throw 'the renderer must pass connectivity to the tested network-type policy'
 }
 if ($rend -notmatch 'wifiConnected\)') { throw 'drawInto lost the connection parameter' }
 Write-Output 'PASS: the suppression keys on connectivity, not on signal strength'
@@ -1558,7 +1574,7 @@ if (!$glyph -or $glyph -notmatch 'currentEdit = rememberUpdatedState\(onEditZone
 if ($glyph -match 'onLongPress = \{ offset -> zoneAt\(offset\)') {
     throw 'A glyph long press must not skip the battery-ring branch'
 }
-if ($drawing -notmatch '(?s)onEditZone = \{ zone ->.*?TrioZones\.occupant\(.*?if \(part == null\) \{\s*picking = zone\s*\} else \{\s*editing = TrioSettingsPart\.of\(part\)') {
+if ($drawing -notmatch '(?s)onEditZone = edit@ \{ zone ->\s*if \(appearance\.duoOwns\(zone\.ordinal\)\).*?return@edit.*?TrioZones\.occupant\(.*?if \(part == null\) \{\s*picking = zone\.takeUnless \{ appearance\.duoOwns\(it\.ordinal\) \}\s*\} else \{\s*editing = TrioSettingsPart\.of\(part\)') {
     throw 'Long press must edit the visible component or pick one for an empty zone'
 }
 # The layout is a priority list now, so an edit is `withPiece` rather than a solved

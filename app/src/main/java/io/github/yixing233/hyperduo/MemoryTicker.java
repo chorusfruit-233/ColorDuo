@@ -12,6 +12,7 @@ package io.github.yixing233.hyperduo;
 
 import android.app.ActivityManager;
 import android.content.Context;
+import java.lang.ref.WeakReference;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
@@ -57,7 +58,7 @@ final class MemoryTicker {
      * The context the sample runs against, held for the life of the process so a later
      * settings change can publish immediately without walking the view tree.
      */
-    private static volatile Context sContext;
+    private static volatile WeakReference<Context> sContext = new WeakReference<>(null);
     private static long nextSampleAt,scheduledAt=-1,lastInterval;
     private static final Runnable TICK=()->{scheduledAt=-1;tick();};
     static void pause(){schedule(-1);nextSampleAt=0;}
@@ -78,10 +79,11 @@ final class MemoryTicker {
         if (started || context == null) {
             return;
         }
-        started = true;
         final Context app = context.getApplicationContext();
-        sContext = (app != null) ? app : context;
-        PowerSampling.watch(sContext,MemoryTicker::refreshNow);
+        if (app == null) return;
+        started = true;
+        sContext = new WeakReference<>(app);
+        PowerSampling.watch(app, MemoryTicker::refreshNow);
         MAIN.post(new Runnable() {
             @Override
             public void run() {
@@ -103,7 +105,7 @@ final class MemoryTicker {
             MAIN.post(MemoryTicker::refreshNow);
             return;
         }
-        final Context context = sContext;
+        final Context context = sContext.get();
         if (context == null || !usesMemory() || !allowsSampling(context)) {
             nextSampleAt = 0L;schedule(-1);
             return;
@@ -119,7 +121,7 @@ final class MemoryTicker {
     private static void tick() {
         if(ColorOsReload.retiring)return;
         try{refreshNow();}catch(Throwable unavailable){
-            if(usesMemory()&&PowerSampling.active(sContext))schedule(SystemClock.uptimeMillis()+INTERVAL_MS);
+            if(usesMemory()&&PowerSampling.active(sContext.get()))schedule(SystemClock.uptimeMillis()+INTERVAL_MS);
         }
     }
 

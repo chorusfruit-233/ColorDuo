@@ -11,6 +11,7 @@
 package io.github.yixing233.hyperduo;
 
 import android.content.Context;
+import java.lang.ref.WeakReference;
 import android.content.res.Configuration;
 import android.content.res.Resources;
 import android.os.SystemClock;
@@ -195,7 +196,7 @@ final class TrioState {
     static volatile int sDataSlot = -1;
 
     /** Telephony app context, captured from the first hooked view. */
-    private static volatile Context sContext;
+    private static volatile WeakReference<Context> sContext = new WeakReference<>(null);
     /** Last tint line logged, so a per-frame call site logs only when it changes. */
     private static volatile String sLastTint;
     /** Next {@link SystemClock#elapsedRealtime} at which telephony may be polled. */
@@ -367,22 +368,24 @@ final class TrioState {
      * anything.
      */
     static void attachContext(Context context) {
-        if (context == null || sContext != null) {
+        if (context == null || sContext.get() != null) {
             return;
         }
         try {
             final Context app = context.getApplicationContext();
-            sContext = (app != null) ? app : context;
-            WifiPresence.start(sContext);
+            // If SystemUI is still booting, let the next view attach try again.
+            if (app == null) return;
+            sContext = new WeakReference<>(app);
+            WifiPresence.start(app);
             // Same context, same reason: the battery broadcast is not routed
             // through the hooked views, so it needs a receiver of its own.
-            BatteryPresence.start(sContext);
+            BatteryPresence.start(app);
             // The one reading with no event behind it: the clock is correct until
             // the minute rolls over, so it has to wake itself up.
-            ClockTicker.start(sContext);
+            ClockTicker.start(app);
             // The second reading with no event behind it: memory drifts continuously, so
             // the ticker publishes it on its own interval and repaints when it moved.
-            MemoryTicker.start(sContext);
+            MemoryTicker.start(app);
         } catch (Throwable ignored) {
             // leave it null; the reading stays on the single-row fallback
         }
@@ -400,7 +403,7 @@ final class TrioState {
             return;
         }
         sSimsDueAt = now + SIMS_INTERVAL_MS;
-        sampleSims(sContext);
+        sampleSims(sContext.get());
     }
 
     /**
@@ -413,12 +416,12 @@ final class TrioState {
      * repaint loop.
      */
     static boolean pollSimsNow() {
-        if (sContext == null) {
+        if (sContext.get() == null) {
             return false;
         }
         final int[] before = sSlotLevels;
         final int beforeData = sDataSlot;
-        sampleSims(sContext);
+        sampleSims(sContext.get());
         final int[] after = sSlotLevels;
         return beforeData != sDataSlot || before[0] != after[0] || before[1] != after[1];
     }
@@ -617,7 +620,7 @@ final class TrioState {
 
     /** The system's night mode, as the configuration currently reports it. */
     private boolean nightMode() {
-        final Context context = sContext;
+        final Context context = sContext.get();
         if (context == null) {
             return false;
         }

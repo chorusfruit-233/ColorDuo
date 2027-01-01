@@ -3,6 +3,7 @@ package io.github.yixing233.hyperduo;
 
 import android.content.BroadcastReceiver;
 import android.content.Context;
+import android.content.ContentResolver;
 import android.content.Intent;
 import android.os.Bundle;
 import android.os.Handler;
@@ -17,7 +18,7 @@ public final class TrioConfig {
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private static volatile TrioSettings snapshot = TrioSettings.defaults();
     private static Handler worker;
-    private static Context context;
+    private static ContentResolver resolver;
     private static int frameworkApi;
     private static boolean queued;
     private TrioConfig() {}
@@ -29,9 +30,10 @@ public final class TrioConfig {
     static void addListener(Listener listener) { if (listener != null) LISTENERS.add(listener); }
 
     static synchronized void installReceiver(Context supplied) {
-        if (context != null) return;
-        Context app = supplied.getApplicationContext();
-        context = app == null ? supplied : app;
+        if (resolver != null) return;
+        Context context = supplied.getApplicationContext();
+        if (context == null) return;
+        resolver = context.getContentResolver();
         HandlerThread thread = new HandlerThread("ColorDuo-legacy-settings", android.os.Process.THREAD_PRIORITY_BACKGROUND);
         thread.start();
         worker = new Handler(thread.getLooper());
@@ -64,7 +66,7 @@ public final class TrioConfig {
         try {
             Bundle extras = new Bundle();
             extras.putInt("api", frameworkApi);
-            Bundle values = context.getContentResolver().call(LegacySettings.AUTHORITY, "snapshot", null, extras);
+            Bundle values = resolver.call(LegacySettings.AUTHORITY, "snapshot", null, extras);
             if (values == null || !values.containsKey(Prefs.KEY_ENABLED)) return;
             TrioSettings next = TrioSettings.fromBundle(values);
             MAIN.post(() -> {

@@ -19,8 +19,14 @@ public final class MemoryTickerTest {
         settings.trioStyle = Prefs.STYLE_RING;
         settings.ringZones = new int[][]{{Prefs.PART_MEMORY}, {}, {}, {}};
         TrioState.sMemoryPercent = TrioState.MEMORY_UNKNOWN;
+        Context window = new Context();
+        window.application = null;
+        MemoryTicker.start(window);
+        check(Handler.tasks.isEmpty(), "a window with no application can retry later");
+        window.application = context;
+        MemoryTicker.start(window);
         MemoryTicker.start(context);
-        MemoryTicker.start(context);
+        check(window.memory.calls == 0 && window.receivers.isEmpty(), "discardable windows hold no ticker");
         Handler.advance(0);
         check(context.memory.calls == 1 && TrioState.sMemoryPercent == 68 && TrioHooks.repaints == 1,
                 "initial reading publishes once; starting twice cannot duplicate the ticker");

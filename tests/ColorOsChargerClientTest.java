@@ -73,6 +73,13 @@ public final class ColorOsChargerClientTest {
         ServiceManager.denied = true;
         expect(SecurityException.class, new ColorOsChargerClient(loader)::read);
         ServiceManager.denied = false;
+        ClassLoader noManager = new ClassLoader(loader) {
+            @Override protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
+                if ("android.os.ServiceManager".equals(name)) throw new ClassNotFoundException(name);
+                return super.loadClass(name, resolve);
+            }
+        };
+        expect(IOException.class, new ColorOsChargerClient(noManager)::read);
         ClassLoader missing = new ClassLoader(loader) {
             @Override protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
                 if (name.startsWith("vendor.oplus.hardware.charger.")) throw new ClassNotFoundException(name);

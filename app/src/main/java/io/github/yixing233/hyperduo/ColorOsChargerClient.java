@@ -37,11 +37,7 @@ final class ColorOsChargerClient implements ColorOsCharger.Reader {
         try {
             if (binder == null || !binder.isBinderAlive()) {
                 clear();
-                Class<?> manager = Class.forName("android.os.ServiceManager");
-                Object found = manager.getDeclaredMethod("checkService", String.class)
-                        .invoke(null, INTERFACE + "/default");
-                if (!(found instanceof IBinder)) throw new IOException("charger service unavailable");
-                binder = (IBinder) found;
+                binder = findCharger();
                 Class<?> type = Class.forName(INTERFACE, false, loader);
                 Class<?> stub = Class.forName(INTERFACE + "$Stub", false, loader);
                 service = stub.getDeclaredMethod("asInterface", IBinder.class).invoke(null, binder);
@@ -61,6 +57,20 @@ final class ColorOsChargerClient implements ColorOsCharger.Reader {
             clear();
             throw unavailable;
         }
+    }
+
+    /**
+     * The vendor HAL is not a Context service. Resolve the optional, non-blocking
+     * framework method through the host loader and the same bounded member cache
+     * as our other ColorOS hooks. Never wait for a service on unsupported firmware.
+     */
+    private IBinder findCharger() throws ReflectiveOperationException, IOException {
+        Class<?> manager = Refl.cls("android.os.ServiceManager", loader);
+        Method lookup = Refl.method(manager, "checkService", String.class);
+        if (lookup == null) throw new IOException("charger service lookup unavailable");
+        Object found = lookup.invoke(null, INTERFACE + "/default");
+        if (!(found instanceof IBinder serviceBinder)) throw new IOException("charger service unavailable");
+        return serviceBinder;
     }
 
     private void clear() { binder = null; service = null; query = null; }

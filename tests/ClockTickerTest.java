@@ -38,7 +38,13 @@ public final class ClockTickerTest {
         TrioSettings s = TrioConfig.settings;
         s.enabled = true; s.trioStyle = Prefs.STYLE_CAPSULE;
         s.ringZones = Prefs.decodeLayout("|3||6");
-        ClockTicker.start(context); ClockTicker.start(context); Handler.advance(0);
+        Context window = new Context();
+        window.application = null;
+        ClockTicker.start(window);
+        check(window.receivers.isEmpty() && Handler.tasks.isEmpty(), "wait for the process context");
+        window.application = context;
+        ClockTicker.start(window); ClockTicker.start(context); Handler.advance(0);
+        check(window.receivers.isEmpty() && !context.receivers.isEmpty(), "clock observes the application, not a window");
         at(NOW); text("19:41"); deadline(29_750);
         s.clockSeconds = true;
         switch (args[0]) {
