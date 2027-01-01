@@ -18,8 +18,6 @@
 
     <string name="tab_parts">组件</string>
     <string name="tab_home">布局</string>
-    <string name="drawing_master_title">总开关</string>
-    <string name="drawing_quick_edit_title">快捷编辑</string>
     <string name="drawing_order_title">组件排序</string>
 
     <string name="drawing_priority_empty_summary">这一处还没有组件，点下面的「添加组件」</string>
@@ -32,9 +30,6 @@
     <string name="drawing_priority_showing">第 1 位 · 正在显示</string>
     <string name="drawing_pick_in_zone">已在环内</string>
     <string name="drawing_pick_elsewhere">在别处</string>
-    <string name="drawing_pick_showing_now">正在显示这个组件。</string>
-    <string name="drawing_pick_promote_summary">已在环内，点它会挪到第一位。</string>
-    <string name="drawing_pick_move_summary">目前在%1$s，点它会移到这一处，%1$s 将空出。</string>
     <string name="drawing_move_title">移到这一处？</string>
     <string name="drawing_move_summary">%1$s 目前在%2$s。移到这里后，%2$s 就不再有它了。</string>
     <string name="drawing_move_confirm">移到这里</string>
@@ -82,7 +77,6 @@
     <string name="drawing_part_battery">电量轮廓</string>
     <string name="drawing_part_readouts">功率与温度</string>
     <string name="drawing_part_ring">电量轮廓</string>
-    <string name="drawing_parts_title">组件外观</string>
     <string name="drawing_preview_hidden">预览已隐藏</string>
     <string name="drawing_readout_sample_summary">环外读数组的示例，实际内容随状态变化。</string>
     <string name="drawing_theme_dark">深色</string>
@@ -101,7 +95,6 @@
     <string name="drawing_hint_top">上部</string>
     <string name="drawing_hint_centre">中部</string>
     <string name="drawing_hint_bottom">下部</string>
-    <string name="drawing_state_title">预览状态</string>
     <string name="drawing_scene_normal">正常</string>
     <string name="drawing_scene_charging">充电</string>
     <string name="drawing_scene_quick">快充</string>
@@ -117,14 +110,13 @@
     <string name="drawing_occupant_mobile">移动信号点</string>
     <string name="drawing_occupant_type">网络类型</string>
     <string name="show_memory_summary">显示已用内存比例，亮屏时按设置的间隔刷新。字号和字重可单独调整。</string>
-    <string name="memory_size_columns_summary">可调 %2$d–%3$d。上限随格宽和字体调整。需要更大字号时，可加长胶囊。</string>
+    <string name="memory_size_columns_summary">默认 %1$d，可调 %2$d–%3$d。上限随格宽和字体调整。需要更大字号时，可加长胶囊。</string>
     <string name="memory_size_title">内存字号</string>
     <string name="memory_weight_title">内存字重</string>
     <string name="drawing_occupant_memory">内存占用</string>
     <string name="drawing_master_off">已关闭总开关，预览按你选的样式照画，但状态栏不会显示。</string>
     <string name="drawing_settings_title">「%1$s」的设置</string>
     <string name="drawing_settings_none">这一项没有可调的尺寸或颜色。</string>
-    <string name="drawing_close">关闭</string>
 
     <string name="master_title">启用三合一图标</string>
 
@@ -376,8 +368,6 @@
 
 
     <!-- Capsule interior cell nudges, in design units. -->
-    <string name="capsule_container_title">胶囊结构</string>
-    <string name="capsule_container_summary">长度、格数与内部位置。</string>
     <string name="capsule_length_title">胶囊长度</string>
     <string name="capsule_length_summary">默认 %1$d，可调 %2$d–%3$d。调整胶囊宽度，高度和圆角保持不变。</string>
     <string name="capsule_nudge_left_dx_title">左格水平位置</string>
@@ -519,7 +509,6 @@
     <string name="clock_dx_title">时钟水平位移</string>
     <string name="battery_dx_title">电量轮廓水平位移</string>
     <string name="perf_dx_title">功率与温度水平位移</string>
-    <string name="advanced_component_position">位置高级参数</string>
     <string name="component_dx_summary">负值向左，正值向右；0 为默认位置。</string>
     <string name="wifi_dy_title">Wi-Fi 整体竖直位移</string>
     <string name="mobile_dy_title">移动信号竖直位移</string>

@@ -4,8 +4,6 @@
     <string name="duo_no_service">No Service</string>
     <string name="duo_emergency_only">SOS</string>
     <string name="drawing_scene_paused">Charging paused</string>
-    <string name="drawing_master_title">Master switch</string>
-    <string name="drawing_quick_edit_title">Quick edit</string>
     <string name="drawing_order_title">Component order</string>
     <string name="app_name">ColorDuo</string>
     <string name="xposed_description">Merges Wi-Fi, mobile signal and battery into a single iPhone-Duo style trio glyph in the status bar.</string>
@@ -32,9 +30,6 @@
     <string name="drawing_priority_showing">#1 · showing now</string>
     <string name="drawing_pick_in_zone">In ring</string>
     <string name="drawing_pick_elsewhere">Elsewhere</string>
-    <string name="drawing_pick_showing_now">This is the one being shown.</string>
-    <string name="drawing_pick_promote_summary">Already in this third; tapping moves it to the front.</string>
-    <string name="drawing_pick_move_summary">Currently in %1$s; tapping moves it here and leaves %1$s empty.</string>
     <string name="drawing_move_title">Move it here?</string>
     <string name="drawing_move_summary">%1$s is currently in %2$s. Moving it here takes it out of %2$s.</string>
     <string name="drawing_move_confirm">Move here</string>
@@ -58,7 +53,6 @@
     <string name="drawing_hint_top">Top</string>
     <string name="drawing_hint_centre">Middle</string>
     <string name="drawing_hint_bottom">Bottom</string>
-    <string name="drawing_state_title">Preview state</string>
     <string name="drawing_scene_normal">Normal</string>
     <string name="drawing_scene_charging">Charging</string>
     <string name="drawing_scene_quick">Fast charging</string>
@@ -77,17 +71,15 @@
     <string name="drawing_occupant_type">Network type</string>
     <string name="drawing_occupant_memory">Memory use</string>
     <string name="show_memory_summary">Show the percentage of RAM in use while awake. Adjust the refresh interval, text size and weight independently.</string>
-    <string name="memory_size_columns_summary">Range %2$d–%3$d. The limit depends on the cell width and font. Lengthen the capsule for more room.</string>
+    <string name="memory_size_columns_summary">Default %1$d, range %2$d–%3$d. The limit depends on the cell width and font. Lengthen the capsule for more room.</string>
     <string name="memory_size_title">Memory text size</string>
     <string name="memory_weight_title">Memory text weight</string>
     <string name="ring_position_memory">Memory position</string>
     <string name="drawing_master_off">The master switch is off: the preview still draws the style you pick, but the status bar will not.</string>
     <string name="drawing_settings_title">Settings for “%1$s”</string>
     <string name="drawing_settings_none">This part has no size or colour of its own.</string>
-    <string name="drawing_close">Close</string>
     <string name="drawing_part_appearance">Overall appearance</string>
     <string name="drawing_part_readouts">Power and temperature</string>
-    <string name="drawing_parts_title">Component appearance</string>
     <string name="drawing_outside_title">Outside components</string>
     <string name="out_order_move_in">Move toward the battery</string>
     <string name="out_order_move_out">Move outwards</string>
@@ -276,7 +268,7 @@
     <string name="track_alpha_title">Track opacity</string>
     <string name="track_alpha_summary">Default %1$d, range %2$d–%3$d.</string>
     <string name="signal_track_alpha_title">Signal track opacity</string>
-    <string name="signal_track_alpha_summary">Only dims unlit signal bars and dots; battery track stays separate. Default %1$d. %2$d is transparent; %3$d matches lit segments.</string>
+    <string name="signal_track_alpha_summary">Adjust unlit signal bars and dots independently of the battery track. Default %1$d. Fully transparent at %2$d. Fully opaque at %3$d.</string>
 
     <string name="nav_section">Interface</string>
     <string name="nav_style_title">Bottom bar style</string>
@@ -377,8 +369,6 @@
 
 
     <!-- Capsule interior cell nudges, in design units. -->
-    <string name="capsule_container_title">Capsule shape</string>
-    <string name="capsule_container_summary">Length, columns and interior positions.</string>
     <string name="capsule_length_title">Capsule length</string>
     <string name="capsule_length_summary">Default %1$d, range %2$d–%3$d. Changes the capsule width while keeping its height and caps.</string>
     <string name="capsule_nudge_left_dx_title">Left cell horizontal</string>
@@ -520,7 +510,6 @@
     <string name="clock_dx_title">Clock horizontal offset</string>
     <string name="battery_dx_title">Battery outline horizontal offset</string>
     <string name="perf_dx_title">Power and temperature horizontal offset</string>
-    <string name="advanced_component_position">Advanced positioning</string>
     <string name="component_dx_summary">Negative moves left; positive moves right. Zero restores the default position.</string>
     <string name="wifi_dy_title">Wi-Fi vertical offset</string>
     <string name="mobile_dy_title">Mobile signal vertical offset</string>

@@ -30,7 +30,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
 import io.github.yixing233.hyperduo.Prefs
 import io.github.yixing233.hyperduo.R
@@ -1134,9 +1135,11 @@ internal fun PartSettingsSheet(
         return
     }
     val a = remember(settings) { TrioAppearance.of(settings) }
-    val configuration = LocalConfiguration.current
-    val compact = configuration.screenHeightDp < 600 || configuration.fontScale > 1.3f
-    val maxHeight = (configuration.screenHeightDp * 0.72f).dp
+    val density = LocalDensity.current
+    val windowPixels = LocalWindowInfo.current.containerSize.height
+    val windowHeight = with(density) { windowPixels.toDp() }
+    val compact = windowHeight < 600.dp || density.fontScale > 1.3f
+    val maxHeight = windowHeight * 0.72f
     // The system's gesture bar (or nav bar) overlays the bottom of the window, so the
     // sheet's last row has to stay above it. Only the bottom inset is taken: the sheet
     // is anchored to the bottom edge, and adding the side/top insets there would shift

@@ -12,14 +12,16 @@ val releaseKeystorePath = providers.environmentVariable("COLORDUO_KEYSTORE_PATH"
 android {
     // Retain the source namespace so shared upstream code can be merged.
     namespace = "io.github.yixing233.hyperduo"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) { minorApiLevel = 2 }
+    }
     buildToolsVersion = "37.0.0"
 
     defaultConfig {
         // Keep the source namespace for upstream merges; install ColorDuo independently.
         applicationId = "io.github.chorusfruit_233.colorduo"
         minSdk = 29
-        targetSdk = 36
+        targetSdk = 37
         versionCode = tagVersionCode ?: 10091
         versionName = tagVersionName ?: "0.4.11"
     }
@@ -103,15 +105,15 @@ dependencies {
     // Needed by the settings app to talk to the framework service.
     "modernImplementation"("io.github.libxposed:service:102.0.0")
 
-    implementation("androidx.core:core-ktx:1.19.0")
-    implementation("androidx.activity:activity-compose:1.13.0")
+    implementation("androidx.core:core-ktx:1.20.0")
+    implementation("androidx.activity:activity-compose:1.13.1")
     // The updater does its network work off the main thread and reports state
     // back on it; Compose alone has no scheduling primitive for that.
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
     // @Serializable on the nav routes. miuix-nav only exposes it as a runtime
     // dependency, so the annotation and the inlined serializer() lookup need it
     // declared here to be on the compile classpath.
-    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.11.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
 
     // Backdrop and squircle shapes. These are NOT Miuix: they are kyant0's libraries, and
     // they are what gives the frosted-glass surfaces their moving, layered look -
@@ -120,17 +122,14 @@ dependencies {
     // Sampled from HyperChanger, which is where the visual reference came from. Its pins
     // are older (backdrop 2.0.0, shapes 1.2.0); these are the current releases of the same
     // libraries, and both still publish under io.github.kyant0.
-    implementation("io.github.kyant0:backdrop:2.0.1")
+    implementation("io.github.kyant0:backdrop:2.0.2")
     implementation("io.github.kyant0:shapes:1.2.1")
     implementation("top.yukonga.miuix.kmp:miuix-ui-android:0.9.4")
     implementation("top.yukonga.miuix.kmp:miuix-preference-android:0.9.4")
     implementation("top.yukonga.miuix.kmp:miuix-icons-android:0.9.4")
-    // Lucide's icon set, for the six glyphs the module shows as UI affordances (the two
-    // tab icons and the four row/action icons). Miuix ships its own icon font, but its
-    // set has no matching outline for every affordance and its `Tune`/`Info` pair is the
-    // only tab vocabulary it offers. Lucide is Apache-2.0, one artifact, and depends on
-    // nothing but the Compose version already here.
-    implementation("com.composables:icons-lucide-android:1.1.0")
+    // Lucide 2.x exposes Android vector drawables. Reference them directly so
+    // the resource shrinker can discard the rest of the icon set.
+    implementation("com.composables:icons-lucide-android:2.2.1")
     // Blurred top bar. The artifact declares minSdk 33, but every effect in it
     // is gated on isRuntimeShaderSupported() and degrades to plain drawing
     // below that, so the manifest override keeps our own minSdk at 29.

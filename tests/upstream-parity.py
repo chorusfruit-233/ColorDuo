@@ -47,6 +47,13 @@ def git(*args):
 
 
 def normalize(name, data):
+    if name == "ui/GlassDropdown.kt":
+        # Compose puts the Modifier first among optional arguments. Preserve the
+        # byte-for-byte comparison of the rest of the upstream implementation.
+        data = data.replace(
+            b"    modifier: Modifier = Modifier,\n    summary: String? = null,\n",
+            b"    summary: String? = null,\n    modifier: Modifier = Modifier,\n", 1)
+
     # ColorDuo reload lifecycle.
     if name in {"TrioConfig.java", "BatteryPresence.java", "ClockTicker.java"}:
         data = re.sub(rb"^[ \t]*// ColorDuo reload lifecycle\.\n.*?^[ \t]*// End ColorDuo reload lifecycle\.\n", b"", data, flags=re.M | re.S)

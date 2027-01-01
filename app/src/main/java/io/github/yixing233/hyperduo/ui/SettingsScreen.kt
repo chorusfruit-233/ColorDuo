@@ -34,6 +34,8 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.vectorResource
+import com.composables.icons.lucide.R as LucideR
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -83,6 +85,7 @@ import android.os.Looper
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -162,12 +165,6 @@ import androidx.compose.ui.graphics.Shape
 import top.yukonga.miuix.kmp.basic.NavigationBarDisplayMode
 import top.yukonga.miuix.kmp.basic.NavigationBar
 import top.yukonga.miuix.kmp.basic.NavigationBarItem
-import com.composables.icons.lucide.Lucide
-import com.composables.icons.lucide.Info
-import com.composables.icons.lucide.House
-import com.composables.icons.lucide.SlidersHorizontal
-import com.composables.icons.lucide.RotateCcw
-import com.composables.icons.lucide.Battery
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.SnackbarDuration
 import top.yukonga.miuix.kmp.basic.SnackbarHost
@@ -889,7 +886,7 @@ private fun SettingsPage(
                     scrollBehavior = scrollBehavior,
                     actions = {
                         GlassIconButton(
-                            icon = Lucide.RotateCcw,
+                            icon = ImageVector.vectorResource(LucideR.drawable.lucide_ic_rotate_ccw),
                             description = restartTitle,
                             backdrop = if (barBlurSupported) pageBackdrop else null,
                             collapsedFraction = collapsed,
@@ -1030,14 +1027,15 @@ private fun DockedNavigationBar(
 }
 
 /** The icon for one page. Shared by all three bars so they cannot disagree. */
+@Composable
 private fun iconFor(tab: SettingsTab): ImageVector = when (tab) {
     // A house for the home page, and the sliders for the components page. The sliders used to
     // mark the home page, which was wrong the moment that page stopped being the only one:
     // its first section is a preview, and the sliders read as "controls" generally rather
     // than as "the components themselves", which is what the second page is.
-    SettingsTab.Drawing -> Lucide.House
-    SettingsTab.Parts -> Lucide.SlidersHorizontal
-    SettingsTab.About -> Lucide.Info
+    SettingsTab.Drawing -> ImageVector.vectorResource(LucideR.drawable.lucide_ic_house)
+    SettingsTab.Parts -> ImageVector.vectorResource(LucideR.drawable.lucide_ic_sliders_horizontal)
+    SettingsTab.About -> ImageVector.vectorResource(LucideR.drawable.lucide_ic_info)
 }
 
 /**
@@ -2345,7 +2343,7 @@ internal fun IntSlider(
     identity: Any = title,
 ) {
     androidx.compose.runtime.key(identity, min, max) {
-    var draft by remember { mutableStateOf(value) }
+    var draft by remember { mutableIntStateOf(value) }
     val output = rememberUpdatedState(onValueChange)
     val writer = remember {
         val handler = Handler(Looper.getMainLooper())

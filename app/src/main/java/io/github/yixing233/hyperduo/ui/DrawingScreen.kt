@@ -18,9 +18,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalWindowInfo
-import com.composables.icons.lucide.Moon
-import com.composables.icons.lucide.Sun
-import com.composables.icons.lucide.Monitor
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.zIndex
@@ -97,18 +94,10 @@ import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.preference.RadioButtonPreference
-import com.composables.icons.lucide.Lucide
-import com.composables.icons.lucide.Check
-import com.composables.icons.lucide.ChevronDown
-import com.composables.icons.lucide.ChevronLeft
-import com.composables.icons.lucide.ChevronRight
-import com.composables.icons.lucide.ChevronUp
-import com.composables.icons.lucide.CircleDot
-import com.composables.icons.lucide.Info
-import com.composables.icons.lucide.Lock
-import com.composables.icons.lucide.X
 import top.yukonga.miuix.kmp.basic.IconButton
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.vectorResource
+import com.composables.icons.lucide.R as LucideR
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
@@ -611,9 +600,9 @@ private fun PreviewPanel(theme: Int, onTheme: (Int) -> Unit, dark: Boolean, cont
         ) {
             Icon(
                 imageVector = when (theme) {
-                    1 -> Lucide.Sun
-                    2 -> Lucide.Moon
-                    else -> Lucide.Monitor
+                    1 -> ImageVector.vectorResource(LucideR.drawable.lucide_ic_sun)
+                    2 -> ImageVector.vectorResource(LucideR.drawable.lucide_ic_moon)
+                    else -> ImageVector.vectorResource(LucideR.drawable.lucide_ic_monitor)
                 },
                 contentDescription = stringResource(R.string.preview_background, stringResource(label)),
                 tint = (if (dark) Color.White else Color.Black).copy(alpha = 0.7f),
@@ -640,7 +629,7 @@ private fun LazyListScope.inlineEditor(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
-                Icon(Lucide.ChevronLeft, contentDescription = stringResource(R.string.tablet_back),
+                Icon(ImageVector.vectorResource(LucideR.drawable.lucide_ic_chevron_left), contentDescription = stringResource(R.string.tablet_back),
                     tint = MiuixTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
             }
             Text(stringResource(editorLabel(part, TrioAppearance.of(settings))),
@@ -796,7 +785,7 @@ private fun PartRow(part: TrioSettingsPart, settings: TrioSettings, a: TrioAppea
         Text(placementSummary(part, settings, a), modifier = Modifier.weight(0.94f),
             style = MiuixTheme.textStyles.footnote1, textAlign = TextAlign.End,
             color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
-        Icon(Lucide.ChevronRight, contentDescription = null, modifier = Modifier.size(18.dp),
+        Icon(ImageVector.vectorResource(LucideR.drawable.lucide_ic_chevron_right), contentDescription = null, modifier = Modifier.size(18.dp),
             tint = MiuixTheme.colorScheme.onSurfaceVariantSummary)
     }
 }
@@ -1241,12 +1230,12 @@ private fun OutOrderArrows(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         OrderButton(
-            icon = Lucide.ChevronLeft,
+            icon = ImageVector.vectorResource(LucideR.drawable.lucide_ic_chevron_left),
             description = R.string.out_order_move_out,
             enabled = canMoveLeft,
         ) { onMoveLeft() }
         OrderButton(
-            icon = Lucide.ChevronRight,
+            icon = ImageVector.vectorResource(LucideR.drawable.lucide_ic_chevron_right),
             description = R.string.out_order_move_in,
             enabled = canMoveRight,
         ) { onMoveRight() }
@@ -1633,19 +1622,19 @@ private fun PickerRow(
             //   lock  held by another third - the piece is taken, and tapping steals it;
             //   dot   in this third's list, just not the one winning - present, not taken.
             selected -> Icon(
-                imageVector = Lucide.Check,
+                imageVector = ImageVector.vectorResource(LucideR.drawable.lucide_ic_check),
                 contentDescription = null,
                 tint = MiuixTheme.colorScheme.onPrimaryContainer,
                 modifier = Modifier.size(18.dp),
             )
             inZone -> Icon(
-                imageVector = Lucide.CircleDot,
+                imageVector = ImageVector.vectorResource(LucideR.drawable.lucide_ic_circle_dot),
                 contentDescription = null,
                 tint = MiuixTheme.colorScheme.primary,
                 modifier = Modifier.size(18.dp),
             )
             elsewhere -> Icon(
-                imageVector = Lucide.Lock,
+                imageVector = ImageVector.vectorResource(LucideR.drawable.lucide_ic_lock),
                 contentDescription = null,
                 tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 modifier = Modifier.size(18.dp),
@@ -1738,17 +1727,17 @@ private fun PriorityPreferenceRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             OrderButton(
-                icon = Lucide.ChevronUp,
+                icon = ImageVector.vectorResource(LucideR.drawable.lucide_ic_chevron_up),
                 description = R.string.drawing_priority_move_up,
                 enabled = index > 0,
             ) { onMove(index, -1) }
             OrderButton(
-                icon = Lucide.ChevronDown,
+                icon = ImageVector.vectorResource(LucideR.drawable.lucide_ic_chevron_down),
                 description = R.string.drawing_priority_move_down,
                 enabled = index < lastIndex,
             ) { onMove(index, 1) }
             OrderButton(
-                icon = Lucide.X,
+                icon = ImageVector.vectorResource(LucideR.drawable.lucide_ic_x),
                 description = R.string.drawing_priority_remove,
                 enabled = true,
             ) { onRemove() }
@@ -1984,7 +1973,7 @@ private fun SignalOutOfRingNotice() {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Icon(
-            imageVector = Lucide.Info,
+            imageVector = ImageVector.vectorResource(LucideR.drawable.lucide_ic_info),
             contentDescription = null,
             tint = MiuixTheme.colorScheme.primary,
             modifier = Modifier.size(16.dp),
