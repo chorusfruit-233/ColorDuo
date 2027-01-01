@@ -254,6 +254,7 @@ public final class ColorOsRenderingTest {
         capsuleSignalClearance();
         clockHandoff();
         readableDefaults();
+        largeTextFit();
         percentageSlider();
         ringNumberPolicy();
         memoryRendering();
@@ -1472,6 +1473,76 @@ public final class ColorOsRenderingTest {
         settings.trioStyle = Prefs.STYLE_CAPSULE;
         check(TrioRenderer.maxValueSize(TrioAppearance.of(settings)) == Prefs.MAX_CAPSULE_VALUE_SIZE,
                 "capsule size range is unchanged");
+    }
+
+    /** v1.8.0 sizes are requests. Check the final ink, including high-weight three-digit levels. */
+    private static void largeTextFit() {
+        String clock = TrioState.sClockText;
+        TrioSettings s = TrioSettings.defaults();
+        TrioState state = new TrioState();
+        s.trioStyle = Prefs.STYLE_RING;
+        s.duoMode = false;
+        s.showValue = true;
+        s.mobileTypeMode = Prefs.MOBILE_TYPE_IN_RING;
+        s.typeHideOnWifi = false;
+        s.typeSuffixScale = 100;
+        state.wifiPresent = false;
+        state.mobileType = "5GA";
+        try {
+            TrioState.sClockText = "23:59:59";
+            for (int stroke : new int[]{4, 14, 16}) for (int weight : new int[]{100, 900}) {
+                s.ringStroke = stroke;
+                s.valueWeight = s.clockWeight = s.typeWeight = weight;
+                s.valueSize = 80;
+                s.clockSize = s.typeSize = 64;
+                for (String layout : new String[]{"|3||", "|6||", "|5||", "6|3|5|"}) {
+                    s.ringZones = Prefs.decodeLayout(layout);
+                    for (int level : new int[]{8, 88, 100}) {
+                        state.level = level;
+                        float[] tr = new float[3];
+                        TrioSizing.transform(480, 400, TrioAppearance.of(s), 3f, tr);
+                        try (Frame f = new Frame()) {
+                            TrioRenderer.drawSizedState(f, 480, 400, state, s, 3f, true, false);
+                            String id = layout + " " + weight + " " + stroke + " " + level;
+                            check(!f.textBounds.isEmpty(), "missing large reading " + id);
+                            if (layout.equals("|3||") && level == 8)
+                                check(f.textSize > 56, "single digit grows past the old limit " + id);
+                            int centre = layout.startsWith("|") ? 0 : 1;
+                            var box = f.textBounds.get(centre);
+                            double x = tr[1] + TrioGeometry.B_CX * tr[0];
+                            double y = tr[2] + TrioGeometry.B_CY * tr[0];
+                            double radius = (TrioGeometry.B_R - stroke * .5) * tr[0];
+                            for (double dx : new double[]{box.getMinX() - x, box.getMaxX() - x})
+                                for (double dy : new double[]{box.getMinY() - y, box.getMaxY() - y})
+                                    check(Math.hypot(dx, dy) < radius, "ink touches circle " + id + " " + box);
+                            for (int i = 0; i < f.textBounds.size(); i++) if (i != centre)
+                                check(!box.intersects(f.textBounds.get(i)), "neighbour collision " + id);
+                        }
+                    }
+                }
+            }
+            s.trioStyle = Prefs.STYLE_CAPSULE;
+            s.clockSize = s.typeSize = s.valueSize = 80;
+            s.ringZones = Prefs.decodeLayout("|3||6|5");
+            for (int length : new int[]{-30, 0, 60}) for (int columns : new int[]{2, 3}) {
+                s.capsuleLength = length;
+                s.capsuleColumns = columns;
+                for (boolean seconds : new boolean[]{false, true}) for (int level : new int[]{8, 88, 100}) {
+                    state.level = level;
+                    s.clockSeconds = seconds;
+                    TrioState.sClockText = seconds ? "23:59:59" : "23:59";
+                    try (Frame f = new Frame()) {
+                        TrioRenderer.drawSizedState(f, 480, 400, state, s, 2f, true, false);
+                        String id = columns + " cells, length " + length + " " + f.texts;
+                        check(f.textBounds.size() == columns, "missing large capsule reading " + id);
+                        for (int i = 0; i < columns; i++) for (int j = i + 1; j < columns; j++)
+                            check(!f.textBounds.get(i).intersects(f.textBounds.get(j)), "capsule overlap " + id);
+                    }
+                }
+            }
+        } finally {
+            TrioState.sClockText = clock;
+        }
     }
 
     private static void readableDefaults() {

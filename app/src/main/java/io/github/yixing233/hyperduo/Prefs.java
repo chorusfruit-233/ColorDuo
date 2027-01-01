@@ -1711,96 +1711,42 @@ public final class Prefs {
     public static final int MIN_ARC_STROKE = 3;
     public static final int MAX_ARC_STROKE = 16;
     public static final int MIN_VALUE_SIZE = 16;
-    /**
-     * The percentage's size span.
-     *
-     * <p>44 stays the ceiling for the arrangements that have a fixed slot to fill - the
-     * capsule's right-hand reading and the rectangle's centre - because their geometry
-     * already decides how much room there is, and a larger setting could only be clipped.
-     *
-     * <p>The <b>ring</b> is different: a placed reading is sized by the third it sits in,
-     * and the middle third is the ring's interior, which accepts far more than 44 units of
-     * ink. That is what {@link #MAX_RING_VALUE_SIZE} is for; the slot fit clamps to it on
-     * its own. Keeping the two numbers apart is the point - raising this one would let the
-     * capsule and rectangle ask for a size they cannot draw, which is a setting that
-     * silently does nothing.
-     */
+    // Stored sizes are user requests. Fit the active string at draw time so “100”
+    // does not cap “8”, or an eight-character clock a short network label.
     public static final int MAX_VALUE_SIZE = 44;
-    /**
-     * The percentage ceiling in the CAPSULE, where the slot is measured per frame.
-     *
-     * <p>Higher than {@link #MAX_VALUE_SIZE} because the capsule is the one arrangement that
-     * divides its interior by what the two cells actually draw (see
-     * {@code TrioGeometry.capReadingSlotWidth}). Once the width follows the strings, the
-     * capsule can honestly hold more than the old fixed-slot figure: measured at the shipped
-     * stroke, a "5GA | 64" pair can be set to em 31.6, which is setting 50 - so a ceiling of
-     * 44 left about a seventh of the available size unused and the slider felt dead near the
-     * top. 56 is past the point the fit binds at every stroke in the range, so the reading
-     * is never asked for a size it cannot draw; the slot fit clamps on its own from there.
-     */
-    public static final int MAX_CAPSULE_VALUE_SIZE = 50;
-    /**
-     * The percentage's ceiling when it is <em>placed in a ring slot</em>.
-     *
-     * <p>56: at the ring's interior the height cap is about 90pt and the width cap about 74,
-     * so 56 is comfortably reachable, and 44 - the old ceiling - filled only about a third
-     * of the inner diameter, which read as slightly small beside the reference. Past about
-     * 60 the digits look as if they touch the arc even though they measure inside it.
-     *
-     * <p>Not a stored setting of its own: the slider's range stays
-     * {@code MIN_VALUE_SIZE..MAX_VALUE_SIZE} in the arrangements with a fixed slot, and the
-     * ring's own slot fit is what lets a value up to this be drawn.
-     */
-    public static final int MAX_RING_VALUE_SIZE = 56;
-
-    /**
-     * The percentage ceiling for {@code trioStyle}.
-     *
-     * <p>One place for the rule, so the stored read, the broadcast read and the slider's
-     * range cannot disagree about how large a reading may be: the ring's slots size a piece
-     * by the third it sits in and accept {@link #MAX_RING_VALUE_SIZE}; the capsule and the
-     * rectangle have fixed slots and stop at {@link #MAX_VALUE_SIZE}.
-     */
-    /** The clock's ceiling for the arrangement in force. */
-    public static int maxClockSize(int trioStyle) {
-        return trioStyle == STYLE_CAPSULE ? MAX_CAPSULE_CLOCK_SIZE : MAX_CLOCK_SIZE;
-    }
-
-    /** The network type's ceiling for the arrangement in force. */
-    public static int maxTypeSize(int trioStyle) {
-        return trioStyle == STYLE_CAPSULE ? MAX_CAPSULE_TYPE_SIZE : MAX_TYPE_SIZE;
-    }
-
-    public static int maxValueSize(int trioStyle) {
-        if (trioStyle == STYLE_RING) {
-            return MAX_RING_VALUE_SIZE;
-        }
-        if (trioStyle == STYLE_CAPSULE) {
-            return MAX_CAPSULE_VALUE_SIZE;
-        }
-        return MAX_VALUE_SIZE;
-    }
+    public static final int MAX_RING_VALUE_SIZE = 80;
+    public static final int MAX_CAPSULE_VALUE_SIZE = 80;
+    // Preserve the existing opening range for condensed fonts. The slider checks
+    // the usable height and width of the two much smaller opening cells.
+    public static final int MAX_RING_VALUE_END_SIZE = 56;
     public static final int MIN_VALUE_WEIGHT = 100;
     public static final int MAX_VALUE_WEIGHT = 900;
-    /** The time's own size span. Wider at the top than the value's: "19:41" is the longer string and the left slot is the one with room to spare. */
     public static final int MIN_CLOCK_SIZE = 16;
     public static final int MAX_CLOCK_SIZE = 44;
-    /**
-     * The time's ceiling in the CAPSULE; see {@link #MAX_CAPSULE_VALUE_SIZE}.
-     *
-     * <p>Same reason as the percentage: the capsule divides its interior by what the two cells
-     * draw, so both can be set past the fixed-slot figure. A clock is the widest reading the
-     * capsule carries (2.52 units per em against the number's 1.68), so it gains the least -
-     * but with the arcs or the bolt beside it there is no second string competing for the
-     * width at all, and the full interior is its own.
-     */
-    public static final int MAX_CAPSULE_CLOCK_SIZE = 50;
+    public static final int MAX_RING_CLOCK_SIZE = 64;
+    public static final int MAX_CAPSULE_CLOCK_SIZE = MAX_CAPSULE_VALUE_SIZE;
     public static final int MIN_CLOCK_WEIGHT = 100;
     public static final int MAX_CLOCK_WEIGHT = 900;
     public static final int MIN_TYPE_SIZE = 16;
     public static final int MAX_TYPE_SIZE = 44;
-    /** The network type's ceiling in the CAPSULE; see {@link #MAX_CAPSULE_VALUE_SIZE}. */
-    public static final int MAX_CAPSULE_TYPE_SIZE = 50;
+    public static final int MAX_RING_TYPE_SIZE = 64;
+    public static final int MAX_CAPSULE_TYPE_SIZE = MAX_CAPSULE_VALUE_SIZE;
+
+    public static int maxClockSize(int style) {
+        if (style == STYLE_RING) return MAX_RING_CLOCK_SIZE;
+        return style == STYLE_CAPSULE ? MAX_CAPSULE_CLOCK_SIZE : MAX_CLOCK_SIZE;
+    }
+
+    public static int maxTypeSize(int style) {
+        if (style == STYLE_RING) return MAX_RING_TYPE_SIZE;
+        return style == STYLE_CAPSULE ? MAX_CAPSULE_TYPE_SIZE : MAX_TYPE_SIZE;
+    }
+
+    public static int maxValueSize(int style) {
+        if (style == STYLE_RING) return MAX_RING_VALUE_SIZE;
+        return style == STYLE_CAPSULE ? MAX_CAPSULE_VALUE_SIZE : MAX_VALUE_SIZE;
+    }
+
     public static final int MIN_OUT_TYPE_SIZE = 16;
     /**
      * Higher than {@link #MAX_TYPE_SIZE} on purpose: the out-of-ring label sits

@@ -751,7 +751,7 @@ public final class TrioSettings {
                 p.getInt(Prefs.KEY_VALUE_SIZE, Prefs.DEF_VALUE_SIZE),
                 Prefs.MIN_VALUE_SIZE, Prefs.maxValueSize(s.trioStyle));
         s.valueEndSize = Prefs.clamp(
-                p.getInt(Prefs.KEY_VALUE_END_SIZE, s.valueSize), Prefs.MIN_VALUE_SIZE, Prefs.MAX_RING_VALUE_SIZE);
+                p.getInt(Prefs.KEY_VALUE_END_SIZE, s.valueSize), Prefs.MIN_VALUE_SIZE, Prefs.MAX_RING_VALUE_END_SIZE);
         s.valueWeight = Prefs.clamp(
                 p.getInt(Prefs.KEY_VALUE_WEIGHT, Prefs.DEF_VALUE_WEIGHT),
                 Prefs.MIN_VALUE_WEIGHT, Prefs.MAX_VALUE_WEIGHT);
@@ -1646,7 +1646,7 @@ public final class TrioSettings {
                 bundle.getInt(Prefs.KEY_VALUE_SIZE, Prefs.DEF_VALUE_SIZE),
                 Prefs.MIN_VALUE_SIZE, Prefs.maxValueSize(s.trioStyle));
         s.valueEndSize = Prefs.clamp(
-                bundle.getInt(Prefs.KEY_VALUE_END_SIZE, s.valueSize), Prefs.MIN_VALUE_SIZE, Prefs.MAX_RING_VALUE_SIZE);
+                bundle.getInt(Prefs.KEY_VALUE_END_SIZE, s.valueSize), Prefs.MIN_VALUE_SIZE, Prefs.MAX_RING_VALUE_END_SIZE);
         s.valueWeight = Prefs.clamp(
                 bundle.getInt(Prefs.KEY_VALUE_WEIGHT, Prefs.DEF_VALUE_WEIGHT),
                 Prefs.MIN_VALUE_WEIGHT, Prefs.MAX_VALUE_WEIGHT);

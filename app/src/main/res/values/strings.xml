@@ -166,7 +166,11 @@
     <string name="shade_voltage">电池组电压</string>
     <string name="group_shade">控制中心</string>
     <string name="shade_readings_off">控制中心读数已关闭</string>
-    <string name="shade_preview">控制中心读数示例。只有一项可用时自动居中。</string>
+    <string name="shade_preview_closed">状态栏</string>
+    <string name="shade_progress">下拉进度 %1$d%%</string>
+    <string name="readings_off">环外读数已关闭</string>
+    <string name="shade_preview_enable">开启原生电池或独立读数后，可预览下拉效果。</string>
+    <string name="shade_preview">拖动预览下拉效果。原生电池外观以系统为准。</string>
     <string name="bolt_outside">环外闪电</string>
     <string name="bolt_contour">轮廓闪电</string>
     <string name="bolt_inline">内嵌闪电</string>
@@ -256,7 +260,7 @@
     <string name="value_centre_size_title">中部数字字号</string>
     <string name="value_end_size_title">上下开口数字字号</string>
     <string name="value_size_title">数字字号</string>
-    <string name="value_size_summary">默认 %1$d，可调 %2$d–%3$d。范围随格位和字体调整。</string>
+    <string name="value_size_summary">默认 %1$d，可调 %2$d–%3$d。空间不足时自动缩小。</string>
 
     <string name="value_weight_title">数字字重</string>
     <string name="value_weight_summary">默认 %1$d，可调 %2$d–%3$d。</string>
@@ -411,6 +415,8 @@
     <string name="signal_layout_paired">双卡同位</string>
     <string name="sim_pair_position_title">堆叠位置</string>
     <string name="pair_visibility_summary">选择这张卡是否参与堆叠。</string>
+    <string name="signal_restore_top">恢复到上部</string>
+    <string name="signal_restore_bottom">恢复到下部</string>
     <string name="signal_hidden">不显示</string>
     <string name="pair_reverse_title">交换上下卡位</string>
     <string name="pair_single_title">单卡保留卡位</string>

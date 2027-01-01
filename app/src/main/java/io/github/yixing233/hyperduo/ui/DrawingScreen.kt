@@ -71,10 +71,11 @@ import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.TextStyle
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.semantics.contentDescription
+import top.yukonga.miuix.kmp.basic.Slider
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.Role
@@ -952,19 +953,18 @@ private fun DrawingSmallPreview(
     settings: TrioSettings, scene: PreviewScene, dark: Boolean, modifier: Modifier,
     outType: Boolean = false, outSignal: Boolean = false,
 ) {
+    ComponentSample(modifier) {
+        applyPreviewState(it, settings, scene, dark, outType = outType, outSignal = outSignal)
+    }
+}
+
+/** Bind the first frame and all later edits through the same path. */
+@Composable
+private fun ComponentSample(modifier: Modifier, bind: (TrioPreviewView) -> Unit) {
     AndroidView(
         modifier = modifier,
-        // The state is applied here as well as in update: see applyPreviewState.
-        factory = { context ->
-            TrioPreviewView(context).also {
-                applyPreviewState(it, settings, scene, dark, outType = outType,
-                    outSignal = outSignal)
-            }
-        },
-        update = { view ->
-            applyPreviewState(view, settings, scene, dark, outType = outType,
-                outSignal = outSignal)
-        },
+        factory = { context -> TrioPreviewView(context).also(bind) },
+        update = bind,
     )
 }
 
@@ -981,7 +981,7 @@ internal fun ComponentPreview(part: TrioSettingsPart?, settings: TrioSettings, w
     var scene by rememberSaveable(part) {
         mutableStateOf(when (part) {
             TrioSettingsPart.Type -> PreviewScene.NoWifi
-            TrioSettingsPart.Bolt -> PreviewScene.Charging
+            TrioSettingsPart.Bolt, TrioSettingsPart.Shade -> PreviewScene.Charging
             TrioSettingsPart.Value -> PreviewScene.Critical
             else -> PreviewScene.Normal
         })
@@ -995,11 +995,11 @@ internal fun ComponentPreview(part: TrioSettingsPart?, settings: TrioSettings, w
             PreviewPanel(theme, { theme = it }, dark) {
                 DrawingSettingsPreview(part, settings, scene, dark, (height * .34f).coerceIn(156.dp, 300.dp))
             }
-            if (part != TrioSettingsPart.Shade && part != TrioSettingsPart.Readouts) SceneSelector(scene, { scene = it }, Modifier.fillMaxWidth().padding(top = 8.dp), wrap = true)
+            if (part != TrioSettingsPart.Readouts) SceneSelector(scene, { scene = it }, Modifier.fillMaxWidth().padding(top = 8.dp), wrap = true)
         }
     } else {
         DrawingSettingsPreview(part, settings, scene, systemDark)
-        if (part != TrioSettingsPart.Shade && part != TrioSettingsPart.Readouts) SceneSelector(scene, { scene = it }, Modifier.fillMaxWidth().padding(vertical = 10.dp))
+        if (part != TrioSettingsPart.Readouts) SceneSelector(scene, { scene = it }, Modifier.fillMaxWidth().padding(vertical = 10.dp))
     }
 }
 
@@ -1010,10 +1010,11 @@ private fun DrawingSettingsPreview(
 ) {
     val a = TrioAppearance.of(settings)
     val shape = RoundedCornerShape(12.dp)
-    if (part == TrioSettingsPart.Readouts || part == TrioSettingsPart.Shade) {
-        val shade = part == TrioSettingsPart.Shade
-        DrawingReadoutSample(settings, dark, Modifier.fillMaxWidth().height(height), shade)
-        Text(stringResource(if (shade) R.string.shade_preview else R.string.drawing_readout_sample_summary),
+    if (part == TrioSettingsPart.Shade) {
+        ShadeSample(settings, scene, dark, Modifier.fillMaxWidth().height(height).clip(shape))
+    } else if (part == TrioSettingsPart.Readouts) {
+        DrawingReadoutSample(settings, dark, Modifier.fillMaxWidth().height(height))
+        Text(stringResource(R.string.drawing_readout_sample_summary),
             style = MiuixTheme.textStyles.footnote2,
             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             modifier = Modifier.padding(vertical = 4.dp))
@@ -1027,28 +1028,7 @@ private fun DrawingSettingsPreview(
     }
 }
 
-/**
- * A live sample of the two performance readouts.
- *
- * <p>The sample always shows a value for every readout that is switched on, even when the
- * current preview scene has nothing to report - the power reading only exists while
- * charging, and the default scene is not charging, so keying the sample to the scene left
- * this cell permanently blank.
- *
- * <p>The numbers (`9.6W`, `32°C`) are fixed stand-ins: a sample of the type, not a claim
- * about the device.
- *
- * <p><b>One fixed size, and the text is always whole.</b> The sample is not a measurement of
- * the status bar - the status bar is live, so a size change is visible there the moment the
- * slider moves. What this cell has to do is show <em>which pieces</em> are in the strip and
- * <em>roughly how they sit together</em>, so it draws one legible size and lets the longest
- * line decide it. Deriving the size from `outTypeSize` was tried and rejected: it made this
- * cell disagree with the network-type cell next to it, and at the sizes that fit the height
- * the text ran past the width and was silently clipped - "9.6W" showed as "9.6".
- *
- * <p>The weight is the reading's own, because that one is worth previewing: it is the only
- * property that changes the shape of the text rather than just its size.
- */
+/** Stable sample values make the two reading arrangements comparable. */
 internal fun sampleReadings(a: TrioAppearance): List<String> =
     listOf(a.readoutTop, a.readoutBottom).mapNotNull {
         when (it) {
@@ -1061,57 +1041,82 @@ internal fun sampleReadings(a: TrioAppearance): List<String> =
     }
 
 @Composable
-private fun DrawingReadoutSample(settings: TrioSettings, dark: Boolean, modifier: Modifier, shade: Boolean = false) {
-    val base = TrioAppearance.of(settings)
-    val a = if (shade) base.controlCenter else base
-    val sample = sampleReadings(a)
-    val readings = sample.ifEmpty { listOf("32°C") }
-    val textMeasurer = rememberTextMeasurer()
-    val density = LocalDensity.current
-    BoxWithConstraints(modifier.clip(RoundedCornerShape(12.dp))
-        .background(if (dark) Color(0xFF1C1B1F) else Color(0xFFF2F2F7)), contentAlignment = Alignment.Center) {
-        if (shade && sample.isEmpty()) {
-            Text(
-                stringResource(R.string.shade_readings_off),
-                style = MiuixTheme.textStyles.body2,
-                color = (if (dark) Color.White else Color.Black).copy(alpha = 0.65f),
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(horizontal = 18.dp),
-            )
-            return@BoxWithConstraints
+private fun DrawingReadoutSample(settings: TrioSettings, dark: Boolean, modifier: Modifier) {
+    val readings = remember(settings) { sampleReadings(TrioAppearance.of(settings)).toTypedArray() }
+    if (readings.isEmpty()) {
+        Box(modifier, contentAlignment = Alignment.Center) {
+            Text(stringResource(R.string.readings_off), style = MiuixTheme.textStyles.body2)
         }
-        // Fit the cell on both axes, measured rather than estimated: the widest line at a
-        // trial size gives the width factor, and the number of lines gives the height one.
-        // Whatever the longer constraint says wins, so nothing is ever clipped.
-        val longest = readings.maxByOrNull { it.length }.orEmpty()
-        val probe = if (longest.isEmpty()) {
-            null
-        } else {
-            textMeasurer.measure(
-                text = longest,
-                style = TextStyle(
-                    fontSize = 100.sp,
-                    fontFamily = FontFamily.SansSerif,
-                    fontWeight = FontWeight(a.perfTypeWeight()),
-                ),
-                maxLines = 1,
-            )
-        }
-        // 100sp was the trial size, so a single glyph-run's width per unit of font size is
-        // its measured width over 100. Margins keep the text clear of the rounded corners.
-        val widthPerUnit = probe?.let { with(density) { it.size.width.toDp().value } / 100f } ?: 0f
-        val byWidth = if (widthPerUnit > 0f) maxWidth.value * 0.86f / widthPerUnit else 0f
-        val byHeight = maxHeight.value * 0.82f / (readings.size * 1.35f)
-        val size = minOf(
-            if (byWidth > 0f) byWidth else byHeight,
-            byHeight,
-        )
-        Text(readings.joinToString("\n"), color = if (dark) Color.White else Color.Black,
-            fontSize = with(density) { size.dp.toSp() },
-            lineHeight = with(density) { (size * 1.3f).dp.toSp() },
-            fontFamily = FontFamily.SansSerif,
-            fontWeight = FontWeight(a.perfTypeWeight()), textAlign = TextAlign.Center)
+        return
     }
+    ComponentSample(modifier.clip(RoundedCornerShape(12.dp))) {
+        applyPreviewState(it, settings, PreviewScene.Charging, dark)
+        it.setReadoutPreview(readings)
+    }
+}
+
+/** This slider only scrubs the local scene. It never writes to the settings repository. */
+@Composable
+private fun ShadeSample(settings: TrioSettings, scene: PreviewScene, dark: Boolean, modifier: Modifier) {
+    val a = remember(settings) { TrioAppearance.of(settings) }
+    val closed = remember(a) { sampleReadings(a).joinToString("\n") }
+    val open = remember(a) { sampleReadings(a.controlCenter).joinToString("\n") }
+    val changes = settings.shadeNative || settings.shadeDetails
+    var position by rememberSaveable(changes) { mutableFloatStateOf(if (changes) 1f else 0f) }
+    var target by remember(changes) { mutableStateOf<Float?>(null) }
+    LaunchedEffect(target, changes) {
+        val goal = target ?: return@LaunchedEffect
+        if (changes && position != goal) {
+            val start = withFrameNanos { it }
+            var last = 0L
+            while (position != goal) {
+                val now = (withFrameNanos { it } - start) / 1_000_000L
+                position = TrioPreviewView.advanceShade(position, goal, now - last, now)
+                last = now
+            }
+        }
+        target = null
+    }
+    ComponentSample(modifier) {
+        applyPreviewState(it, settings, scene, dark)
+        it.setShadePreview(closed, open, position)
+    }
+    if (changes) {
+        val progress = stringResource(R.string.shade_progress, Math.round(position * 100))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(R.string.shade_preview_closed),
+                modifier = Modifier.clickable(role = Role.Button) { target = 0f }.padding(vertical = 12.dp),
+                style = MiuixTheme.textStyles.body2,
+                color = if (position == 0f) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface,
+            )
+            Slider(
+                value = position,
+                onValueChange = { target = null; position = it },
+                valueRange = 0f..1f,
+                modifier = Modifier.weight(1f).padding(horizontal = 10.dp)
+                    .semantics { contentDescription = progress },
+            )
+            Text(
+                stringResource(R.string.group_shade),
+                modifier = Modifier.clickable(role = Role.Button) { target = 1f }.padding(vertical = 12.dp),
+                style = MiuixTheme.textStyles.body2,
+                color = if (position == 1f) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface,
+            )
+        }
+    }
+    val note = when {
+        !changes -> R.string.shade_preview_enable
+        settings.shadeNative -> R.string.shade_preview
+        open.isEmpty() -> R.string.shade_readings_off
+        else -> R.string.drawing_readout_sample_summary
+    }
+    Text(
+        stringResource(note),
+        style = MiuixTheme.textStyles.footnote2,
+        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+        modifier = Modifier.padding(vertical = 4.dp),
+    )
 }
 
 /**

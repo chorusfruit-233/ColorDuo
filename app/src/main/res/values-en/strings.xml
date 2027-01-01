@@ -144,7 +144,11 @@
     <string name="shade_voltage">Battery pack voltage</string>
     <string name="group_shade">Control Center</string>
     <string name="shade_readings_off">Control Center readings are off</string>
-    <string name="shade_preview">Sample Control Center readings. A single available reading is centered.</string>
+    <string name="shade_preview_closed">Status bar</string>
+    <string name="shade_progress">Pull-down progress %1$d%%</string>
+    <string name="readings_off">Readings are off</string>
+    <string name="shade_preview_enable">Enable the native battery or separate readings to preview the transition.</string>
+    <string name="shade_preview">Drag to preview. The system battery may look different on your device.</string>
     <string name="bolt_outside">Outside bolt</string>
     <string name="bolt_contour">Outline bolt</string>
     <string name="bolt_inline">Inline bolt</string>
@@ -234,7 +238,7 @@
     <string name="value_centre_size_title">Center number size</string>
     <string name="value_end_size_title">Top and bottom number size</string>
     <string name="value_size_title">Number size</string>
-    <string name="value_size_summary">Default %1$d, range %2$d–%3$d. The range follows the slot and font.</string>
+    <string name="value_size_summary">Default %1$d, range %2$d–%3$d. Shrinks to fit the available space.</string>
 
     <string name="value_weight_title">Number weight</string>
     <string name="value_weight_summary">Default %1$d, range %2$d–%3$d.</string>
@@ -412,6 +416,8 @@
     <string name="signal_layout_paired">Dual SIM in one position</string>
     <string name="sim_pair_position_title">Stack position</string>
     <string name="pair_visibility_summary">Include this SIM in the stack.</string>
+    <string name="signal_restore_top">Restore at top</string>
+    <string name="signal_restore_bottom">Restore at bottom</string>
     <string name="signal_hidden">Hidden</string>
     <string name="pair_reverse_title">Swap SIM rows</string>
     <string name="pair_single_title">Keep single SIM position</string>

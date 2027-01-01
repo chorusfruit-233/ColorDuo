@@ -19,6 +19,7 @@ import io.github.yixing233.hyperduo.HyperDuoApp
 import io.github.yixing233.hyperduo.Prefs
 import io.github.yixing233.hyperduo.StyleProfiles
 import io.github.yixing233.hyperduo.TrioSettings
+import io.github.yixing233.hyperduo.TrioZones
 import io.github.yixing233.hyperduo.FrameworkService
 
 /**
@@ -203,7 +204,13 @@ class SettingsRepository(context: Context) {
         applyRingAssignment(io.github.yixing233.hyperduo.TrioZones.withBoltPosition(current, position))
     }
 
-    fun setRingPartPosition(part: io.github.yixing233.hyperduo.TrioZones.Part, position: Int) {
+    internal fun setSignalCardPosition(part: TrioZones.Part, position: SignalCardPosition) {
+        val current = TrioSettings.from(preferences(), density)
+        val next = position.applyTo(current, part)
+        if (next !== current) applyRingAssignment(next)
+    }
+
+    fun setRingPartPosition(part: TrioZones.Part, position: Int) {
         val current = TrioSettings.from(preferences(), density)
         // The choices a caller can pass are the arrangement's own cells, in the order
         // the dropdown lists them. The capsule lists four (top, left, right, bottom)
@@ -224,8 +231,6 @@ class SettingsRepository(context: Context) {
             val next = current.copy()
             if (part == io.github.yixing233.hyperduo.TrioZones.Part.SIM_PAIR
                 && current.ringZones.any { it.contains(Prefs.PART_SIM_PAIR) }) next.showMobile = false
-            if (part == io.github.yixing233.hyperduo.TrioZones.Part.SIM_1) next.showSim1 = false
-            if (part == io.github.yixing233.hyperduo.TrioZones.Part.SIM_2) next.showSim2 = false
             val id = io.github.yixing233.hyperduo.TrioZones.encodePart(part)
             next.ringZones = io.github.yixing233.hyperduo.TrioSettings.copyZones(current.ringZones)
             for (zone in next.ringZones.indices) {

@@ -24,7 +24,7 @@ final class ColorOsReadings extends ViewGroup {
     private TrioAppearance appearance;
     private int lastForeground;
     private ColorOsAlerts.Area homeAlert, keyguardAlert;
-    private boolean radioNotice;
+    private boolean radioNotice, preview;
     private boolean radioNoticeVisible, signalLaidOut, typeLaidOut;
 
     boolean hasVisibleRadioNotice() { return radioNotice && radioNoticeVisible; }
@@ -57,6 +57,12 @@ final class ColorOsReadings extends ViewGroup {
     }
 
     void update(TrioAppearance appearance) {
+        update(appearance, null);
+    }
+
+    /** A non-null sample belongs to a detached preview, with no live telemetry or host callbacks. */
+    void update(TrioAppearance appearance, String sample) {
+        preview = sample != null;
         boolean layoutChanged=this.appearance!=appearance;
         this.appearance = appearance;
         ColorOsAlerts.Area home = ColorOsAlerts.area(ColorOsAlerts.HOME);
@@ -78,8 +84,9 @@ final class ColorOsReadings extends ViewGroup {
                 || signalFontGeneration != generation) signal.invalidate();
         signalFontGeneration = generation;
 
-        perf.syncOffset();type.syncOffset();
-        String performance = TrioHooks.perfText(appearance);
+        perf.syncOffset(appearance);
+        type.syncOffset(appearance);
+        String performance = preview ? sample : TrioHooks.perfText(appearance);
         if (!performance.contentEquals(perf.getText())) perf.setText(performance);
         perf.setVisibility(performance.isEmpty() ? GONE : VISIBLE);
         float density = getResources().getDisplayMetrics().density;
@@ -138,7 +145,7 @@ final class ColorOsReadings extends ViewGroup {
         int[] heights = new int[views.length];
         int[] gaps = new int[views.length];
         boolean rtl = getLayoutDirection() == LAYOUT_DIRECTION_RTL;
-        int[] margins = TrioHooks.outLabelMargins(this);
+        int[] margins = TrioHooks.outLabelMargins(this, appearance);
         int inward = rtl ? margins[0] : margins[1];
         int outward = rtl ? margins[1] : margins[0];
         int typeIndex = -1;
@@ -151,7 +158,7 @@ final class ColorOsReadings extends ViewGroup {
                         : child.getMeasuredWidth();
                 heights[i] = child.getMeasuredHeight();
             }
-            gaps[i] = TrioHooks.outGapFor(appearance.outOrder[i], this, inward);
+            gaps[i] = TrioHooks.outGapFor(appearance.outOrder[i], this, inward, appearance);
         }
         // ColorOS measures this as a sibling of the weighted native icon container. The
         // parent reserves its width; MIUI instead reserves that width with icon padding.
@@ -195,7 +202,7 @@ final class ColorOsReadings extends ViewGroup {
     @Override protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
         if (appearance == null) return;
         View[] views = orderedViews();
-        OutRingLayout.Plan plan = plan(getWidth(), getHeight(), ColorOsSizing.stripBoundary(this));
+        OutRingLayout.Plan plan = plan(getWidth(), getHeight(), preview ? 0 : ColorOsSizing.stripBoundary(this));
         boolean rtl = getLayoutDirection() == LAYOUT_DIRECTION_RTL;
         boolean noticeVisible = false, showSignal = false, showType = false;
         for (int i = 0; i < views.length; i++) {
@@ -225,13 +232,15 @@ final class ColorOsReadings extends ViewGroup {
             radioNoticeVisible = noticeVisible;
             signalLaidOut = showSignal;
             typeLaidOut = showType;
-            ColorOsHooks.invalidateHosts();
+            if (!preview) ColorOsHooks.invalidateHosts();
         }
     }
 
     private static boolean drawable(View v) {
         return v.getVisibility() == VISIBLE && v.getAlpha() > 0f && v.getWidth() > 0 && v.getHeight() > 0;
     }
+
+    boolean isPreview() { return preview; }
 
     boolean hasSignal() { return signalLaidOut && drawable(signal) && signal.getScaleX() > 0f; }
 
@@ -277,7 +286,10 @@ final class ColorOsReadings extends ViewGroup {
             y = replay.newY + y * replay.newScale;
             zoom *= replay.newScale;
         }
-        dots.draw(c, p, startX, startY, x, y, zoom, stroke, state.foreground(), appearance.signalTrackAlpha);
+        ColorOsReadings source = replay == null ? this : original;
+        boolean movingText = source != null && (drawable(source.perf) || drawable(source.type));
+        dots.draw(c, p, startX, startY, x, y, zoom, stroke, state.foreground(),
+                appearance.signalTrackAlpha, movingText);
     }
 
     private static void replayChild(Canvas c, View old, View next, float p, ShadeGeometry.Projection map) {
@@ -300,10 +312,13 @@ final class ColorOsReadings extends ViewGroup {
             width = ShadeGeometry.mix(width, next.getWidth() * scale * map.newScale, progress);
             height = ShadeGeometry.mix(height, next.getHeight() * scale * map.newScale, progress);
         }
-        // Keep a single copy of unchanged text. Different QS fields switch within the same bounds.
-        boolean same = before && after && old instanceof TextView && next instanceof TextView
-                && android.text.TextUtils.equals(((TextView) old).getText(), ((TextView) next).getText());
-        float reveal = same ? 1f : ShadeGeometry.ramp(p, .18f, .48f);
+        // The finger may pause at any position. Interpolate the bounds, but
+        // never superimpose two different numbers or units in the same cell.
+        float reveal = ShadeGeometry.ramp(p, .18f, .48f);
+        if (before && after && old instanceof TextView && next instanceof TextView) {
+            drawFitted(c, reveal < .5f ? old : next, x, y, width, height, 1f);
+            return;
+        }
         if (before && reveal < 1f) drawFitted(c, old, x, y, width, height, 1f - reveal);
         if (after && reveal > 0f) drawFitted(c, next, x, y, width, height, reveal);
     }

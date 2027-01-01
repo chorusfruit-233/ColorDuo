@@ -326,11 +326,11 @@ public final class TrioRenderer {
     }
 
     public static int maxValueSize(TrioAppearance appearance) {
-        return maxNumberSize(appearance, Prefs.PART_VALUE, false);
+        return Prefs.maxValueSize(appearance.style);
     }
 
     public static int maxValueEndSize(TrioAppearance appearance) {
-        return maxNumberSize(appearance, Prefs.PART_VALUE, true);
+        return maxNumberSize(appearance, Prefs.PART_VALUE);
     }
 
     // A narrow three-column cell can use a slightly condensed face before
@@ -339,7 +339,7 @@ public final class TrioRenderer {
     static final int PREVIEW_MEMORY_PERCENT = 68;
 
     public static int maxMemorySize(TrioAppearance a) {
-        if (!a.capsule) return maxNumberSize(a, Prefs.PART_MEMORY, false);
+        if (!a.capsule) return maxNumberSize(a, Prefs.PART_MEMORY);
         for (int z = 0; z < a.ringZones.length; z++) {
             if (!a.zoneVisible(z)) continue;
             for (int part : a.ringZones[z]) {
@@ -367,7 +367,7 @@ public final class TrioRenderer {
             while (lo < hi) {
                 int mid = (lo + hi + 1) / 2;
                 float em = mid * TrioGeometry.CAP_TEXT_SCALE;
-                if (em <= height && measureType(PREVIEW_MEMORY_PERCENT + "%", em, 100) <= width) lo = mid;
+                if (em <= height && textFitWidth(PREVIEW_MEMORY_PERCENT + "%", em, 100) <= width) lo = mid;
                 else hi = mid - 1;
             }
             return lo;
@@ -376,8 +376,8 @@ public final class TrioRenderer {
         }
     }
 
-    // Each slider follows only its own slots, typeface weight and widest strings.
-    private static int maxNumberSize(TrioAppearance appearance, int target, boolean ends) {
+    // Only memory and the opening number sliders follow the available slot.
+    private static int maxNumberSize(TrioAppearance appearance, int target) {
         if (!appearance.ring) return appearance.capsule
                 ? Prefs.MAX_CAPSULE_VALUE_SIZE : Prefs.MAX_VALUE_SIZE;
         setFont(appearance.fontPath);
@@ -386,14 +386,15 @@ public final class TrioRenderer {
         for (int z = 0; z < occupied.length; z++) {
             if (appearance.ringZones[z].length > 0) occupied[z] = appearance.ringZones[z][0];
         }
+        final int cap = target == Prefs.PART_VALUE ? Prefs.MAX_RING_VALUE_END_SIZE : Prefs.MAX_RING_VALUE_SIZE;
         int maximum = 0;
         for (int z = 0; z < 3; z++) for (int part : appearance.ringZones[z]) {
             if (part != target) continue;
-            if (target == Prefs.PART_VALUE && ends != (z != Prefs.ZONE_CENTRE)) continue;
+            if (target == Prefs.PART_VALUE && z == Prefs.ZONE_CENTRE) continue;
             final String wide = part == Prefs.PART_MEMORY ? "100%" : "100";
             final String pair = part == Prefs.PART_MEMORY ? "88%" : "88";
             maximum = Math.max(maximum, Prefs.MIN_VALUE_SIZE);
-            for (int size = Prefs.MAX_RING_VALUE_SIZE; size >= Prefs.MIN_VALUE_SIZE; size--) {
+            for (int size = cap; size >= Prefs.MIN_VALUE_SIZE; size--) {
                 if (ringTextSize(wide, size, z, appearance.ringStroke, 100, occupied) >= size - 0.01f
                         && ringTextSize(pair, size, z, appearance.ringStroke, 100, occupied) >= size - 0.01f) {
                     maximum = Math.max(maximum, size);
@@ -401,7 +402,7 @@ public final class TrioRenderer {
                 }
             }
         }
-        return maximum == 0 ? Prefs.MAX_RING_VALUE_SIZE : maximum;
+        return maximum == 0 ? cap : maximum;
     }
 
     private static int readingWeight(TrioAppearance a, int part) {
@@ -605,7 +606,7 @@ public final class TrioRenderer {
         float ink = textInkHeight(text, size);
         float mark = ink * .85f * a.boltScaleFactor() * amount;
         float tail = mark * BOLT_ASPECT + a.boltGap * amount;
-        float width = Math.max(TEXT.measureText(text), 2f * centredTextReach(text, size, 100)) + tail;
+        float width = textFitWidth(text, size, 100) + tail;
         float fit = Math.min(1f, Math.min(room / Math.max(1f, width), height / Math.max(1f, Math.max(ink, mark))));
         if (align == SlotAlign.LEFT) x += width * fit * .5f;
         if (align == SlotAlign.RIGHT) x -= width * fit * .5f;
@@ -1011,7 +1012,10 @@ public final class TrioRenderer {
                     // about 58% of the room it really had, and the bottom third came
                     // out around a third of the size asked for.
                     final int suffixScale = part == Prefs.PART_TYPE ? a.typeSuffixScale : 100;
-                    float fitted = ringTextSize(text, requested, z, a.ringStroke, suffixScale, r.parts);
+                    boolean inlineValue = inline && charge > 0f && z == Prefs.ZONE_CENTRE && part == Prefs.PART_VALUE;
+                    float fitted = z == Prefs.ZONE_CENTRE && part != Prefs.PART_MEMORY && requested > 44f
+                            ? fitLargeCentre(c, text, requested, suffixScale, a, r.parts, inlineValue)
+                            : ringTextSize(text, requested, z, a.ringStroke, suffixScale, r.parts);
                     if (a.splitMode == 1 && z != 1) {
                         fitted = fitSplitText(text, fitted, TrioGeometry.splitOpeningWidth(a,z), suffixScale);
                     }
@@ -1026,7 +1030,7 @@ public final class TrioRenderer {
                     final float slotCentre = a.splitMode==1
                             ? alignedY(a,z,textInkHeight(text,fitted)/2)-cy
                             : TrioGeometry.zoneTextCy(z,a.ringStroke)-cy;
-                    if (inline && charge > 0f && z == Prefs.ZONE_CENTRE && part == Prefs.PART_VALUE) {
+                    if (inlineValue) {
                         float ink = textInkHeight(text, fitted);
                         float groupHeight = Math.max(ink, ink * .85f * a.boltScaleFactor() * charge);
                         float heightLimit = TrioGeometry.zoneTextRoomH(z, r.parts);
@@ -1094,8 +1098,17 @@ public final class TrioRenderer {
         return (float)Math.toDegrees(2.0*Math.min(horizontal,vertical));
     }
 
-    private static float centredTextReach(String text,float size,int suffixScale) {
-        final float advance=measureType(text,size,suffixScale);
+    /** A column must fit the advance and the ink on both sides of the text anchor. */
+    private static float textFitWidth(String text, float size, int suffixScale) {
+        float advance = measureType(text, size, suffixScale);
+        return Math.max(advance, 2f * centredTextReach(text, size, suffixScale, advance));
+    }
+
+    private static float centredTextReach(String text, float size, int suffixScale) {
+        return centredTextReach(text, size, suffixScale, measureType(text, size, suffixScale));
+    }
+
+    private static float centredTextReach(String text, float size, int suffixScale, float advance) {
         final float left=-advance/2f;
         if(!TrioGeometry.hasShrunkSuffix(text,suffixScale)) {
             TEXT.setTextSize(size);
@@ -1134,6 +1147,63 @@ public final class TrioRenderer {
     private static float alignedY(TrioAppearance a,int zone,float halfHeight) {
         float top=TrioGeometry.sideTop(a),bottom=TrioGeometry.sideBottom(a);
         return zone==0 ? top+halfHeight : zone==2 ? bottom-halfHeight : (top+bottom)/2;
+    }
+
+    /**
+     * HyperDuo 1.8 centre fit. A two-digit level or a long label may grow taller
+     * after it fills the chord. Keep the scale local to this cell; the inline
+     * group fits the digits and bolt together without stretching the bolt.
+     */
+    private static float fitLargeCentre(Canvas c, String text, float requested, int suffix,
+                                        TrioAppearance a, int[] parts, boolean inline) {
+        final boolean value = parts[1] == Prefs.PART_VALUE;
+        final float minAspect = inline ? 1f : value ? (text.length() == 2 ? .8f : 1f)
+                : Math.max(.72f, 44f / requested);
+        final float cy = TrioGeometry.zoneTextCy(1, a.ringStroke);
+        float room = TrioGeometry.zoneTextRoomH(1, parts);
+        if (!value) {
+            room = Math.min(room, TrioGeometry.ZONE_CUT_BOTTOM - TrioGeometry.ZONE_CUT_TOP - 2f);
+        } else if (!inline && a.splitMode == 0) {
+            // A single row of dots follows the outline and leaves more space
+            // than a full band. Paired rows and split arcs have their own bounds.
+            room = TrioGeometry.zoneTextRoomH(1);
+            for (int z = 0; z <= 2; z += 2) {
+                int part = parts[z];
+                if (part == Prefs.PART_NONE) continue;
+                float edge = z == 0 ? TrioGeometry.ZONE_CUT_TOP : TrioGeometry.ZONE_CUT_BOTTOM;
+                if (Prefs.isSignalRow(part) && part != Prefs.PART_SIM_PAIR) {
+                    float[] row = TrioGeometry.signalRowBounds(z, a);
+                    float half = (row[3] - row[1]) * a.signalIconScaleFactor() * .5f;
+                    edge = (row[1] + row[3]) * .5f + (z == 0 ? half : -half) + a.verticalOffset(part);
+                }
+                float free = (z == 0 ? cy - edge : edge - cy) - 2.5f;
+                // Manual offsets may deliberately put a row across the centre.
+                // Do not make the digits disappear when there is no free band.
+                room = Math.min(room, Math.max(TrioGeometry.zoneTextRoomH(1, parts), 2f * free));
+            }
+        }
+        // Solve (halfWidth*s)^2 + (offset + halfHeight*s)^2 <= radius^2,
+        // then remeasure at the chosen size for font hinting and ink overhang.
+        final float offset = Math.abs(cy - TrioGeometry.B_CY);
+        final float radius = TrioGeometry.B_R - a.ringStroke * .5f - 1.5f;
+        final float halfH = Math.max(1f, textInkHeight(text, 256f)) / 512f;
+        final float halfW = centredTextReach(text, 256f, suffix) * minAspect / 256f;
+        final float sum = halfW * halfW + halfH * halfH;
+        final float cap = ((float) Math.sqrt(sum * radius * radius - halfW * halfW * offset * offset)
+                - halfH * offset) / sum;
+        float size = Math.min(requested, Math.min(Math.max(1f, room) / (2f * halfH), cap));
+        for (int pass = 0; pass < 4; pass++) {
+            float ink = Math.max(1f, textInkHeight(text, size));
+            float edge = offset + ink * .5f;
+            float chord = (float) Math.sqrt(Math.max(0f, radius * radius - edge * edge));
+            float aspect = chord / Math.max(1f, centredTextReach(text, size, suffix));
+            if (ink <= room && aspect >= minAspect) {
+                if (aspect < 1f) c.scale(aspect, 1f);
+                break;
+            }
+            size *= Math.max(.1f, Math.min(room / ink, aspect / minAspect)) * .99f;
+        }
+        return size;
     }
 
     private static float ringTextSize(String text, float requested, int zone, int stroke, int suffixScale,
@@ -1843,13 +1913,12 @@ public final class TrioRenderer {
         return automatic;
     }
 
-    /** Extra clock digits share only overflowing width; anchors and the user's size ratio stay fixed. */
+    /** Divide the track only on overflow, keeping both anchors and the requested size ratio. */
     private static float capsuleBodyWidth(TrioAppearance.Capsule cap, float stroke,
             int level, String type, TrioAppearance a, boolean left, float inlineAmount) {
         int lp = cap.parts[TrioZones.Zone.LEFT.ordinal()];
         int rp = cap.parts[TrioZones.Zone.CENTRE.ordinal()];
-        boolean seconds = a.clockSeconds && (lp == Prefs.PART_CLOCK || rp == Prefs.PART_CLOCK);
-        if ((!seconds && inlineAmount <= 0f) || a.capsuleColumns != 2
+        if (a.capsuleColumns != 2
                 || lp == Prefs.PART_NONE || rp == Prefs.PART_NONE)
             return Float.POSITIVE_INFINITY;
         float lw = capsuleReadingWidth(lp, stroke, level, type, a, true);
@@ -1886,7 +1955,8 @@ public final class TrioRenderer {
         int setting = part == Prefs.PART_TYPE ? bodyTypeSize(a) : readingSize(a, part);
         applyWeight(readingWeight(a, part));
         float size = Math.min(setting * TrioGeometry.CAP_TEXT_SCALE, effectiveHeightLimit(-1, stroke));
-        return measureType(text == null ? "" : text, size, part == Prefs.PART_TYPE ? a.typeSuffixScale : 100);
+        return text == null || text.isEmpty() ? 0f
+                : textFitWidth(text, size, part == Prefs.PART_TYPE ? a.typeSuffixScale : 100);
     }
 
     /** The time of day, in a capsule cell centred on {@code (cx, cy)}. */
@@ -1978,7 +2048,7 @@ public final class TrioRenderer {
         TEXT.setColor(fg);
         alignFor(align);
         float baseline = cy + size * TrioGeometry.CAP_HEIGHT_RATIO * 0.5f;
-        float width = column ? TEXT.measureText(text) : 0f;
+        float width = column ? textFitWidth(text, size, 100) : 0f;
         if (width > widthLimit && widthLimit > 0f) {
             int save = c.save();
             try {
@@ -2075,10 +2145,10 @@ public final class TrioRenderer {
                                          float heightLimit) {
         final float requested = Math.min(setting * TrioGeometry.CAP_TEXT_SCALE, heightLimit);
         float size = fitSize(text, requested, slotWidth, suffixPercent);
-        // Font advances can be rounded at the fitted size. Re-measure rather than
-        // assuming the first proportional estimate still fits beside another cell.
-        for (int i = 0; i < 4 && slotWidth > 0; i++) {
-            float width = measureType(text, size, suffixPercent);
+        // Tracking and hinting can leave the last glyph outside its advance.
+        // Check both edges at the actual fitted size, including a reduced 5GA suffix.
+        for (int i = 0; i < 4 && slotWidth > 0 && slotWidth < Float.POSITIVE_INFINITY; i++) {
+            float width = textFitWidth(text, size, suffixPercent);
             if (width <= slotWidth) break;
             size *= Math.max(0.1f, slotWidth - 0.5f) / width;
         }

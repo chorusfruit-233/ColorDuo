@@ -385,10 +385,10 @@ public final class DuoNoticeTest {
     static class Prefs {static final int OUT_SLOT_SIGNAL=0,OUT_SLOT_READOUTS=1,OUT_SLOT_TYPE=2;}
     static class TrioHooks {
         static int left,right;
-        static int[] outLabelMargins(Object view){return new int[]{left,right};}
+        static int[] outLabelMargins(Object view,Appearance appearance){return new int[]{left,right};}
         static int perfWidth(Text perf,String text){return perf.width;}
         static int perfGap;
-        static int outGapFor(int slot,Object view,int inward){
+        static int outGapFor(int slot,Object view,int inward,Appearance appearance){
             return slot==Prefs.OUT_SLOT_TYPE?inward:slot==Prefs.OUT_SLOT_READOUTS?perfGap:0;
         }
         static int[] outRingDropOrder(Appearance appearance){return new int[]{2,1,0};}
@@ -398,7 +398,7 @@ public final class DuoNoticeTest {
     Appearance appearance=new Appearance();
     View signal=new View();
     Text perf=new Text(),type=new Text();
-    boolean radioNotice=true,radioNoticeVisible,signalLaidOut,typeLaidOut;
+    boolean radioNotice=true,radioNoticeVisible,signalLaidOut,typeLaidOut,preview;
     int width=35;
     int direction;
     int getLayoutDirection(){return direction;}

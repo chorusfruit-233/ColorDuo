@@ -86,7 +86,7 @@ public final class ShadeSignalsTest {
         target.draw(c, width, height, FG, a);
         List<String> expected = c.collect();
         for (float p : new float[]{0,.11f,.3f,.43f,.64f,.84f,ShadeSignals.END}) {
-            c.dots.draw(c,p,10,12,0,0,1,4,FG,a.signalTrackAlpha);
+            c.dots.draw(c,p,10,12,0,0,1,4,FG,a.signalTrackAlpha,true);
             List<String> frame = c.collect();
             check(!frame.isEmpty(),"no signal gap at "+p);
             if (p == ShadeSignals.END) check(expected.equals(frame), "terminal jump: "+expected+" vs "+frame);
@@ -94,7 +94,23 @@ public final class ShadeSignalsTest {
         c.graphics().dispose();
     }
 
+    private static void enteringSlot() {
+        Capture c = new Capture();
+        c.dots.start.mark(1,0,48,32,3,3,true);
+        c.dots.end.mark(1,0,40,20,2,3,true);
+        c.dots.end.mark(0,0,12,20,2,3,true);
+        for (float p : new float[]{0, .4f, ShadeGeometry.OUTLINE_END, .66f, .8f, .4f, 0}) {
+            c.dots.draw(c,p,0,0,0,0,1,4,FG,100,true);
+            check(c.collect().size() == (p <= ShadeGeometry.OUTLINE_END ? 1 : 2),
+                    "a new slot clears the moving text while existing dots keep moving at " + p);
+        }
+        c.dots.draw(c,.4f,0,0,0,0,1,4,FG,100,false);
+        check(c.collect().size() == 2, "no extra delay without a moving label");
+        c.graphics().dispose();
+    }
+
     public static void main(String[] args) {
+        enteringSlot();
         for (int style : new int[]{Prefs.STYLE_RING, Prefs.STYLE_CAPSULE})
             for (int mode : new int[]{Prefs.SHADE_STACKED, Prefs.SHADE_PARALLEL, Prefs.SHADE_DATA})
                 for (boolean label : new boolean[]{true,false})

@@ -18,13 +18,17 @@ final class ColorOsShadeColors {
     private final Tint insideBolt = new Tint();
     private final Tint outsideBolt = new Tint();
 
-    void update(TrioAppearance a, TrioState state, ImageView image, View progress, View charge) {
+    static boolean usePalette(TrioAppearance a, TrioState state) {
         // In color-only mode the fill itself is the charging indicator. Keep it even
         // when the rest of the state palette is off, unless the user chose system colors.
         boolean colorOnly = a.boltMode == Prefs.BOLT_COLOR && state.charging && !state.chargingPaused;
-        if (!a.nativeHeader || a.shadeSystemColors || (!a.roleColors && !colorOnly) || state.level < 0
-                || !(state.charging || state.chargingPaused || state.powerSave || state.low
-                || state.level <= a.lowThreshold || state.level < TrioGeometry.CRITICAL_LEVEL)) {
+        return a.nativeHeader && !a.shadeSystemColors && (a.roleColors || colorOnly) && state.level >= 0
+                && (state.charging || state.chargingPaused || state.powerSave || state.low
+                || state.level <= a.lowThreshold || state.level < TrioGeometry.CRITICAL_LEVEL);
+    }
+
+    void update(TrioAppearance a, TrioState state, ImageView image, View progress, View charge) {
+        if (!usePalette(a, state)) {
             clear();
             return;
         }

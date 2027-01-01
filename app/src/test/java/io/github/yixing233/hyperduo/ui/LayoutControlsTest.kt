@@ -88,6 +88,56 @@ class LayoutControlsTest {
         signalMode = Prefs.SIGNAL_IN_RING
     }
 
+    @Test fun largeTextUsesTheRequestedRangeAndKeepsTheShippedDefaults() {
+        for (style in listOf(Prefs.STYLE_RING, Prefs.STYLE_CAPSULE, Prefs.STYLE_RECT)) {
+            val s = settings(style)
+            val a = TrioAppearance.of(s)
+            fun checkRow(title: Int, default: Int, ceiling: Int) {
+                val row = geometrySliders().single { it.titleRes(a) == title }
+                assertEquals(default, row.read(s))
+                assertEquals(ceiling, row.maxFor(a))
+            }
+            val textMax = if (a.ring) 64 else if (a.capsule) 80 else 44
+            checkRow(if (a.ring) R.string.value_centre_size_title else R.string.value_size_title,
+                36, if (a.rect) 44 else 80)
+            checkRow(R.string.clock_size_title, 36, textMax)
+            checkRow(R.string.type_size_title, 32, textMax)
+        }
+    }
+
+    @Test fun independentCardsRememberTheirOpeningAndPriorityInEveryLayout() {
+        val one = TrioZones.Part.SIM_1
+        val two = TrioZones.Part.SIM_2
+        for (style in listOf(Prefs.STYLE_RING, Prefs.STYLE_CAPSULE)) for (columns in 2..3) {
+            val initial = settings(style).apply {
+                capsuleColumns = columns
+                ringZones = Prefs.decodeLayout("|||")
+            }
+            val bottom = SignalCardPosition.Bottom.applyTo(initial, two)
+            assertArrayEquals(intArrayOf(Prefs.PART_SIM_2), bottom.ringZones[Prefs.ZONE_BOTTOM])
+            assertSame(bottom, SignalCardPosition.Bottom.applyTo(bottom, one))
+            val hidden = SignalCardPosition.Hidden.applyTo(bottom, two)
+            assertFalse(TrioAppearance.of(hidden).drawsSim2())
+            if (style == Prefs.STYLE_CAPSULE) {
+                assertFalse(TrioAppearance.of(hidden).capsule(88, false, -1, "", 2).dots)
+            }
+            val both = SignalCardPosition.Top.applyTo(bottom, one)
+            val original = TrioZones.withPiece(both, TrioZones.Zone.TOP.ordinal, TrioZones.Part.WIFI)
+            val saved = Prefs.encodeLayout(original.ringZones)
+            val paused = SignalCardPosition.Hidden.applyTo(original, one)
+            assertEquals(SignalCardPosition.Hidden, SignalCardPosition.visible(paused, one))
+            assertEquals(SignalCardPosition.Top, SignalCardPosition.placement(paused, one))
+            assertTrue(TrioAppearance.of(paused).drawsSim2())
+            assertEquals(saved, Prefs.encodeLayout(paused.ringZones))
+            val restored = SignalCardPosition.Top.applyTo(paused, one)
+            assertEquals(saved, Prefs.encodeLayout(restored.ringZones))
+            assertTrue(TrioAppearance.of(restored).drawsSim1())
+            assertTrue(TrioAppearance.of(restored).drawsSim2())
+            assertTrue(original.showSim1)
+            assertFalse(paused.showSim1)
+        }
+    }
+
     @Test fun firstBatchControlsFollowTheCurrentStyle() {
         val ring = settings()
         fun valueTitles(s: TrioSettings): List<Int> {

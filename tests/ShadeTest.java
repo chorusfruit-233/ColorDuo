@@ -55,6 +55,33 @@ public final class ShadeTest {
         empty.graphics().dispose();
     }
 
+    /**
+     * Sampled with HyperDuo v1.8.0 (1e9ff9a) ShadeGeometry and the four ramps in
+     * ShadeMorph. Each row is progress, contour, accessories, digits, reveal, outline alpha.
+     * Keep the reference independent of the current implementation and offline in CI.
+     */
+    private static void upstreamFrames() {
+        float[][] frames = {
+            { 0.00f, 0.000000f, 1.000000f, 0.000000f, 0.000000f, 1.000000f },
+            { 0.10f, 0.042191f, 0.810288f, 0.036868f, 0.000000f, 1.000000f },
+            { 0.25f, 0.365767f, 0.133844f, 0.357547f, 0.000000f, 1.000000f },
+            { 0.40f, 0.777973f, 0.000000f, 0.774238f, 0.000000f, 1.000000f },
+            { 0.56f, 1.000000f, 0.000000f, 1.000000f, 0.016841f, 1.000000f },
+            { 0.72f, 1.000000f, 0.000000f, 1.000000f, 0.480774f, 1.000000f },
+            { 0.85f, 1.000000f, 0.000000f, 1.000000f, 0.914918f, 0.500000f },
+            { 0.92f, 1.000000f, 0.000000f, 1.000000f, 1.000000f, 0.000000f },
+            { 1.00f, 1.000000f, 0.000000f, 1.000000f, 1.000000f, 0.000000f },
+        };
+        for (float[] row : frames) {
+            float p = row[0];
+            float[] current = {ShadeGeometry.outlineProgress(p), ShadeGeometry.sourceAlpha(p),
+                    ShadeGeometry.valueProgress(p), ShadeGeometry.nativeReveal(p), ShadeGeometry.outlineAlpha(p)};
+            for (int i = 0; i < current.length; i++) {
+                check(Math.abs(current[i] - row[i + 1]) < .000001f, "HyperDuo 1.8 frame " + p + " field " + i);
+            }
+        }
+    }
+
     private static void timing() {
         check(ShadeGeometry.advance(0, 1, 0, 0) == 0, "first frame");
         check(ShadeGeometry.advance(0, 1, 20, 20) == 20f / 215f, "expand over 215 ms");
@@ -139,6 +166,7 @@ public final class ShadeTest {
     }
 
     public static void main(String[] args) {
+        upstreamFrames();
         timing();
         projection();
         for (int style : new int[] {Prefs.STYLE_RING, Prefs.STYLE_CAPSULE}) {

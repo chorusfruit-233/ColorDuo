@@ -40,14 +40,18 @@ final class ShadeSignals {
 
     /** A side-by-side layout can reorder SIMs. Follow the same SIM all the way to its new column. */
     void draw(Canvas c, float p, float x, float y, float toX, float toY, float zoom,
-              float stroke, int fg, int trackAlpha) {
+              float stroke, int fg, int trackAlpha, boolean movingText) {
         float slide = ShadeGeometry.ramp(p, .01f, .64f);
         float rise = ShadeGeometry.ramp(p, .30f, END);
+        // A slot with no starting marks fades in at a fixed destination.
+        // Let the adjacent readings vacate it first, in either drag direction.
+        float entering = movingText ? ShadeGeometry.ramp(p, ShadeGeometry.OUTLINE_END, .76f)
+                : ShadeGeometry.ramp(p, .12f, .42f);
         int inactive = TrioRenderer.withAlpha(fg, trackAlpha);
         for (int j = 0; j < COUNT; j++) {
             boolean from = start.radius[j] > 0f, to = end.radius[j] > 0f;
             if (!from && !to) continue;
-            float alpha = !to ? 1f - slide : from ? 1f : ShadeGeometry.ramp(p, .12f, .42f);
+            float alpha = !to ? 1f - slide : from ? 1f : entering;
             if (alpha <= 0f) continue;
             boolean lit = from && (!to || slide < .5f) ? start.lit[j] : end.lit[j];
             int color = lit ? fg : inactive;

@@ -3232,8 +3232,8 @@ final class TrioHooks {
      */
     static final class OutTypeLabel extends TextView {
         int positionOffset,positionOffsetY;
-        void syncOffset() {
-            int next=TrioConfig.appearance().typeDx,nextY=TrioConfig.appearance().typeDy;
+        void syncOffset(TrioAppearance a) {
+            int next = a.typeDx, nextY = a.typeDy;
             if(positionOffset!=next||positionOffsetY!=nextY) {
                 positionOffset=next;positionOffsetY=nextY;
                 requestLayout();invalidate();
@@ -3264,14 +3264,17 @@ final class TrioHooks {
         }
 
         @Override protected void onMeasure(int widthSpec,int heightSpec) {
-            int reserve=Math.round(Math.abs(TrioConfig.appearance().typeDx)*getResources().getDisplayMetrics().density);
-            setPadding(reserve,Math.round(Math.abs(TrioConfig.appearance().typeDy)*getResources().getDisplayMetrics().density),reserve,Math.round(Math.abs(TrioConfig.appearance().typeDy)*getResources().getDisplayMetrics().density));
+            float density = getResources().getDisplayMetrics().density;
+            int x = Math.round(Math.abs(positionOffset) * density);
+            int y = Math.round(Math.abs(positionOffsetY) * density);
+            setPadding(x, y, x, y);
             super.onMeasure(widthSpec,heightSpec);
         }
 
         @Override protected void onDraw(Canvas canvas) {
             int save=canvas.save();
-            canvas.translate(TrioConfig.appearance().typeDx*getResources().getDisplayMetrics().density,TrioConfig.appearance().typeDy*getResources().getDisplayMetrics().density);
+            float density = getResources().getDisplayMetrics().density;
+            canvas.translate(positionOffset * density, positionOffsetY * density);
             try { super.onDraw(canvas); } finally { canvas.restoreToCount(save); }
         }
     }
@@ -3564,8 +3567,8 @@ final class TrioHooks {
 
     private static void updateOutTypeLabel(ViewGroup container, OutTypeLabel label,
                                            View host, View anchor) {
-        label.syncOffset();
         final TrioAppearance a = TrioConfig.appearance();
+        label.syncOffset(a);
         final TrioState state = stateFor(host);
         if (state != null) {
             // Pull the status values in before reading them: this runs from a
@@ -3732,8 +3735,8 @@ final class TrioHooks {
      */
     static final class PerfLabel extends TextView {
         int positionOffset,positionOffsetY;
-        void syncOffset() {
-            int next=TrioConfig.appearance().perfDx,nextY=TrioConfig.appearance().perfDy;
+        void syncOffset(TrioAppearance a) {
+            int next = a.perfDx, nextY = a.perfDy;
             if(positionOffset!=next||positionOffsetY!=nextY) {
                 positionOffset=next;positionOffsetY=nextY;
                 requestLayout();invalidate();
@@ -3769,14 +3772,17 @@ final class TrioHooks {
         }
 
         @Override protected void onMeasure(int widthSpec,int heightSpec) {
-            int reserve=Math.round(Math.abs(TrioConfig.appearance().perfDx)*getResources().getDisplayMetrics().density);
-            setPadding(reserve,Math.round(Math.abs(TrioConfig.appearance().perfDy)*getResources().getDisplayMetrics().density),reserve,Math.round(Math.abs(TrioConfig.appearance().perfDy)*getResources().getDisplayMetrics().density));
+            float density = getResources().getDisplayMetrics().density;
+            int x = Math.round(Math.abs(positionOffset) * density);
+            int y = Math.round(Math.abs(positionOffsetY) * density);
+            setPadding(x, y, x, y);
             super.onMeasure(widthSpec,heightSpec);
         }
 
         @Override protected void onDraw(Canvas canvas) {
             int save=canvas.save();
-            canvas.translate(TrioConfig.appearance().perfDx*getResources().getDisplayMetrics().density,TrioConfig.appearance().perfDy*getResources().getDisplayMetrics().density);
+            float density = getResources().getDisplayMetrics().density;
+            canvas.translate(positionOffset * density, positionOffsetY * density);
             try { super.onDraw(canvas); } finally { canvas.restoreToCount(save); }
         }
     }
@@ -4326,8 +4332,8 @@ final class TrioHooks {
 
     private static void updatePerfLabel(ViewGroup container, PerfLabel perf,
                                         View host, View anchor) {
-        perf.syncOffset();
         final TrioAppearance a = TrioConfig.appearance();
+        perf.syncOffset(a);
         final TrioState state = stateFor(host);
         if (state != null) {
             // Pull the status values in before reading them: this runs from a
@@ -4581,14 +4587,13 @@ final class TrioHooks {
 
     /** The gap one {@code OUT_SLOT_*} keeps towards its inner neighbour, in pixels. */
     static int outGapFor(int slot, ViewGroup container, int labelInward) {
-        if (slot == Prefs.OUT_SLOT_SIGNAL) {
-            return outSignalMargin(container);
-        }
-        if (slot == Prefs.OUT_SLOT_TYPE) {
-            return labelInward;
-        }
-        return Math.round(TrioConfig.appearance().perfMargin
-                * container.getResources().getDisplayMetrics().density);
+        return outGapFor(slot, container, labelInward, TrioConfig.appearance());
+    }
+
+    static int outGapFor(int slot, ViewGroup container, int labelInward, TrioAppearance a) {
+        if (slot == Prefs.OUT_SLOT_TYPE) return labelInward;
+        int gap = slot == Prefs.OUT_SLOT_SIGNAL ? a.outSignalMargin : a.perfMargin;
+        return Math.round(gap * container.getResources().getDisplayMetrics().density);
     }
 
     private static final Map<View, Boolean> OUT_RESERVE_PENDING =
@@ -4693,8 +4698,11 @@ final class TrioHooks {
      * when the control centre is pulled down.
      */
     static int[] outLabelMargins(View container) {
+        return outLabelMargins(container, TrioConfig.appearance());
+    }
+
+    static int[] outLabelMargins(View container, TrioAppearance a) {
         final float density = container.getResources().getDisplayMetrics().density;
-        final TrioAppearance a = TrioConfig.appearance();
         return new int[] {
                 Math.round(a.outTypeMarginLeft * density),
                 Math.round(a.outTypeMarginRight * density)};

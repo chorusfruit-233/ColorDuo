@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Protect unchanged inherited code; intentional Duo behavior has executable regressions."""
+"""Byte checks for the original fork point.
+
+HyperDuo v1.8.0 (1e9ff9a) was ported selectively. See ShadeTest.upstreamFrames,
+StyleProfilesTest.largeTextTransport, ColorOsRenderingTest.largeTextFit and
+LayoutControlsTest for the executable comparisons run in the same CI workflow.
+"""
 from pathlib import Path
 import subprocess
 import sys
@@ -25,7 +30,7 @@ DUO_FILES = {
     "TrioHooks.java",            # Split-ring host measurement.
     "ui/FontInstaller.kt",         # Distinct files for per-style fonts; StyleProfilesTest and LayoutControlsTest.
     "ui/SettingsScreen.kt",       # Protocol colour editor, exercised by charging regressions.
-    "ui/PartControls.kt",         # Percentage range follows the actual rendered slot.
+    "ui/PartControls.kt",         # Style-specific size ranges and opening limits.
     "OutRingLayout.java",         # Recompute reserve after dropping optional readings.
 }
 EXPOSED_HELPERS = (

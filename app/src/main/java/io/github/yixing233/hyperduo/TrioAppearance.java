@@ -1589,7 +1589,11 @@ public final class TrioAppearance {
             // clock this class puts there for an untouched install is not. Getting that
             // distinction wrong is what made the cell ignore the list and draw the
             // clock whatever the user picked.
-            final boolean anyPlaced = a.hasRingPart(Prefs.PART_SIM_PAIR) || anyPlacedExceptLeft(parts)
+            // A hidden row still has an explicit placement. Falling back to the
+            // pre-layout capsule here would turn both legacy signal rows back on.
+            final boolean anyPlaced = a.hasRingPart(Prefs.PART_SIM_PAIR)
+                    || a.hasRingPart(Prefs.PART_SIM_1) || a.hasRingPart(Prefs.PART_SIM_2)
+                    || anyPlacedExceptLeft(parts)
                     || a.capsuleColumns == 2 && frameZones[Prefs.ZONE_CAPSULE_MIDDLE].length > 0
                     || frameZones[TrioZones.Zone.LEFT.ordinal()].length > 0
                     || dotBands[TrioZones.Zone.TOP.ordinal()]

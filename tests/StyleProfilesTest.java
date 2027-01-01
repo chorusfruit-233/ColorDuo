@@ -133,6 +133,30 @@ public final class StyleProfilesTest {
                 "new options survive switching back");
     }
 
+    /** v1.8.0 (1e9ff9a) central value, time and type bounds through both hook APIs. */
+    private static void largeTextTransport() {
+        for (int style : new int[]{Prefs.STYLE_RING, Prefs.STYLE_CAPSULE}) {
+            Memory prefs = new Memory();
+            TrioSettings settings = TrioSettings.defaults();
+            settings.trioStyle = style;
+            settings.ringZones = Prefs.decodeLayout("1,7|3|8|");
+            settings.showMobile = settings.showSim2 = true;
+            settings.showSim1 = false;
+            settings.valueSize = 80;
+            settings.clockSize = settings.typeSize = style == Prefs.STYLE_RING ? 64 : 80;
+            save(prefs, settings);
+            TrioSettings stored = TrioSettings.from(prefs);
+            for (TrioSettings restored : new TrioSettings[]{stored, TrioSettings.fromBundle(stored.toBundle()),
+                    TrioSettings.fromBundle(stored.toBundle(), TrioSettings.defaults())}) {
+                check(restored.valueSize == 80 && restored.clockSize == settings.clockSize
+                        && restored.typeSize == settings.typeSize, "large text survives reload " + style);
+                check(!restored.showSim1 && restored.showSim2
+                        && java.util.Arrays.equals(restored.ringZones[0], new int[]{Prefs.PART_WIFI, Prefs.PART_SIM_1}),
+                        "hidden card priority survives reload " + style);
+            }
+        }
+    }
+
     private static void memoryTypography() {
         Memory p = new Memory();
         p.edit().putInt(Prefs.KEY_TRIO_STYLE, Prefs.STYLE_RING)
@@ -257,6 +281,7 @@ public final class StyleProfilesTest {
         restoreProfiles();
         previewFonts();
         asynchronousFonts();
+        largeTextTransport();
         memoryTypography();
         upgradeNewOptions(Prefs.STYLE_RING, Prefs.STYLE_CAPSULE);
         upgradeNewOptions(Prefs.STYLE_CAPSULE, Prefs.STYLE_RING);

@@ -42,7 +42,7 @@ final class ColorOsShade {
         final float[] matrix = new float[9];
         TrioRenderState snapshot;
         ShadeSignals.Marks marks;
-        float valueX, baseline, size, boltX, boltY, boltHeight, topGap, bottomGap, sideGap;
+        float valueX, baseline, size, aspect, boltX, boltY, boltHeight, topGap, bottomGap, sideGap;
         int boltColor;
         String digits;
 
@@ -64,6 +64,7 @@ final class ColorOsShade {
             valueX = matrix[2] + x * matrix[0];
             baseline = matrix[5] + y * matrix[4];
             size = paint.getTextSize() * matrix[4];
+            aspect = matrix[4] == 0f ? 1f : Math.abs(matrix[0] / matrix[4]);
         }
 
         @Override public void bolt(float x, float y, float height, int color) {
@@ -247,6 +248,39 @@ final class ColorOsShade {
         }
     }
 
+    /** A detached settings sample supplies the target icon and two measured strips.
+     * All geometry, masks, text and SIM interpolation below are shared with SystemUI. */
+    void preview(Canvas canvas, TrioSettings settings, TrioSizing.Metrics size, int width, int rowHeight,
+                 int iconWidth, int iconHeight, float position, ColorOsReadings closed, ColorOsReadings open) {
+        TrioAppearance a = TrioAppearance.of(settings);
+        progress = position;
+        height = rowHeight;
+        right = width;
+        left = width - Math.max(size.width, iconWidth);
+        targetLeft = width - iconWidth;
+        targetX = width - iconWidth * .5f;
+        targetY = height * .5f;
+        targetW = iconWidth;
+        targetH = iconHeight;
+        strip = open;
+        projection.scale = projection.endScale = 1f;
+        projection.endX = projection.endY = 0f;
+        projection.strips(closed.getLeft() - open.getLeft(), 0, 1f, 0, 0);
+        if (settings.shadeNative) {
+            boolean outside = a.boltMode == Prefs.BOLT_OUTSIDE && (state.charging || state.chargingPaused);
+            drawTransition(canvas, settings, a, size, outside, true, projection, closed);
+        } else {
+            int save = canvas.save();
+            canvas.translate(width - size.width, (height - size.height) * .5f);
+            TrioRenderer.drawSizedState(canvas, size.width, size.height, state, settings, size.scale, false, false);
+            canvas.restoreToCount(save);
+            save = canvas.save();
+            canvas.translate(open.getLeft(), 0);
+            open.drawTransition(canvas, position, 0f, null, 0f, 0f, 0f, false, projection, closed);
+            canvas.restoreToCount(save);
+        }
+    }
+
     private void drawTransition(Canvas c, TrioSettings settings, TrioAppearance a,
                                 TrioSizing.Metrics size, boolean outside, boolean hasNative,
                                 ShadeGeometry.Projection replay, ColorOsReadings original) {
@@ -266,7 +300,7 @@ final class ColorOsShade {
         if (strip != null) {
             // The assembled layer can contain a cached copy of all the original children.
             // Erase only our own strip and repaint it outside the native battery clip.
-            if (hasNative) {
+            if (hasNative && !strip.isPreview()) {
                 fade.setAlpha(255);
                 c.drawRect(strip.getLeft(), strip.getTop(), strip.getRight(), strip.getBottom(), fade);
             }
@@ -381,6 +415,7 @@ final class ColorOsShade {
             paint.setFakeBoldText(TrioRenderer.fakeBoldFor(a.valueWeight));
             paint.setLetterSpacing(TrioGeometry.VALUE_LETTER_SPACING);
             paint.setTextSize(size);
+            paint.setTextScaleX(ShadeGeometry.mix(source.aspect, 1f, move));
             int fg = state.foreground();
             paint.setColor(state.chargingPaused && a.pausedGrayAll ? TrioRenderer.pausedColor(a, fg) : fg);
             c.drawText(source.digits, ShadeGeometry.mix(originX + source.valueX, targetX, move),

@@ -447,19 +447,41 @@ private fun SignalPositionControl(
 private fun signalInsideRing(a: TrioAppearance): Boolean =
     a.mobile && a.slotted && !a.signalOutOfRing
 
-/**
- * One card's third, with the thirds the other card holds disabled.
- *
- * <p>The two cards cannot share a third: two rows of four dots in one slot would overlap
- * and the layout would have to pick one of them, so the second card's choice is expressed
- * by disabling the option rather than by silently moving the first card. A disabled row
- * that cannot be picked is also the honest presentation of "one of these is taken".
- *
- * <p>The middle is disabled for every card, always, because the ring does not hold a signal
- * row there - see [TrioZones.isSignalRow] and the reason in `Prefs.zoneAccepts`. That is not
- * the other card taking it: it is a band the row has no business in, so it is blocked
- * whatever the twin is doing.
- */
+/** The two openings have the same identity in a ring and in either capsule. */
+internal enum class SignalCardPosition(val zone: TrioZones.Zone?, val title: Int) {
+    Hidden(null, R.string.signal_hidden),
+    Top(TrioZones.Zone.TOP, R.string.drawing_hint_top),
+    Bottom(TrioZones.Zone.BOTTOM, R.string.drawing_hint_bottom);
+
+    fun applyTo(settings: TrioSettings, part: TrioZones.Part): TrioSettings {
+        val first = part == TrioZones.Part.SIM_1
+        val twin = if (first) TrioZones.Part.SIM_2 else TrioZones.Part.SIM_1
+        if (zone != null && visible(settings, twin) == this) return settings
+        if (zone != null && placement(settings, part) != this) {
+            return TrioZones.withPiece(settings, zone.ordinal, part)
+        }
+        // Keep the entire candidate list. Re-inserting the SIM at index 0 on
+        // restore would silently move it ahead of the user's Wi-Fi or bolt.
+        return settings.copy().also {
+            if (first) it.showSim1 = zone != null else it.showSim2 = zone != null
+            if (zone != null) it.showMobile = true
+        }
+    }
+
+    companion object {
+        fun placement(settings: TrioSettings, part: TrioZones.Part): SignalCardPosition {
+            val id = TrioZones.encodePart(part)
+            return entries.firstOrNull { it.zone != null && id in settings.ringZones[it.zone.ordinal] }
+                ?: Hidden
+        }
+
+        fun visible(settings: TrioSettings, part: TrioZones.Part): SignalCardPosition {
+            val shown = if (part == TrioZones.Part.SIM_1) settings.showSim1 else settings.showSim2
+            return if (shown) placement(settings, part) else Hidden
+        }
+    }
+}
+
 @Composable
 private fun SignalCardPositionControl(
     part: TrioZones.Part,
@@ -467,29 +489,28 @@ private fun SignalCardPositionControl(
     update: ((SettingsRepository) -> Unit) -> Unit,
     enabled: Boolean,
 ) {
-    val id = TrioZones.encodePart(part)
-    val twin = if (part == TrioZones.Part.SIM_1) TrioZones.Part.SIM_2 else TrioZones.Part.SIM_1
-    val twinId = TrioZones.encodePart(twin)
-    val zones = settings.ringZones
-    val placedAt = zones.indexOfFirst { it.contains(id) } + 1
-    val takenByTwin = zones.indexOfFirst { it.contains(twinId) }
-    // Option 0 is "not placed" and is always allowed; 1..3 mirror the zones. The middle is
-    // refused for the row itself, and the one the twin holds is refused because it is taken.
-    val blocked = buildSet {
-        add(TrioZones.Zone.CENTRE.ordinal + 1)
-        if (takenByTwin >= 0) add(takenByTwin + 1)
-    }
+    val first = part == TrioZones.Part.SIM_1
+    val twin = if (first) TrioZones.Part.SIM_2 else TrioZones.Part.SIM_1
+    val current = SignalCardPosition.visible(settings, part)
+    val saved = SignalCardPosition.placement(settings, part)
+    val taken = SignalCardPosition.visible(settings, twin)
     ContentChoice(
-        selected = placedAt,
-        title = if (part == TrioZones.Part.SIM_1) R.string.ring_position_sim_1
-        else R.string.ring_position_sim_2,
+        selected = current.ordinal,
+        title = if (first) R.string.ring_position_sim_1 else R.string.ring_position_sim_2,
         summaryRes = null,
-        options = listOf(R.string.signal_hidden, R.string.drawing_hint_top,
-            R.string.drawing_hint_centre, R.string.drawing_hint_bottom),
+        options = SignalCardPosition.entries.map {
+            if (current == SignalCardPosition.Hidden && it == saved && it != taken) {
+                when (it) {
+                    SignalCardPosition.Top -> R.string.signal_restore_top
+                    SignalCardPosition.Bottom -> R.string.signal_restore_bottom
+                    SignalCardPosition.Hidden -> it.title
+                }
+            } else it.title
+        },
         dependencies = listOf(settings.enabled to R.string.master_title),
         enabled = enabled,
-        blockedIndices = blocked,
-        onChange = { value -> update { it.setRingPartPosition(part, value) } },
+        blockedIndices = if (taken.zone == null) emptySet() else setOf(taken.ordinal),
+        onChange = { value -> update { it.setSignalCardPosition(part, SignalCardPosition.entries[value]) } },
     )
 }
 

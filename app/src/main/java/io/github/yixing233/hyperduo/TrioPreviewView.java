@@ -118,10 +118,53 @@ public final class TrioPreviewView extends View {
         super.onDetachedFromWindow();
     }
 
-    private void drawPhysical(Canvas canvas,int width,int height) {
-        TrioAppearance a=TrioAppearance.of(settings);
-        TrioSizing.Metrics m=TrioSizing.measure(a,getResources().getDisplayMetrics().density,
-                Math.min(height,physicalHeightLimit),width,reserveOutside());
+    private ShadePreview shadePreview;
+    private String[] sampleLines;
+
+    public void setReadoutPreview(String[] lines) {
+        sampleLines = lines;
+        invalidate();
+    }
+
+    private void drawReadouts(Canvas c, int width, int height) {
+        if (sampleLines.length == 0) return;
+        TrioAppearance a = TrioAppearance.of(settings);
+        TrioRenderer.setFont(a.fontPath);
+        int weight = a.perfTypeWeight();
+        labelPaint.setTypeface(TrioRenderer.typefaceFor(weight));
+        labelPaint.setFakeBoldText(TrioRenderer.fakeBoldFor(weight));
+        labelPaint.setLetterSpacing(TrioGeometry.VALUE_LETTER_SPACING);
+        labelPaint.setTextAlign(Paint.Align.CENTER);
+        labelPaint.setTextSize(100f);
+        labelPaint.setColor(foreground);
+        float widest = 1f;
+        for (String line : sampleLines) widest = Math.max(widest, labelPaint.measureText(line));
+        Paint.FontMetrics fm = labelPaint.getFontMetrics();
+        float advance = Math.max(1f, fm.descent - fm.ascent);
+        float zoom = Math.min(width * .86f / widest, height * .82f / (sampleLines.length * advance));
+        int save = c.save();
+        c.translate(width * .5f, height * .5f);
+        c.scale(zoom, zoom);
+        float baseline = -sampleLines.length * advance * .5f - fm.ascent;
+        for (String line : sampleLines) {
+            c.drawText(line, 0f, baseline, labelPaint);
+            baseline += advance;
+        }
+        c.restoreToCount(save);
+    }
+
+    public static float advanceShade(float position, float target, long elapsed, long running) {
+        return ShadeGeometry.advance(position, target, elapsed, running);
+    }
+
+    /** Set both samples explicitly. Neither strip reads the phone's live telemetry. */
+    public void setShadePreview(String closed, String open, float position) {
+        if (shadePreview == null) shadePreview = new ShadePreview(getContext(), physicalState);
+        shadePreview.setSample(closed, open, position);
+        invalidate();
+    }
+
+    private void updateSampleState() {
         physicalState.level=level;
         physicalState.charging=charging;
         physicalState.quickCharging=quickCharging;
@@ -135,6 +178,13 @@ public final class TrioPreviewView extends View {
         if(slotLevels!=null) for(int signal:slotLevels) if(signal>=0) physicalState.sims++;
         physicalState.mobileType=mobileType;
         physicalState.useTint=true;physicalState.tintColor=foreground;
+    }
+
+    private void drawPhysical(Canvas canvas,int width,int height) {
+        TrioAppearance a=TrioAppearance.of(settings);
+        TrioSizing.Metrics m=TrioSizing.measure(a,getResources().getDisplayMetrics().density,
+                Math.min(height,physicalHeightLimit),width,reserveOutside());
+        updateSampleState();
         int save=canvas.save();
         float unit = getResources().getDisplayMetrics().density * .5f;
         canvas.translate((width - m.width) * .5f + a.glyphDx * unit,
@@ -450,6 +500,15 @@ public final class TrioPreviewView extends View {
             canvas.drawRect(0f, 0f, w, h, background);
         }
 
+        if (sampleLines != null) {
+            drawReadouts(canvas, w, h);
+            return;
+        }
+        if (shadePreview != null) {
+            updateSampleState();
+            shadePreview.draw(canvas, w, h, settings);
+            return;
+        }
         if(physicalHeightLimit>0) {
             drawPhysical(canvas,w,h);
             return;

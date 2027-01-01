@@ -38,8 +38,10 @@ final class ShadeGeometry {
         return t * t * (3f - 2f * t);
     }
 
+    static final float OUTLINE_END = .56f;
+
     static float outlineProgress(float position) {
-        return ramp(position, .035f, .56f);
+        return ramp(position, .035f, OUTLINE_END);
     }
 
     /** Close the temporary signal gap, then give it back as dots leave the glyph. */
