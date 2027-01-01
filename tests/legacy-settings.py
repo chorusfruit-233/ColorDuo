@@ -10,6 +10,13 @@ manifest=ET.parse(ROOT/'app/src/main/AndroidManifest.xml')
 android='{http://schemas.android.com/apk/res/android}'
 reload_permission='${applicationId}.permission.RELOAD_SETTINGS'
 requested={e.get(android+'name') for e in manifest.findall('uses-permission')}
+for variant,name in [('main','.FontProvider'),('legacy','.LegacySettingsProvider')]:
+    source=ET.parse(ROOT/f'app/src/{variant}/AndroidManifest.xml')
+    provider=next(p for p in source.findall('application/provider') if p.get(android+'name')==name)
+    assert provider.get(android+'permission')=='android.permission.STATUS_BAR_SERVICE'
+    assert provider.get(android+'exported')=='true' and provider.get(android+'directBootAware')=='true'
+    assert provider.get(android+'grantUriPermissions','false')=='false'
+assert 'android.permission.STATUS_BAR_SERVICE' not in requested
 assert reload_permission in requested
 assert any(e.get(android+'name')==reload_permission and e.get(android+'protectionLevel')=='signature'
            for e in manifest.findall('permission'))
@@ -47,7 +54,18 @@ public final class ContextCompat {
 'android/content/BroadcastReceiver.java':'package android.content;public abstract class BroadcastReceiver {public abstract void onReceive(Context c,Intent i);}',
 'android/content/ContentValues.java':'package android.content;public class ContentValues {}',
 'android/database/Cursor.java':'package android.database;public interface Cursor {}',
-'android/net/Uri.java':'package android.net;public class Uri {}',
+'android/net/Uri.java':'''package android.net;
+public class Uri {
+ private final String authority;private final java.util.List<String> path;
+ public Uri(String a,String... p){authority=a;path=java.util.List.of(p);}
+ public String getAuthority(){return authority;}public java.util.List<String> getPathSegments(){return path;}
+ public String getLastPathSegment(){return path.isEmpty()?null:path.get(path.size()-1);}
+}''',
+'android/os/ParcelFileDescriptor.java':'''package android.os;
+public record ParcelFileDescriptor(java.io.File file,int mode) {
+ public static final int MODE_READ_ONLY=0x10000000;
+ public static ParcelFileDescriptor open(java.io.File f,int m){return new ParcelFileDescriptor(f,m);}
+}''',
 'android/content/Context.java':'''package android.content;
 import android.os.*;import java.util.*;
 public class Context {
@@ -55,6 +73,7 @@ public class Context {
  public Context(){this(false);}Context(boolean d){device=d;}
  public static final Map<String,Memory> stores=new HashMap<>();public static BroadcastReceiver receiver;
  public Context createDeviceProtectedStorageContext(){return new Context(true);}
+ public java.io.File getNoBackupFilesDir(){if(!device)throw new AssertionError("credential storage before unlock");return new java.io.File(System.getProperty("test.root"));}
  public Context getApplicationContext(){return this;}public SharedPreferences getSharedPreferences(String n,int mode){return stores.computeIfAbsent((device?"DE/":"CE/")+n,k->new Memory());}
  public <T>T getSystemService(Class<T> type){return type.cast(new UserManager());}
  public static class Packages {public String[] getPackagesForUid(int uid){return uid==1000?new String[]{"android","com.android.systemui"}:new String[]{"third.party"};}}
@@ -74,7 +93,7 @@ public class Context {
  }
 }''',
 'android/content/ContentProvider.java':'''package android.content;import android.net.Uri;import android.os.Bundle;import android.database.Cursor;
-public abstract class ContentProvider {public Context context;public Context getContext(){return context;}public abstract boolean onCreate();public abstract Bundle call(String m,String a,Bundle e);public abstract Cursor query(Uri u,String[] p,String s,String[] a,String o);public abstract String getType(Uri u);public abstract Uri insert(Uri u,ContentValues v);public abstract int update(Uri u,ContentValues v,String s,String[] a);public abstract int delete(Uri u,String s,String[] a);}''',
+public abstract class ContentProvider {public Context context;public Context getContext(){return context;}public abstract boolean onCreate();public Bundle call(String m,String a,Bundle e){return null;}public android.os.ParcelFileDescriptor openFile(Uri uri,String mode)throws java.io.FileNotFoundException{throw new java.io.FileNotFoundException();}public abstract Cursor query(Uri u,String[] p,String s,String[] a,String o);public abstract String getType(Uri u);public abstract Uri insert(Uri u,ContentValues v);public abstract int update(Uri u,ContentValues v,String s,String[] a);public abstract int delete(Uri u,String s,String[] a);}''',
 'android/content/ContentResolver.java':'''package android.content;import android.os.*;public class ContentResolver {
  public static ContentProvider provider;public static int calls;public static boolean background;
  public Bundle call(String authority,String method,String arg,Bundle extras){calls++;background=Looper.running!=Looper.MAIN;return provider.call(method,arg,extras);}
@@ -150,8 +169,9 @@ with tempfile.TemporaryDirectory(prefix='colorduo-legacy-settings-') as tmp:
     tmp=Path(tmp)
     for name,content in files.items():
         p=tmp/name;p.parent.mkdir(parents=True,exist_ok=True);p.write_text(content)
-    sources=[str(p) for p in tmp.rglob('*.java')]
-    for flavor,names in [('main',['SettingsStore','HookRuntime','ReloadReceiver']),('legacy',['LegacySettings','LegacySettingsProvider','TrioConfig'])]:
+    sources=[str(p) for p in tmp.rglob('*.java')]+[str(ROOT/'tests/FontProviderTest.java')]
+    for flavor,names in [('main',['SettingsStore','HookRuntime','ReloadReceiver','SystemUiProvider','FontProvider']),('legacy',['LegacySettings','LegacySettingsProvider','TrioConfig'])]:
         sources += [str(ROOT/f'app/src/{flavor}/java/io/github/yixing233/hyperduo/{name}.java') for name in names]
     subprocess.run(['javac','-encoding','UTF-8','-d',str(tmp),*sources],check=True)
     subprocess.run(['java','-cp',str(tmp),'io.github.yixing233.hyperduo.SettingsPlatformTest'],check=True)
+    subprocess.run(['java','-cp',str(tmp),f'-Dtest.root={tmp}','io.github.yixing233.hyperduo.FontProviderTest'],check=True)

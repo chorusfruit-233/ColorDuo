@@ -465,7 +465,7 @@ fun SettingsScreen(repository: SettingsRepository) {
     fun changeFont(path: String, owner: Int = settingsState.value.trioStyle) {
         val unused = repository.setFontPath(path, owner)
         settings = repository.read()
-        if (unused.isNotEmpty()) scope.launch { FontInstaller.remove(unused) }
+        if (unused.isNotEmpty()) scope.launch { FontInstaller.remove(context, unused) }
     }
 
     val fontPicker = rememberLauncherForActivityResult(

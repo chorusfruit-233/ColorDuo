@@ -386,6 +386,7 @@ final class TrioState {
             // The second reading with no event behind it: memory drifts continuously, so
             // the ticker publishes it on its own interval and repaints when it moved.
             MemoryTicker.start(app);
+            SystemUiFonts.attach(app);
         } catch (Throwable ignored) {
             // leave it null; the reading stays on the single-row fallback
         }

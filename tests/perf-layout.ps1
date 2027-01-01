@@ -15,10 +15,11 @@ $prefs=Get-Content "$trio/Prefs.java" -Raw
 # fails loudly here rather than silently testing a copy that drifted. Every
 # pattern requires the whole signature and the closing brace of the method, so a
 # match can never be whitespace-only and slip past the guard below.
-$perfTextSize=[regex]::Match($hooks,'(?s)private static float perfTextSize\(String text, View container, View host\) \{.*?\n    \}').Value
+$perfTextSize=[regex]::Match($hooks,'(?s)static float perfTextSize\(String text, View container, View host\) \{.*?\n    \}').Value
 if(!$perfTextSize){throw 'Production perfTextSize missing'}
-$perfLineSpacing=[regex]::Match($hooks,'(?s)private static float perfLineSpacing\(TextView view, String text,\s*\n\s*View container\) \{.*?\n    \}').Value
-if(!$perfLineSpacing){throw 'Production perfLineSpacing missing'}
+$perfLineSpacing=[regex]::Match($hooks,'(?s)static float perfLineSpacing\(TextView view, String text,\s*\n\s*View container\) \{.*?\n    \}').Value
+$lineSpacingForRoom=[regex]::Match($hooks,'(?s)static float perfLineSpacing\(TextView view, String text, int room\) \{.*?\n    \}').Value
+if(!$perfLineSpacing -or !$lineSpacingForRoom){throw 'Production perfLineSpacing missing'}
 $perfLines=[regex]::Match($hooks,'(?s)private static int perfLines\(String text\) \{.*?\n    \}').Value
 if(!$perfLines){throw 'Production perfLines missing'}
 $perfLineHeight=[regex]::Match($hooks,'(?s)private static float perfLineHeight\(float size, int weight\) \{.*?\n    \}').Value
@@ -31,7 +32,7 @@ if(!$outTypeSizePx){throw 'Production outTypeSizePx missing'}
 # scalar for every reading view and it arrives through setPadding, so measuring
 # the live text made the whole row move with the digits. Spliced, not restated -
 # the answer this function gives is the thing under test.
-$perfWidth=[regex]::Match($hooks,'(?s)private static int perfWidth\(PerfLabel perf, String text\) \{.*?\n    \}').Value
+$perfWidth=[regex]::Match($hooks,'(?s)static int perfWidth\(PerfLabel perf, String text\) \{.*?\n    \}').Value
 if(!$perfWidth){throw 'Production perfWidth missing'}
 
 # The overall-size multiplier, spliced rather than restated. A probe that wrote
@@ -117,8 +118,8 @@ if([regex]::IsMatch($strip,'perf\.getMeasuredWidth\(\)')){throw 'the reserved st
 # perfWidth itself must widen every digit and split on the line break: measuring
 # the whole string in one call adds the two lines together and reserves the
 # reading at twice its real width.
-if(-not [regex]::IsMatch($hooks,'(?s)private static int perfWidth\(PerfLabel perf, String text\) \{.*?\n    \}')){throw 'Production perfWidth missing'}
-$widthBody=[regex]::Match($hooks,'(?s)private static int perfWidth\(PerfLabel perf, String text\) \{.*?\n    \}').Value
+if(-not [regex]::IsMatch($hooks,'(?s)static int perfWidth\(PerfLabel perf, String text\) \{.*?\n    \}')){throw 'Production perfWidth missing'}
+$widthBody=[regex]::Match($hooks,'(?s)static int perfWidth\(PerfLabel perf, String text\) \{.*?\n    \}').Value
 if(-not [regex]::IsMatch($widthBody,'PERF_BREAK')){throw 'perfWidth does not split on the line break'}
 if(-not [regex]::IsMatch($widthBody,'c >= .0. && c <= .9.')){throw 'perfWidth does not widen the digits'}
 
@@ -554,12 +555,13 @@ final class TrioRenderer {
      * nothing spliced here calls it, and it names a platform class this stripped
      * stub does not carry.
      */
-    private static final Typeface sFontFace = null;
+    private static final class FontSelection { final Typeface face = null; }
+    private static final FontSelection currentFont = new FontSelection();
 
     private static final int FAKE_BOLD_FROM = 600;
 
     static boolean fakeBoldFor(int weight) {
-        return sFontFace != null && weight >= FAKE_BOLD_FROM;
+        return currentFont.face != null && weight >= FAKE_BOLD_FROM;
     }
 
     $inkScale1
@@ -596,6 +598,7 @@ public class PerfLayoutTest {
     $perfTextSize
 
     $perfLineSpacing
+    $lineSpacingForRoom
 
     $perfWidth
 
@@ -711,15 +714,15 @@ public class PerfLayoutTest {
         final float size3 = perfTextSize(trio, container, sized);
         ok("three lines are smaller than two in the same host", size3 < size);
 
-        // The rect arrangement has a shorter ink box (114.4 against 117.5), so
-        // in a host whose width limits the fit it comes out a little smaller.
-        // The host is wide enough that the result stays above the floor; a
-        // narrower one would put both arrangements on the floor and compare
-        // two equal clamped values instead of the arithmetic.
+        // Use the measured font height to stay between both clamps on each
+        // desktop. Keep the style and its derived flag in sync as the app does.
+        final int fitWidth = Math.round(lhBase * 1.7f);
         TrioConfig.appearance().rect = true;
-        final float rectSize = perfTextSize(pair, container, box(84, 1000));
+        TrioConfig.appearance().style = Prefs.STYLE_RECT;
+        final float rectSize = perfTextSize(pair, container, box(fitWidth, 1000));
         TrioConfig.appearance().rect = false;
-        final float roundSize = perfTextSize(pair, container, box(84, 1000));
+        TrioConfig.appearance().style = Prefs.STYLE_RING;
+        final float roundSize = perfTextSize(pair, container, box(fitWidth, 1000));
         ok("both arrangements are off the floor here",
                 rectSize > base * PERF_MIN_SIZE_RATIO && roundSize > base * PERF_MIN_SIZE_RATIO);
         // Each arrangement is fitted against ITS OWN box, and the readout's size follows the
@@ -879,11 +882,15 @@ public class PerfLayoutTest {
         // with the glyph, so the full span is not linearly observable. What is
         // observable is the ratio wherever neither clamp is in play.
         TrioConfig.appearance().glyphScale = 100;
-        final float pairFull = perfTextSize(pair, container, box(1000, 90));
+        // Scale with the desktop font metrics. A multiple of ten gives the
+        // 90% probe an exact pixel height for the equivalent-host check.
+        final int couplingHeight = Math.round(lhBase * 1.7f / 10f) * 10;
+        final View couplingHost = box(1000, couplingHeight);
+        final float pairFull = perfTextSize(pair, container, couplingHost);
         ok("the coupling case really is off both clamps",
                 pairFull < base && pairFull > base * PERF_MIN_SIZE_RATIO);
         TrioConfig.appearance().glyphScale = 90;
-        final float pairNine = perfTextSize(pair, container, box(1000, 90));
+        final float pairNine = perfTextSize(pair, container, couplingHost);
         close("shrinking the glyph shrinks the pair by the same factor",
                 pairNine, pairFull * 0.9f, 0.05f);
         // Not merely a lower answer: the pair tracks the icon that is painted, so
@@ -891,13 +898,13 @@ public class PerfLayoutTest {
         // height is taken from the renderer's own fit and the geometry constants
         // rather than from perfTextSize, so this compares two hosts instead of
         // restating the formula the size is computed from.
-        final float drawnNine = Math.round(TrioGeometry.INK_H * TrioRenderer.inkScale(1000, 90, false) * 0.9f);
+        final float drawnNine = Math.round(TrioGeometry.INK_H * TrioRenderer.inkScale(1000, couplingHeight, false) * 0.9f);
         TrioConfig.appearance().glyphScale = 100;
         close("a host drawing the same icon at 100% agrees",
                 perfTextSize(pair, container, box(1000, (int) drawnNine)), pairNine, 0.05f);
         TrioConfig.appearance().glyphScale = 90;
         TrioConfig.appearance().glyphScale = Prefs.MIN_GLYPH_SCALE;
-        final float pairSmall = perfTextSize(pair, container, box(1000, 90));
+        final float pairSmall = perfTextSize(pair, container, couplingHost);
         ok("and at the smallest glyph the pair is smaller still", pairSmall < pairNine);
         // The legibility floor is absolute: it is about the text being readable,
         // not about how big the icon is, so it does not shrink with the glyph.

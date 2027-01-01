@@ -219,9 +219,44 @@ public final class StyleProfilesTest {
         }
     }
 
+    private static void asynchronousFonts() {
+        var deliveries = new java.util.ArrayList<java.util.function.Consumer<android.graphics.Typeface>>();
+        TrioRenderer.installFontLoader((path, deliver) -> deliveries.add(deliver));
+        TrioRenderer.setFont("first");
+        TrioRenderer.setFont("first");
+        for (int frame = 0; frame < 5; frame++) {
+            TrioRenderer.setFont("first");
+            TrioRenderer.setFont("second");
+        }
+        check(deliveries.size() == 2, "alternating profiles reuse both pending requests");
+        int generation = TrioRenderer.fontGeneration();
+        deliveries.get(0).accept(null);
+        check(TrioRenderer.fontGeneration() == generation && !TrioRenderer.fontFailed(),
+                "a stale failure cannot affect another selection");
+        deliveries.get(1).accept(android.graphics.Typeface.DEFAULT);
+        check(TrioRenderer.fontGeneration() == generation + 1, "a loaded face refreshes layout metrics");
+        TrioRenderer.setFont("first");
+        check(TrioRenderer.fontFailed() && deliveries.size() == 2, "failed font belongs only to its profile");
+        TrioRenderer.setFont("second");
+        check(!TrioRenderer.fontFailed() && deliveries.size() == 2, "successful face stays cached");
+        TrioRenderer.setFont("third");
+        TrioRenderer.setFont("");
+        generation = TrioRenderer.fontGeneration();
+        deliveries.get(2).accept(android.graphics.Typeface.DEFAULT_BOLD);
+        check(TrioRenderer.fontGeneration() == generation && TrioRenderer.fontPath().isEmpty(),
+                "reset wins against a delayed font read");
+        TrioRenderer.setFont("missing");
+        deliveries.get(3).accept(null);
+        TrioRenderer.setFont("missing");
+        check(TrioRenderer.fontFailed() && deliveries.size() == 4, "no repeated IPC on a missing file");
+        TrioRenderer.setFont("");
+        TrioRenderer.installFontLoader(null);
+    }
+
     public static void main(String[] args) throws Exception {
         restoreProfiles();
         previewFonts();
+        asynchronousFonts();
         memoryTypography();
         upgradeNewOptions(Prefs.STYLE_RING, Prefs.STYLE_CAPSULE);
         upgradeNewOptions(Prefs.STYLE_CAPSULE, Prefs.STYLE_RING);

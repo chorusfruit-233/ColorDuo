@@ -7,6 +7,7 @@
             android:name=".LegacySettingsProvider"
             android:authorities="${applicationId}.legacy.settings"
             android:directBootAware="true"
-            android:exported="true" />
+            android:exported="true"
+            android:permission="android.permission.STATUS_BAR_SERVICE" />
     </application>
 </manifest>

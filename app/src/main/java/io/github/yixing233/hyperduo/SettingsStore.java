@@ -32,7 +32,8 @@ public final class SettingsStore {
                     editor.putStringSet(key, new HashSet<>(strings));
                 }
             }
-            if (editor.commit()) migration.edit().putBoolean("credential_migrated", true).commit();
+            // Only mark a durable copy. Repeating the migration after a lost marker is safe.
+            if (editor.commit()) migration.edit().putBoolean("credential_migrated", true).apply();
         }
         return target;
     }

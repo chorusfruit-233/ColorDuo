@@ -26,6 +26,10 @@
          drawing below API 33, so the older floor costs only the blur itself. -->
     <uses-sdk tools:overrideLibrary="top.yukonga.miuix.kmp.blur" />
 
+    <queries>
+        <package android:name="com.android.systemui" />
+    </queries>
+
     <application
         android:name=".HyperDuoApp"
         android:allowBackup="false"
@@ -69,6 +73,14 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
+
+        <!-- SystemUI receives a read-only descriptor for a single imported font. -->
+        <provider
+            android:name=".FontProvider"
+            android:authorities="${applicationId}.fonts"
+            android:directBootAware="true"
+            android:exported="true"
+            android:permission="android.permission.STATUS_BAR_SERVICE" />
 
         <!-- Serves the downloaded APK to the system installer. The installer is a
              different process, so a plain file:// path would be refused on every

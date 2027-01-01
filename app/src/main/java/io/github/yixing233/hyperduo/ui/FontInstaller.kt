@@ -3,36 +3,15 @@ package io.github.yixing233.hyperduo.ui
 import android.content.Context
 import android.graphics.Typeface
 import android.net.Uri
+import io.github.yixing233.hyperduo.FontProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.BufferedInputStream
 import java.io.File
 import java.io.InputStream
 
-/**
- * Copies a font the user picked into a place the hooked SystemUI process can
- * read, and reports what happened.
- *
- * <p>The two processes cannot share a file any other way. The settings app owns
- * its private storage and SystemUI cannot enter it, and a font is far too large
- * to carry through the preference mirror that every other setting uses. So the
- * app copies the bytes to a directory both sides can reach and records the path;
- * see [io.github.yixing233.hyperduo.Prefs.KEY_FONT_PATH].
- *
- * <p>The destination is the app's own external media directory. It is the one
- * shared location the app may write to without a storage permission on any
- * supported version, and unlike a granted content URI it keeps working after a
- * reboot - which matters because the hooked process reloads the font whenever
- * SystemUI restarts, long after the picker is gone.
- */
+/** Validate and copy a picked font into private, device-protected storage. */
 internal object FontInstaller {
-
-    /** Subdirectory under the app's external media dir. */
-    private const val DIR_NAME = "fonts"
-
-    /** Read permission for everyone: the hooked process is a different uid. */
-    private const val WORLD_READ = true
-
     /**
      * What an install attempt produced.
      *
@@ -76,8 +55,10 @@ internal object FontInstaller {
                     if (!isFont(stream)) {
                         return@withContext Result.NotAFont
                     }
-                    val dir = destinationDir(context)
-                        ?: return@withContext Result.Failed("external storage is unavailable")
+                    val dir = FontProvider.directory(context)
+                    if (!dir.isDirectory && !dir.mkdirs()) {
+                        return@withContext Result.Failed("font storage is unavailable")
+                    }
                     val name = displayName(context, source)
                     // Both profiles can import different fonts with the same file name.
                     val target = File.createTempFile("duo-", "-$name", dir)
@@ -88,11 +69,6 @@ internal object FontInstaller {
                         target.delete()
                         return@withContext Result.Failed(why)
                     }
-                    // The hooked process runs as a different uid, so the default
-                    // permissions of a freshly written file are not enough on
-                    // their own.
-                    target.setReadable(WORLD_READ, false)
-                    dir.setExecutable(true, false)
                     Result.Installed(target.absolutePath, name)
                 }
             } catch (t: Throwable) {
@@ -102,23 +78,21 @@ internal object FontInstaller {
 
     internal fun fileLabel(path: String) = File(path).name.replaceFirst(Regex("^duo-[0-9]+-"), "")
 
-    /** Deletes [path] if it is one of ours, so removing a font leaves nothing behind. */
-    internal suspend fun remove(path: String) = withContext(Dispatchers.IO) {
+    /** Only retire an unused copy owned by this module, including pre-upgrade imports. */
+    internal suspend fun remove(context: Context, path: String) = withContext(Dispatchers.IO) {
         if (path.isBlank()) return@withContext
-        try {
+        runCatching {
             val file = File(path)
-            val dir = file.parentFile ?: return@withContext
-            // Only ever inside our own directory: the path comes back from
-            // preferences, which are a file on disk that anything with root could
-            // have edited, and this must not turn into "delete whatever path is
-            // named here".
-            if (dir.name == DIR_NAME) {
-                file.delete()
-            }
-        } catch (ignored: Throwable) {
-            // A font left behind is a few hundred KB; not worth surfacing.
+            val dir = file.parentFile ?: return@runCatching
+            if (file.canonicalFile != file.absoluteFile) return@runCatching
+            if (dir == FontProvider.directory(context) || legacyDirectory(context, dir)) file.delete()
         }
+        Unit
     }
+
+    @Suppress("DEPRECATION") // Previous builds imported into these exact media directories.
+    private fun legacyDirectory(context: Context, dir: File) =
+        context.externalMediaDirs.any { it != null && dir == File(it, "fonts") }
 
     /** The name to file the font under, derived from the picker's own suggestion. */
     private fun displayName(context: Context, source: Uri): String {
@@ -145,41 +119,7 @@ internal object FontInstaller {
         null
     }
 
-    /**
-     * The directory the copy goes in, created if needed.
-     *
-     * <p>Null when no external media directory exists - a device with the storage
-     * unmounted - which the caller reports rather than guessing a fallback.
-     */
-    private fun destinationDir(context: Context): File? {
-        val roots = context.getExternalMediaDirs()
-        for (root in roots) {
-            if (root == null) continue
-            val dir = File(root, DIR_NAME)
-            if (dir.isDirectory || dir.mkdirs()) {
-                return dir
-            }
-        }
-        return null
-    }
-
-    /**
-     * Writes the stream straight to [target] and proves the file is usable.
-     *
-     * <p>A rename-into-place was tried first and does not work here: the shared
-     * media directory is a FUSE mount, and a rename across it can report success
-     * while leaving no file behind - which is exactly what happened on device
-     * (the app said "installed", the directory's timestamp moved, and nothing was
-     * in it). Writing the bytes directly and then reading them back is the only
-     * form that both works and can be trusted, because the check is the file
-     * system's own answer rather than the write call's.
-     *
-     * <p>The read-back is parsed, not just measured. A length check would accept a
-     * file whose tail never landed - and a font cut short is exactly the case that
-     * looks fine to every cheap test and then fails inside the renderer, where the
-     * user sees nothing at all. Holding a real [Typeface] is the only proof that
-     * what is on disk is a font.
-     */
+    /** Read the written file back before replacing either profile's selection. */
     private fun writeVerified(input: InputStream, target: File): String? {
         try {
             target.outputStream().use { out ->

@@ -1308,10 +1308,8 @@ public final class Prefs {
      * is the type it needs to be. The same "one type per key, forever" rule
      * applies from here on.
      *
-     * <p>The value is a path, never the bytes. The app copies the picked file to a
-     * place both it and the hooked SystemUI process can read, and the hooked side
-     * loads the face from there. The directory is not a second key: it is the
-     * stored path's own parent, so it cannot drift out of step with it.
+     * <p>The app previews its private copy directly. SystemUI uses the name to
+     * request a read-only descriptor. Existing external media paths remain valid.
      */
     public static final String KEY_FONT_PATH = "font_path";
 

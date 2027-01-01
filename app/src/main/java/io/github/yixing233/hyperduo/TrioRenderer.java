@@ -20,6 +20,8 @@ import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.view.View;
 
+import java.util.function.Consumer;
+
 /**
  * Draws the "trio" glyph (battery ring + Wi-Fi arcs + signal dots + level indicator)
  * into a host view's canvas, in the 120x120 design space of {@link TrioGeometry}.
@@ -150,93 +152,82 @@ public final class TrioRenderer {
      */
     private static final Typeface TEXT_BASE = Typeface.create("sans-serif", Typeface.NORMAL);
 
-    /**
-     * Path of the font currently installed on {@link #TEXT}, or "" for the system
-     * family. The request, not the outcome: see {@link #sFontFailed}.
-     */
-    private static volatile String sFontPath = "";
+    /** One request per profile, including pending reads and unavailable files. */
+    private static final class FontSelection {
+        final String path;
+        volatile Typeface face;
+        volatile boolean failed;
 
-    /**
-     * The loaded custom face, or null when none is in effect.
-     *
-     * <p>Held across frames on purpose. Loading a font reads and parses the file,
-     * and {@link #applyWeight} runs inside {@code onDraw}; doing that work per
-     * frame would be an IO and parse on the render thread, which is exactly what
-     * the {@code sTextWeight} cache above exists to avoid. {@link #setFont}
-     * refreshes it when - and only when - the setting actually changes.
-     */
-    private static volatile Typeface sFontFace;
-    // The two preview tiles may alternate fonts on every animation frame.
-    private static String previousFontPath;
-    private static Typeface previousFontFace;
+        FontSelection(String path) { this.path = path; }
 
-    /**
-     * The path whose load was last attempted and rejected, so a missing or
-     * unreadable file is not re-read on every frame. Empty means "no failure
-     * recorded".
-     */
-    private static volatile String sFontFailed = "";
+        void complete(Typeface loaded) {
+            face = loaded;
+            failed = loaded == null;
+            // A late response only updates its own selection. A reset or another
+            // profile keeps its face and metrics until this one is chosen again.
+            if (this == currentFont) sFontGeneration++;
+        }
+    }
 
-    /**
-     * Bumped on every font change, and compared by {@link #applyWeight} alongside
-     * the weight so a swapped face is never skipped by an unchanged weight.
-     */
+    private static volatile FontSelection currentFont = new FontSelection("");
+    private static FontSelection previousFont;
+
+    /** Layout and paint caches must refresh on a selection change or a completed read. */
     private static volatile int sFontGeneration;
 
-    /**
-     * Loads the user's font, or falls back to the system family.
-     *
-     * <p>Called from the settings-change path, never from a draw. Passing the same
-     * path twice is free, which matters because the appearance is rebuilt on every
-     * frame: the caller can just hand over what the settings say and let this
-     * decide whether anything actually moved.
-     *
-     * <p>A file that cannot be read - deleted, truncated, or refused by the
-     * platform - leaves the system face in place and is recorded, so the status
-     * bar keeps working and the failure is not retried every frame. The next
-     * different path clears that record and tries again.
-     */
+    interface FontLoader {
+        void load(String path, Consumer<Typeface> deliver);
+    }
+
+    private static volatile FontLoader fontLoader;
+
+    /** The app previews its private file directly. Only the hooked process needs IPC. */
+    static void installFontLoader(FontLoader loader) {
+        fontLoader = loader;
+        previousFont = null;
+        // An early config callback may have tried to read the app's private path
+        // before a SystemUI context was available. Retry using the provider.
+        if (loader != null && currentFont.failed) {
+            String retry = currentFont.path;
+            currentFont = new FontSelection("");
+            setFont(retry);
+        }
+    }
+
+    /** Switch between the two styles without starting another read on each draw. */
     static void setFont(String path) {
         final String want = path == null ? "" : path;
-        final String current = sFontPath;
-        if (want.equals(current)) {
-            // Same request. A recorded failure for a path that is still the
-            // request is deliberately not retried: the file may be unreadable for
-            // a reason that does not change (a permissions mismatch, a directory),
-            // and retrying per frame would spin on IO.
-            return;
-        }
-        boolean cached = want.equals(previousFontPath);
-        Typeface face = previousFontFace;
-        previousFontPath = current;
-        previousFontFace = sFontFace;
-        sFontPath = want;
-        sFontFailed = "";
-        sFontFace = null;
+        final FontSelection current = currentFont;
+        if (want.equals(current.path)) return;
+
+        final FontSelection cached = previousFont;
+        previousFont = current;
         sFontGeneration++;
-        if (cached && face != null) {
-            sFontFace = face;
+        if (cached != null && want.equals(cached.path)) {
+            currentFont = cached;
             return;
         }
-        if (want.length() == 0) {
-            return;
-        }
+        final FontSelection next = new FontSelection(want);
+        currentFont = next;
+        if (want.isEmpty()) return;
         try {
-            sFontFace = Typeface.createFromFile(want);
-        } catch (Throwable t) {
-            sFontFace = null;
-            sFontFailed = want;
+            FontLoader loader = fontLoader;
+            if (loader == null) {
+                next.face = Typeface.createFromFile(want);
+            } else {
+                loader.load(want, next::complete);
+            }
+        } catch (Throwable inaccessible) {
+            next.failed = true;
         }
     }
 
-    /** Whether the current font request failed to load. For diagnostics. */
     static boolean fontFailed() {
-        return sFontFailed.length() > 0;
+        return currentFont.failed;
     }
 
-    /** The path {@link #setFont} was last asked for, "" when the system face is in use. */
     static String fontPath() {
-        return sFontPath;
+        return currentFont.path;
     }
 
     /**
@@ -252,7 +243,7 @@ public final class TrioRenderer {
      * the space they were sized for.
      */
     static boolean fakeBoldFor(int weight) {
-        return sFontFace != null && weight >= FAKE_BOLD_FROM;
+        return currentFont.face != null && weight >= FAKE_BOLD_FROM;
     }
 
     /** The weight at or above which a custom face is emboldened synthetically. */
@@ -3384,8 +3375,8 @@ public final class TrioRenderer {
      * visible difference on top.
      */
     static Typeface typefaceFor(int weight) {
-        final Typeface base = (sFontFace != null) ? sFontFace : TEXT_BASE;
-        return Typeface.create(base, weight, false);
+        final Typeface custom = currentFont.face;
+        return Typeface.create(custom != null ? custom : TEXT_BASE, weight, false);
     }
 
     /**

@@ -152,21 +152,25 @@ class SettingsRepository(context: Context) {
 
     /** Publish one layout edit as a single local/remote transaction and one broadcast. */
     fun applyRingAssignment(next: TrioSettings) {
+        fun publish(write: (SharedPreferences.Editor) -> Unit) {
+            // apply() updates the in-process snapshot before push and the reload
+            // broadcast. Disk I/O runs off the UI thread.
+            preferences().edit { write(this) }
+            push(write)
+            notifyModule()
+        }
         if (next.trioStyle == Prefs.STYLE_RING && next.duoMode) {
-            val write: (SharedPreferences.Editor) -> Unit = { editor ->
+            publish { editor ->
                 editor.putString(Prefs.KEY_DUO_TOP, next.encodedDuoTop())
                 editor.putInt(Prefs.KEY_BOLT_MODE, next.boltMode)
             }
-            preferences().edit(commit = true) { write(this) }
-            push(write)
-            notifyModule()
             return
         }
         // The arrangement being written is the snapshot's own, not the stored one: the caller
         // built `next` for a specific style, and a layout written under the wrong key would
         // show up in the other arrangement on the next style switch.
         val style = Prefs.normalizeTrioStyle(next.trioStyle)
-        val write: (SharedPreferences.Editor) -> Unit = { e ->
+        publish { e ->
             e.putString(Prefs.styledKey(Prefs.KEY_RING_LAYOUT, style),
                 Prefs.encodeLayout(next.ringZones))
             e.putBoolean(Prefs.styledKey(Prefs.KEY_SHOW_WIFI, style), next.showWifi)
@@ -179,11 +183,6 @@ class SettingsRepository(context: Context) {
             e.putBoolean(Prefs.styledKey(Prefs.KEY_SHOW_SIM_2, style), next.showSim2)
             e.putInt(Prefs.styledKey(Prefs.KEY_MOBILE_TYPE_MODE, style), next.mobileTypeMode)
         }
-        val editor = preferences().edit()
-        write(editor)
-        editor.commit()
-        push(write)
-        notifyModule()
     }
 
     /**
@@ -437,8 +436,7 @@ class SettingsRepository(context: Context) {
     /**
      * Path of the installed font, or the empty string for the system face.
      *
-     * See [Prefs.KEY_FONT_PATH]. The caller has already copied the file to a
-     * location the hooked process can read; this only records where.
+     * The app loads its private copy directly. SystemUI requests it by file name.
      */
     fun setFontPath(value: String, owner: Int = style()): String {
         val unused = StyleProfiles.replaceFont(preferences(), owner, value)
@@ -630,11 +628,8 @@ class SettingsRepository(context: Context) {
             return
         }
         runCatching {
-            val editor = bound.getRemotePreferences(Prefs.NAME).edit()
-            block(editor)
-            // commit() rather than apply(): the value has to be visible in the
-            // hooked process before the next status-bar frame is drawn.
-            editor.commit()
+            // Publish synchronously so the hook can read the new value on its next frame.
+            bound.getRemotePreferences(Prefs.NAME).edit(commit = true) { block(this) }
         }.onFailure { Log.e(TAG, "cannot push settings to framework", it) }
     }
 
